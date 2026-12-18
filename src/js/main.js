@@ -578,6 +578,7 @@
       roster: pl.map(function (p) { return p.id; }), looks: game.looks, rhythm: !!game.rhythmMode, puzzle: choosePuzzle(pl.length), target: game.target, fresh: !!game.partieOver
     };
     if (game.zonesMode && !game.test) { msg.mode = 'zones'; msg.rhythm = false; msg.puzzle = null; msg.zorder = [0, 1, 2, 3, 4].sort(function () { return Math.random() - 0.5; }); msg.zmix = !!game.zMix; }
+    if (!msg.mode && !game.test) msg.startAt += 4200; // room for the course intro (flyover / sérum)
     if (game.partieOver) { game.totals = {}; game.partieOver = null; }
     Net.send(msg);
     startRace(msg);
@@ -759,6 +760,7 @@
       $('duelSub').textContent = isFighter(Net.id) ? 'Il t\'a cherché, règle-lui son compte !' : 'Tout le monde regarde…';
       updateDuelHud();
     }
+    if (!ring && !zones && !game.test && window.Intro && m.startAt - Net.now() > 6000) Intro.start(R, m.rhythm ? 'serum' : 'fly', ZH);
     if (zones) { Zones.begin(R, m, ZH); $('helpbar').textContent = 'Reste dans les cercles · Clic/F attaquer · R super · E échanger avec ton pote · Espace sauter'; }
     // controls reminder during everyone's first race
     if (!ring && !zones && !game.tutoShown) { game.tutoShown = true; R.tutoUntil = performance.now() + 18000; $('tuto').classList.add('on'); }
@@ -788,6 +790,7 @@
   function endRaceWorld() {
     var R = game.race; if (!R) return;
     if (window.Zones) Zones.dispose();
+    if (window.Intro) Intro.stop();
     camera.fov = 65; camera.updateProjectionMatrix(); $('speedfx').style.opacity = 0; if (window.Audio2 && Audio2.setBass) Audio2.setBass(0);
     $('puzHud').style.display = 'none';
     try { if (R.lvl && R.lvl.dispose) R.lvl.dispose(); } catch (e) { }
@@ -2383,7 +2386,7 @@
     if (preStart) {
       var c = Math.ceil(-t);
       if (c !== R.countdownShown && c <= 3) { R.countdownShown = c; $('center').textContent = c; sfx('beep'); }
-      if (c > 3) $('center').textContent = 'Prêts ?';
+      if (c > 3 && !(window.Intro && Intro.active())) $('center').textContent = 'Prêts ?';
     } else if (R.countdownShown !== 0) { R.countdownShown = 0; $('center').textContent = 'GO !'; sfx('go'); sfx('scratch'); setTimeout(function () { if ($('center').textContent === 'GO !') $('center').textContent = ''; }, 900); }
 
     // input (camera-relative)
@@ -2718,7 +2721,7 @@
       else { // keep remotes animating behind results
         Object.keys(R.remotes).forEach(function (id) { R.remotes[id].update(Net.now() - (Net.interpDelay || 110), dt, now / 1000, camera); });
       }
-      updateCamera(dt);
+      if (!(window.Intro && Intro.camera(camera, dt))) updateCamera(dt);
       if (window.__camHook) window.__camHook(camera); // tests: frame a close-up
       renderer.render(R.ctx.scene, camera);
     } else {
