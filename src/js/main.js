@@ -232,11 +232,21 @@
     return { name: me.name, color: me.color };
   }
   function busy(b) { $('titleErr').style.color = ''; ['bSolo', 'bHost', 'bJoinShow', 'bJoin'].forEach(function (id) { $(id).disabled = b; }); }
-  $('bSpecZ').onclick = function () { $('bSpec').onclick.call(this); };
-  $('bSpec').onclick = function () { // spectator: 4 bots race, you watch
+  var SP = { m: 0, lv: 0 };
+  function drawSpec() {
+    [].forEach.call($('spModes').children, function (b) { b.className = +b.dataset.m === SP.m ? 'on' : ''; });
+    $('spLv').style.display = $('spLvT').style.display = SP.m === 2 ? 'none' : '';
+    $('spLv').innerHTML = window.Levels.map(function (L, i) { return '<button data-i="' + i + '" class="' + (i === SP.lv ? 'on' : '') + '">' + esc(SP.m === 1 ? L.rname || L.name : L.name) + '</button>'; }).join('');
+  }
+  $('bSpec').onclick = function () { SP.lv = game.levelIdx || 0; drawSpec(); $('specPick').style.display = 'flex'; };
+  $('spModes').onclick = function (e) { var b = e.target.closest('button'); if (b) { SP.m = +b.dataset.m; drawSpec(); } };
+  $('spLv').onclick = function (e) { var b = e.target.closest('button'); if (b) { SP.lv = +b.dataset.i; drawSpec(); } };
+  $('spNo').onclick = function () { $('specPick').style.display = 'none'; };
+  $('spGo').onclick = function () { // spectator: bots play, you watch
+    $('specPick').style.display = 'none';
     var info = readName();
-    game.solo = true; game.test = false; game.spec = true; game.zonesMode = !!this.dataset.z; if (this.dataset.z) game.zMix = Math.random() < 0.5; game.timeScale = 1; game.totals = {}; game.partieSeed = null;
-    Net.offline(info); toLobby(); setTimeout(function () { hostStartRace(game.levelIdx || 0); }, 50);
+    game.solo = true; game.test = false; game.spec = true; game.zonesMode = SP.m === 2; game.rhythmMode = SP.m === 1; if (game.zonesMode) game.zMix = Math.random() < 0.5; game.timeScale = 1; game.totals = {}; game.partieSeed = null; game.levelIdx = SP.lv;
+    Net.offline(info); toLobby(); setTimeout(function () { hostStartRace(SP.lv); }, 50);
   };
   function specLabel() { var R = game.race, bl = window.Bots ? Bots.list() : [], b = bl[R.specIdx || 0]; if (!b) return; var h = $('specHud'); h.style.display = 'block';
     h.innerHTML = 'Tu regardes <b>' + esc(b.name) + '</b> — ' + b.P.e + ' ' + b.P.label + '<br><small>◀ ▶ ou 1-4 : changer de bot</small>'; }
@@ -653,7 +663,7 @@
     if (window.Replay && m.mode !== 'ring' && m.mode !== 'zones' && (m.fresh || !game.replayOn)) { Replay.begin(String(m.seed)); game.replayOn = true; }
     if (m.looks) Object.keys(m.looks).forEach(function (id) { if (id !== Net.id) game.looks[id] = Rig.normLook(m.looks[id], 0xcccccc, id); });
     if (!inRoster) { if (game.state === 'lobby') $('lobbyMsg').textContent = 'Course en cours… tu joueras la prochaine !'; return; }
-    endRaceWorld();
+    endRaceWorld(); disposeMR();
     var ring = m.mode === 'ring', zones = m.mode === 'zones', sand = !!m.sandbox && !!window.Sandbox;
     var L = sand ? { id: 'sandbox', name: 'Bac à sable', size: 'grande' } : ring ? { id: 'ring', name: (window.Arenas.ring.name || 'Le Ring') } : zones ? { id: 'ring', name: 'Duo Choc', size: 'petite' } : (window.Levels[m.level] || window.Levels[0]);
     if (!ring && !zones && !sand) game.levelIdx = m.level;
@@ -769,7 +779,7 @@
     if (!ring && !zones && !game.test && window.Intro && m.startAt - Net.now() > 6000) Intro.start(R, m.rhythm ? 'serum' : 'fly', ZH);
     if (zones) { Zones.begin(R, m, ZH); $('helpbar').textContent = 'Reste dans les cercles · Clic/F attaquer · R super · E échanger avec ton pote · Espace sauter'; }
     // controls reminder during everyone's first race
-    if (!ring && !zones && !game.tutoShown) { game.tutoShown = true; R.tutoUntil = performance.now() + 18000; $('tuto').classList.add('on'); }
+    if (!ring && !zones && !game.spec && !game.tutoShown) { game.tutoShown = true; R.tutoUntil = performance.now() + 18000; $('tuto').classList.add('on'); }
     else $('tuto').classList.remove('on');
   }
   function isFighter(id) { var R = game.race; return !!(R && R.duel && (R.duel.a === id || R.duel.b === id)); }
@@ -814,6 +824,7 @@
   // ---------------- start puzzles (random): the whole crew solves it to open the gate ----------------
   var PADS = [{ n: 'Rouge', s: '●', c: 0xd8432f }, { n: 'Bleu', s: '▲', c: 0x2f6fd8 }, { n: 'Jaune', s: '■', c: 0xe0b52a }, { n: 'Vert', s: '', c: 0x3a9d55 }];
   function choosePuzzle(nPlayers) {
+    if (game.spec) return null; // watching bots: no QTE
     if (window.__forcePuzzle !== undefined) return window.__forcePuzzle;
     if (Math.random() < 0.5) return null; // half the time: straight into the race
     var kind = 'qte';
@@ -2035,6 +2046,27 @@
     var me = R.rig, el = $('draft');
     if (el) { var c = me._draftC || 0, on = me._draftB > t; el.style.display = (c > 0.05 || on) && !R.spec ? 'block' : 'none'; el.firstChild.textContent = on ? 'TURBO !' : 'ASPIRATION'; el.lastChild.firstChild.style.width = (on ? 100 : Math.min(100, c / 1.3 * 100)) + '%'; }
   }
+  // rhythm mode: neon afterimages (light ghost copies of the body that fade) + tiny neon sparks
+  var GH_N = 7;
+  function neonGhosts(tr, rg, dt, t) {
+    var R = game.race, ms = rg.meshes || null; if (!ms || !ms.length) return;
+    if (!tr.gh) {
+      tr.gh = []; tr.ghT = 0;
+      for (var i = 0; i < GH_N; i++) {
+        var mat = new THREE.MeshBasicMaterial({ color: tr.pal[i % 2 ? 2 : 0], transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+        var g = new THREE.Group(); g.visible = false;
+        ms.forEach(function (m) { var c = m.clone(true); c.traverse(function (o) { if (o.isMesh || o.isSprite) { if (o.isSprite) o.visible = false; else { o.material = mat; o.castShadow = false; o.receiveShadow = false; } } }); g.add(c); });
+        R.ctx.scene.add(g); tr.gh.push({ g: g, mat: mat, age: 9 });
+      }
+    }
+    tr.ghT -= dt;
+    if (tr.k > 0.35 && tr.ghT <= 0) {
+      tr.ghT = 0.055; var o = tr.gh[tr.ghI = ((tr.ghI || 0) + 1) % GH_N]; o.age = 0; o.g.visible = true;
+      for (var j = 0; j < ms.length && j < o.g.children.length; j++) { var s = ms[j], d = o.g.children[j]; d.position.copy(s.position); d.quaternion.copy(s.quaternion); d.scale.copy(s.scale); d.visible = s.visible; }
+      if (Math.random() < 0.6) { var p = rg.position(); part({ x: p.x + (Math.random() - 0.5) * 0.5, y: p.y - 0.6 + Math.random() * 1.4, z: p.z + (Math.random() - 0.5) * 0.5 }, tr.pal[Math.random() < 0.5 ? 0 : 2], 0.16, 0.35, { x: (Math.random() - 0.5) * 0.6, y: 0.4, z: (Math.random() - 0.5) * 0.6 }, true); }
+    }
+    tr.gh.forEach(function (o) { if (!o.g.visible) return; o.age += dt; var f = 1 - o.age / 0.4; if (f <= 0) { o.g.visible = false; return; } o.mat.opacity = 0.3 * f * f * Math.min(1, tr.k * 1.4); });
+  }
   function trailFor(id) {
     var R = game.race, tr = R.trails[id]; if (tr) return tr;
     var mk = function (col, op) {
@@ -2261,19 +2293,20 @@
       var boosted = au && au.k === 'turbo';
       var target = Math.max(0, Math.min(1, (tr.spd - (R.rhythm ? 4.5 : 7.5)) / 4)); if (boosted || rg._draftB > t) target = Math.max(target, 0.8);
       tr.k += (target - tr.k) * Math.min(1, dt * 8);
+      if (R.rhythm) neonGhosts(tr, rg, dt, t);
       [tr.a, tr.b, tr.b2].forEach(function (m, mi) {
-        m.material.opacity = tr.k * m.userData.op * (0.75 + 0.25 * Math.random());
-        m.visible = tr.k > 0.03 && tr.hist.length > 3; if (!m.visible) return;
-        var arr = m.geometry.attributes.position.array, n = tr.hist.length, w = (mi === 1 ? 0.07 : 0.32) * (0.6 + tr.k);
+        m.material.opacity = tr.k * m.userData.op * (R.rhythm ? 1 : 0.75 + 0.25 * Math.random());
+        m.visible = tr.k > 0.03 && tr.hist.length > 3 && !(R.rhythm && mi !== 1); if (!m.visible) return;
+        var arr = m.geometry.attributes.position.array, n = tr.hist.length, w = (mi === 1 ? (R.rhythm ? 0.045 : 0.07) : 0.32) * (0.6 + tr.k);
         for (var j = 0; j < TRAIL_N; j++) {
-          var h = tr.hist[Math.min(j, n - 1)], f = 1 - j / TRAIL_N, jit = j === 0 ? 0 : (Math.random() - 0.5) * 0.35 * tr.k;
+          var h = tr.hist[Math.min(j, n - 1)], f = 1 - j / TRAIL_N, jit = j === 0 || R.rhythm ? 0 : (Math.random() - 0.5) * 0.35 * tr.k;
           var yo = (mi === 2 ? 0.55 : 0) + jit, ww = w * f;
           arr[j * 6] = h.x + jit; arr[j * 6 + 1] = h.y + yo - ww; arr[j * 6 + 2] = h.z - jit;
           arr[j * 6 + 3] = h.x + jit; arr[j * 6 + 4] = h.y + yo + ww; arr[j * 6 + 5] = h.z - jit;
         }
         m.geometry.attributes.position.needsUpdate = true;
       });
-      if (tr.k > 0.4 && Math.random() < dt * 14) part({ x: pp.x + (Math.random() - 0.5) * 0.6, y: pp.y + Math.random() * 0.9, z: pp.z + (Math.random() - 0.5) * 0.6 }, tr.pal[Math.random() < 0.5 ? 0 : 2], 0.35, 0.18);
+      if (tr.k > 0.4 && Math.random() < dt * (R.rhythm ? 4 : 14)) part({ x: pp.x + (Math.random() - 0.5) * 0.6, y: pp.y + Math.random() * 0.9, z: pp.z + (Math.random() - 0.5) * 0.6 }, tr.pal[Math.random() < 0.5 ? 0 : 2], 0.35, 0.18);
       if (!au) { if (rg._xf) resetXf(rg); return; }
       xform(rg, au, t, pp, ch, tick, dt);
       // power auras
@@ -2339,7 +2372,7 @@
     R.beatPenT -= dt; R.beatMiss = Math.max(0, R.beatMiss - dt * 0.8);
     var race = R.mode === 'race' && R.rhythm, z = race ? rhythmZone(t) : null, on = race && z.n === 'drop';
     if (race) { // rhythm mode: bass boost + the world dances on the drop
-      if (on !== R.wasOn) { R.wasOn = on; if (window.Audio2 && Audio2.setBass) Audio2.setBass(on ? 10 : 0); }
+      if (on !== R.wasOn) { R.wasOn = on; if (window.Audio2 && Audio2.setBass) Audio2.setBass(on ? 4 : 0); }
       var bb0 = Math.max(0, t) * R.bpm / 60, kick = Math.pow(1 - (bb0 - Math.floor(bb0)), 3), amt = on ? 1 : z.n === 'build' ? 0.3 : 0.08;
       R.danceK = (R.danceK || 0) + ((on ? 1 : 0) - (R.danceK || 0)) * Math.min(1, dt * 3);
       (R.lvl.beatDeco || []).forEach(function (d) {
@@ -2369,21 +2402,23 @@
     }
     // speed lines
     var v = R.rig.velocity(), hs = Math.sqrt(v.x * v.x + v.z * v.z);
-    var k = Math.min(1, Math.max(0, (hs - 7.2) / 5) + R.speedFlash * 1.2 + (R.beatBoostT > 0 ? 0.25 : 0));
+    var rh = R.rhythm && R.mode === 'race', acc = (hs - (R._hs0 || 0)) / Math.max(dt, 0.001); R._hs0 = hs; R._acc = (R._acc || 0) + (Math.max(0, acc) - (R._acc || 0)) * Math.min(1, dt * 5);
+    var k = Math.min(1, Math.max(0, (hs - (rh ? 5 : 7.2)) / (rh ? 7 : 5)) + R.speedFlash * 1.2 + (R.beatBoostT > 0 ? 0.25 : 0) + (rh ? Math.min(0.35, R._acc * 0.04) : 0));
     var cv = $('speedfx');
     if (!sfxC) { sfxC = cv; sfxG = cv.getContext('2d'); }
     if (k > 0.02) {
       if (cv.width !== innerWidth >> 1) { cv.width = innerWidth >> 1; cv.height = innerHeight >> 1; }
       var W = cv.width, H = cv.height, cx = W / 2, cy = H * 0.45;
       sfxG.clearRect(0, 0, W, H);
-      sfxG.strokeStyle = 'rgba(255,255,255,0.55)'; sfxG.lineWidth = 1.5;
-      for (var i = 0; i < 34; i++) {
-        var a = Math.random() * Math.PI * 2, r0 = (0.42 + Math.random() * 0.25) * Math.max(W, H), r1 = r0 + (0.08 + Math.random() * 0.2) * Math.max(W, H) * k;
+      sfxG.strokeStyle = rh ? 'rgba(220,250,255,0.7)' : 'rgba(255,255,255,0.55)'; sfxG.lineWidth = rh ? 2 : 1.5;
+      for (var i = 0; i < (rh ? 70 : 34); i++) {
+        var a = Math.random() * Math.PI * 2, r0 = ((rh ? 0.3 : 0.42) + Math.random() * 0.25) * Math.max(W, H), r1 = r0 + (0.08 + Math.random() * 0.2) * Math.max(W, H) * k;
         sfxG.beginPath(); sfxG.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); sfxG.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); sfxG.stroke();
       }
       cv.style.opacity = (0.25 + 0.6 * k).toFixed(2);
     } else cv.style.opacity = 0;
-    var fov = 65 + 14 * Math.min(1, Math.max(0, (hs - 6.5) / 6)) + 6 * R.speedFlash + (R.dropFov || 0);
+    var fov = 65 + (rh ? 24 : 14) * Math.min(1, Math.max(0, (hs - (rh ? 4 : 6.5)) / (rh ? 10 : 6))) + 6 * R.speedFlash + (R.dropFov || 0) + (rh ? Math.min(8, R._acc * 0.9) : 0);
+    R.spdShake = rh && hs > 10 ? Math.min(0.07, (hs - 10) * 0.01) : 0;
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix();
   }
   function respawnAt(R, pos) {
@@ -2593,6 +2628,11 @@
     var ts = performance.now() / 1000;
     R.rig.sync(ts, camera);
     if (R.botsInit) Bots.sync(ts, camera);
+    var SL = R.lvl && R.lvl.kit && R.lvl.kit.slows;
+    if (SL && SL.length) [R.rig].concat(window.Bots ? Bots.list().map(function (b) { return b.rig; }) : []).forEach(function (rg) {
+      if (!rg) return; var q = rg.position();
+      for (var si = 0; si < SL.length; si++) { var z0 = SL[si]; if (q.x > z0.x0 && q.x < z0.x1 && q.z > z0.z0 && q.z < z0.z1 && q.y > z0.y0 && q.y < z0.y1) { if (rg === R.rig && !(R.rig.slowT > 0)) flashNote('Englué !'); rg.slowT = 0.45; break; } }
+    });
     R.ctx.dynamic.forEach(function (d) { if (d.mesh) { d.mesh.position.copy(d.body.position); d.mesh.quaternion.copy(d.body.quaternion); } });
     var rt = Net.now() - (Net.interpDelay || 110);
     Object.keys(R.remotes).forEach(function (id) { R.remotes[id].update(rt, frameDt, ts, camera); });
@@ -2790,6 +2830,7 @@
     camPos.lerp(desired, k);
     camLook.lerp(target, 1 - Math.exp(-dt * 18));
     camera.position.copy(camPos);
+    if (R.spdShake) { camera.position.x += (Math.random() - 0.5) * R.spdShake; camera.position.y += (Math.random() - 0.5) * R.spdShake; }
     if (R.shake > 0) { R.shake -= dt; var s = R.shake * 0.6; camera.position.x += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s; }
     camera.lookAt(camLook);
   }
@@ -2813,6 +2854,8 @@
       if (!(window.Intro && Intro.camera(camera, dt))) updateCamera(dt);
       if (window.__camHook) window.__camHook(camera); // tests: frame a close-up
       renderer.render(R.ctx.scene, camera);
+    } else if (game.state !== 'custom' && menuRace()) {
+      var mr = menuRace(); mr.update(now / 1000); renderer.render(mr.scene, mr.camera);
     } else {
       menuScene.update(now / 1000);
       renderer.render(menuScene.scene, menuScene.camera);
@@ -2820,6 +2863,77 @@
   }
   requestAnimationFrame(frame);
 
+  // ---------------- menu backdrop: bots racing a course, filmed by a cinematic camera (cuts between shots) ----------------
+  var MR = null, mrFail = 0;
+  function menuRace() {
+    if (mrFail > 2 || !window.Bots || !window.Levels) return null;
+    var bl = Bots.list();
+    if (MR && (MR.dead || !bl.length || bl[0] !== MR.bots[0] || MR.age > 75)) { disposeMR(); }
+    if (!MR) { try { MR = buildMR(); } catch (e) { console.error(e); mrFail++; disposeMR(); return null; } }
+    return MR;
+  }
+  function disposeMR() {
+    if (!MR) return; var m = MR; MR = null;
+    try { if (Bots.list()[0] === m.bots[0]) Bots.dispose(); } catch (e) { }
+    try { m.lvl.dispose(); } catch (e) { }
+    m.scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (mm) { mm.dispose(); }); });
+  }
+  function buildMR() {
+    var li = (Math.random() * window.Levels.length) | 0, L = window.Levels[li], ctx = makeWorld((Math.random() * 1e9) | 0);
+    ctx.THREE = THREE; ctx.CANNON = CANNON;
+    var lvl = L.build(ctx, { rhythm: false });
+    ctx.world.bodies.forEach(function (b) { b.collisionFilterGroup = 1; b.collisionFilterMask = -1; });
+    var sun = lvl.sun || null; if (!sun) ctx.scene.traverse(function (o) { if (o.isDirectionalLight && !sun) sun = o; });
+    if (sun) { sun.castShadow = QUAL > 0; var sc = sun.shadow.camera; sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 160; sc.updateProjectionMatrix(); if (!sun.target.parent) ctx.scene.add(sun.target); sun.userData.offset = sun.position.clone().sub(sun.target.position).normalize().multiplyScalar(60); }
+    var R0 = { ctx: ctx, lvl: lvl, mode: 'race', rig: null, spec: true, rhythm: false, onBotFinish: function () { } };
+    var bots = Bots.spawn(R0, 4, { seed: (Math.random() * 1e6) | 0 });
+    bots.forEach(function (b) { b.baseSpeed = 0.9 * (b.P.spd || 1); b.rig.mods.speed = b.baseSpeed; b.delay = 0.2 + Math.random() * 0.5; });
+    var cam = new THREE.PerspectiveCamera(55, 1, 0.1, 900);
+    var m = { scene: ctx.scene, camera: cam, bots: bots, lvl: lvl, age: 0, t0: null, acc: 0, last: null, shot: null, shotT: 0, sun: sun };
+    m.update = function (t) {
+      if (m.t0 == null) { m.t0 = t; m.last = t; }
+      var dt = Math.min(0.1, t - m.last); m.last = t; m.age += dt; m.acc += dt;
+      var rt = t - m.t0, hb = window.__botHitBot, hm = window.__botHitMe; window.__botHitBot = null; window.__botHitMe = null;
+      var n = 0;
+      while (m.acc >= DT && n < 4) { Bots.step(R0, DT, rt); if (lvl.update) lvl.update(rt, DT, null, { players: [] }); ctx.world.step(DT); Bots.post(R0, rt); m.acc -= DT; n++; }
+      if (m.acc > DT * 4) m.acc = 0;
+      window.__botHitBot = hb; window.__botHitMe = hm;
+      Bots.sync(rt, cam);
+      ctx.dynamic.forEach(function (d) { if (d.mesh) { d.mesh.position.copy(d.body.position); d.mesh.quaternion.copy(d.body.quaternion); } });
+      if (bots.every(function (b) { return b.finished != null; })) m.dead = true;
+      cinema(m, dt);
+      cam.aspect = camera.aspect; cam.updateProjectionMatrix();
+    };
+    return m;
+  }
+  // GTA-style cinematic: hard cuts between low tracking, roadside, chase, aerial and front dolly shots
+  function cinema(m, dt) {
+    var cam = m.camera, best = null, bp = -1e9;
+    m.bots.forEach(function (b) { if (b.finished != null) return; var pr = Bots.progress(b, m.lvl); if (pr > bp) { bp = pr; best = b; } });
+    if (!best) best = m.bots[0];
+    m.shotT -= dt;
+    if (!m.shot || m.shotT <= 0) {
+      var kinds = ['track', 'roadside', 'chase', 'aerial', 'front', 'low'], k = kinds[(Math.random() * kinds.length) | 0];
+      if (m.shot && k === m.shot.k) k = kinds[(kinds.indexOf(k) + 1) % kinds.length];
+      var who = Math.random() < 0.7 ? best : m.bots[(Math.random() * m.bots.length) | 0];
+      var p = who.rig.position(), v = who.rig.velocity(), sp = Math.hypot(v.x, v.z), fx = sp > 0.5 ? v.x / sp : 0, fz = sp > 0.5 ? v.z / sp : 1, side = Math.random() < 0.5 ? -1 : 1;
+      m.shot = { k: k, who: who, side: side, a: Math.random() * 6.28, fx: fx, fz: fz, fixed: { x: p.x + fx * 14 + fz * side * 4, y: p.y + 1.2, z: p.z + fz * 14 - fx * side * 4 } };
+      m.shotT = 3.5 + Math.random() * 3; m.shot.cut = true;
+    }
+    var S = m.shot, w = S.who.rig.chestPosition(), v2 = S.who.rig.velocity(), s2 = Math.hypot(v2.x, v2.z);
+    if (s2 > 1) { S.fx += (v2.x / s2 - S.fx) * Math.min(1, dt * 2); S.fz += (v2.z / s2 - S.fz) * Math.min(1, dt * 2); }
+    var fx2 = S.fx, fz2 = S.fz, rx = fz2 * S.side, rz = -fx2 * S.side, cp, lp = new THREE.Vector3(w.x, w.y + 0.3, w.z);
+    if (S.k === 'track') cp = new THREE.Vector3(w.x + rx * 4.2 - fx2 * 1.5, w.y + 0.6, w.z + rz * 4.2 - fz2 * 1.5);
+    else if (S.k === 'low') cp = new THREE.Vector3(w.x + rx * 2.2 + fx2 * 3, w.y - 0.5, w.z + rz * 2.2 + fz2 * 3);
+    else if (S.k === 'roadside') cp = new THREE.Vector3(S.fixed.x, S.fixed.y, S.fixed.z);
+    else if (S.k === 'chase') cp = new THREE.Vector3(w.x - fx2 * 6 + rx * 1.2, w.y + 2.4, w.z - fz2 * 6 + rz * 1.2);
+    else if (S.k === 'aerial') { S.a += dt * 0.12; cp = new THREE.Vector3(w.x + Math.sin(S.a) * 18, w.y + 14, w.z + Math.cos(S.a) * 18); }
+    else { cp = new THREE.Vector3(w.x + fx2 * 5 + rx * 0.8, w.y + 0.9, w.z + fz2 * 5 + rz * 0.8); }
+    if (S.cut) { cam.position.copy(cp); S.cut = false; S.look = lp.clone(); }
+    else { cam.position.lerp(cp, Math.min(1, dt * (S.k === 'roadside' ? 1 : 3))); S.look.lerp(lp, Math.min(1, dt * 5)); }
+    cam.lookAt(S.look);
+    if (m.sun && m.sun.userData.offset) { m.sun.target.position.set(w.x, w.y, w.z); m.sun.position.copy(m.sun.target.position).add(m.sun.userData.offset); }
+  }
   // ---------------- menu backdrop: street corner / ring, rigs warming up ----------------
   function buildMenuScene() {
     var ctx = makeWorld(1);

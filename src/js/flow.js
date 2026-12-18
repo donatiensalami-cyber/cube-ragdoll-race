@@ -207,6 +207,7 @@
     if (!o.bare) this.props(len, top);
     if (!o.bare && len >= 18) this.arch(len / 2, top);
     if (o.pad) this.k.boostPad(0, o.pad, top, 4, 3.2, o.padSpeed || 10.5);
+    if (!o.bare && len >= 14 && this.k.rng() < 0.45) { var gs = this.k.rng() < 0.5 ? -1 : 1; this.k.slowZone(gs * this.W / 4, len * 0.72, top, this.W / 2, 4); }
     if (!o.bare && len >= 8 && this.k.rng() < 0.95) { // physics junk to bump into / punch around
       var KS = this.dream ? ['balls', 'pins', 'balls'] : ['stack', 'barrels', 'pins', 'cones', 'balls', 'tires', 'wall', 'dominos'];
       var ks = KS[(this.k.rng() * KS.length) | 0], sd = this.k.rng() < 0.5 ? -1 : 1, lz = len * (0.3 + this.k.rng() * 0.3), lx = ks === 'wall' ? 0 : sd * Math.max(0, this.W / 2 - 1.6);
@@ -611,6 +612,7 @@
   function build(id, bpm) {
     return function (ctx, bopts) {
       bopts = bopts || {};
+      if (bopts.rhythm && window.Rush) return window.Rush.build(ctx, id, bpm);
       var dream = !!bopts.rhythm, L = dream ? DREAM[id] : LOOK[id], k = new Kit(ctx, { bpm: bpm, length: 400 });
       var st = dream ? dreamWorld(k, L) : THEMES[L.env](k);
       var th = {}; for (var a in L) th[a] = L[a];

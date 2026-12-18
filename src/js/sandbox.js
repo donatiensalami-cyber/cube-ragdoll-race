@@ -259,16 +259,68 @@
     S.loop = { segs: segs, len: tot };
     // bus stop / parking spots: on the -x side road, and +x side
     [{ s: segs[3].s0 + 30, col: 0xc8231e }, { s: segs[1].s0 + 40, col: 0x2a7ac8 }, { s: segs[0].s0 + 70, col: 0xffd23f }].forEach(function (cfg, i) {
-      var g = new T.Group(); k.root0.add(g);
-      var bodyM = box(2, 0.7, 3.6, cfg.col, 0, 0.75, 0, { parent: g }), cab = box(1.7, 0.6, 1.8, 0xdddddd, 0, 1.4, -0.2, { parent: g, tex: 'metal' });
-      [[-1, 1.2], [1, 1.2], [-1, -1.2], [1, -1.2]].forEach(function (w) { var wm = mesh(S.k.geo('carWheel', function () { var gg = new T.CylinderGeometry(0.4, 0.4, 0.3, 12); gg.rotateZ(Math.PI / 2); return gg; }), 0x15171a, { parent: g }); wm.position.set(w[0], 0.4, w[1]); });
-      box(0.4, 0.2, 0.05, 0xffffcc, -0.6, 0.85, 1.81, { parent: g, em: 0.8 }); box(0.4, 0.2, 0.05, 0xffffcc, 0.6, 0.85, 1.81, { parent: g, em: 0.8 });
-      var drv = box(0.5, 0.5, 0.5, 0xffffff, 0, 1.95, -0.2, { parent: g }); drv.visible = false;
+      var mc = makeCar(T, cfg.col, i), g = mc.g, drv = mc.drv; k.root0.add(g);
       var body = new C.Body({ mass: 0, type: C.Body.KINEMATIC }); body.addShape(new C.Box(new C.Vec3(1, 0.55, 1.8)), new C.Vec3(0, 0.7, 0)); body.collisionFilterGroup = 1; body.collisionFilterMask = -1; S.world.addBody(body); k.bodies.push(body);
-      var car = { g: g, body: body, drv: drv, s: cfg.s, stop: cfg.s, speed: 0, driver: null, lap: 0 };
+      var car = { g: g, body: body, drv: drv, wheels: mc.wheels, s: cfg.s, stop: cfg.s, speed: 0, driver: null, lap: 0 };
       var p = loopAt(car.s); g.position.set(p.x, 0, p.z); g.rotation.y = p.yaw; body.position.set(p.x, 0, p.z);
       S.cars.push(car);
     });
+  }
+  // a nice little car: painted body with curves, glass cabin, chrome, lights, rims; three styles (coupé, hatch, pickup)
+  function makeCar(T, col, style) {
+    var g = new T.Group(), k = S.k;
+    var paint = new T.MeshPhongMaterial({ color: col, shininess: 90, specular: 0x666666 });
+    var dark = new T.MeshPhongMaterial({ color: 0x15171a, shininess: 20 });
+    var chrome = new T.MeshPhongMaterial({ color: 0xdde2e8, shininess: 120, specular: 0xffffff });
+    var glass = new T.MeshPhongMaterial({ color: 0x1a2a3a, shininess: 140, specular: 0xaaccff, transparent: true, opacity: 0.72 });
+    var head = new T.MeshBasicMaterial({ color: 0xfff6d8 }), tail = new T.MeshBasicMaterial({ color: 0xff2a2a }), orange = new T.MeshBasicMaterial({ color: 0xffa020 });
+    function bx(w, h, d, m, x, y, z, rx) { var o = new T.Mesh(k.unitBox, m); o.scale.set(w, h, d); o.position.set(x, y, z); if (rx) o.rotation.x = rx; o.castShadow = true; o.receiveShadow = true; g.add(o); return o; }
+    // lower body: rounded with a cylinder nose/tail
+    bx(1.9, 0.5, 3.7, paint, 0, 0.72, 0);
+    [1.85, -1.85].forEach(function (z) { var cy = new T.Mesh(new T.CylinderGeometry(0.25, 0.25, 1.9, 14), paint); cy.rotation.z = Math.PI / 2; cy.position.set(0, 0.72, z); cy.castShadow = true; g.add(cy); });
+    bx(1.95, 0.12, 3.9, dark, 0, 0.44, 0); // skirt
+    var pick = style === 2, hatch = style === 1;
+    // hood + cabin
+    var cz = pick ? 0.55 : hatch ? -0.25 : -0.15, cl = pick ? 1.5 : hatch ? 2.1 : 1.7;
+    bx(1.6, 0.08, cl - 0.2, paint, 0, 1.6, cz); // roof
+    bx(1.66, 0.62, cl, glass, 0, 1.3, cz); // glass box
+    [-0.82, 0.82].forEach(function (x) { bx(0.06, 0.62, 0.1, paint, x, 1.3, cz - cl / 2 + 0.05); bx(0.06, 0.62, 0.1, paint, x, 1.3, cz + cl / 2 - 0.05); bx(0.06, 0.62, 0.08, paint, x, 1.3, cz); });
+    bx(1.5, 0.5, 0.06, glass, 0, 1.28, cz + cl / 2 + 0.12, -0.55); // windscreen
+    if (!hatch) bx(1.5, 0.45, 0.06, glass, 0, 1.28, cz - cl / 2 - 0.1, 0.6);
+    if (pick) { bx(1.8, 0.35, 1.5, dark, 0, 1.1, -1.15); [-0.9, 0.9].forEach(function (x) { bx(0.08, 0.4, 1.6, paint, x, 1.15, -1.15); }); bx(1.8, 0.4, 0.08, paint, 0, 1.15, -1.95); }
+    if (style === 0) { bx(1.7, 0.06, 0.35, dark, 0, 1.35, -1.85); [-0.7, 0.7].forEach(function (x) { bx(0.06, 0.3, 0.12, dark, x, 1.18, -1.8); }); } // spoiler
+    bx(0.3, 0.32, 3.8, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }), 0, 0.98, 0).scale.set(0.28, 0.02, 3.6); // racing stripe
+    // bumpers, grille, lights, mirrors, plate
+    bx(2.0, 0.18, 0.18, chrome, 0, 0.55, 2.08); bx(2.0, 0.18, 0.18, chrome, 0, 0.55, -2.08);
+    bx(0.9, 0.18, 0.04, dark, 0, 0.78, 2.11);
+    [-0.65, 0.65].forEach(function (x) { bx(0.38, 0.16, 0.05, head, x, 0.82, 2.1); bx(0.36, 0.14, 0.05, tail, x, 0.82, -2.1); bx(0.12, 0.08, 0.05, orange, x * 1.35, 0.82, 2.09); });
+    [-1, 1].forEach(function (s) { bx(0.2, 0.12, 0.08, paint, s * 1.02, 1.12, cz + cl / 2 - 0.1); });
+    bx(0.5, 0.14, 0.03, new T.MeshBasicMaterial({ color: 0xf2f2ea }), 0, 0.6, -2.18);
+    // wheels: tyre + rim + hub
+    var tyre = new T.CylinderGeometry(0.42, 0.42, 0.32, 18); tyre.rotateZ(Math.PI / 2);
+    var rim = new T.CylinderGeometry(0.27, 0.27, 0.34, 10); rim.rotateZ(Math.PI / 2);
+    var wheels = [];
+    [[-0.92, 1.25], [0.92, 1.25], [-0.92, -1.25], [0.92, -1.25]].forEach(function (w) {
+      var wg = new T.Group(); wg.position.set(w[0], 0.42, w[1]); g.add(wg);
+      var spin = new T.Group(); wg.add(spin);
+      var ty = new T.Mesh(tyre, dark); ty.castShadow = true; spin.add(ty);
+      var rm = new T.Mesh(rim, chrome); spin.add(rm);
+      var sp = new T.Mesh(k.unitBox, dark); sp.scale.set(0.36, 0.5, 0.08); spin.add(sp); var sp2 = sp.clone(); sp2.rotation.x = Math.PI / 2; spin.add(sp2);
+      wheels.push({ g: wg, spin: spin, front: w[1] > 0 });
+      bx(0.12, 0.2, 1.0, paint, w[0] * 1.06, 0.92, w[1]); // wheel arch
+    });
+    // driver: a little head + torso behind the glass
+    var drv = new T.Group(); drv.position.set(-0.35, 1.05, cz + 0.1); g.add(drv);
+    var dm = new T.MeshLambertMaterial({ color: 0xffffff });
+    var tor = new T.Mesh(k.unitBox, dm); tor.scale.set(0.5, 0.45, 0.32); tor.position.y = 0.1; drv.add(tor);
+    var hd = new T.Mesh(k.unitBox, new T.MeshLambertMaterial({ color: 0xf0c8a0 })); hd.scale.set(0.34, 0.34, 0.34); hd.position.y = 0.52; drv.add(hd);
+    drv.visible = false; drv.material = dm; // tinting via drv.material
+    Object.defineProperty(drv, 'material', { get: function () { return dm; }, set: function (m) { if (m && m.color) dm.color.copy(m.color); } });
+    return { g: g, drv: drv, wheels: wheels };
+  }
+  function spinWheels(c, dt, steer) {
+    if (!c.wheels) return;
+    c.wheels.forEach(function (w) { w.spin.rotation.x += c.speed * dt / 0.42; if (w.front) w.g.rotation.y += ((steer || 0) * 0.45 - w.g.rotation.y) * Math.min(1, dt * 8); });
   }
   function loopAt(s) {
     var L = S.loop; s = ((s % L.len) + L.len) % L.len;
@@ -327,7 +379,7 @@
       var p = loopAt(c.s), yaw0 = c.g.rotation.y, dy = p.yaw - yaw0; while (dy > Math.PI) dy -= TAU; while (dy < -Math.PI) dy += TAU;
       var yaw = yaw0 + dy * Math.min(1, dt * 6);
       c.g.position.set(p.x, 0, p.z); c.g.rotation.y = yaw;
-      c.body.position.set(p.x, 0, p.z); c.body.velocity.set(p.dx * c.speed, 0, p.dz * c.speed); c.body.quaternion.setFromEuler(0, yaw, 0, 'XYZ');
+      spinWheels(c, dt, 0); c.body.position.set(p.x, 0, p.z); c.body.velocity.set(p.dx * c.speed, 0, p.dz * c.speed); c.body.quaternion.setFromEuler(0, yaw, 0, 'XYZ');
     });
     // props that fell off / flew away go home
     S.chk = (S.chk || 0) - dt;
@@ -348,7 +400,7 @@
     if (Math.abs(c.fx) > 82 || Math.abs(c.fz - 4) > 82) { c.fx = Math.max(-82, Math.min(82, c.fx)); c.fz = Math.max(-78, Math.min(86, c.fz)); c.speed *= -0.3; }
     c.g.position.set(c.fx, 0, c.fz); c.g.rotation.y = c.fy;
     c.body.position.set(c.fx, 0, c.fz); c.body.velocity.set(Math.sin(c.fy) * c.speed, 0, Math.cos(c.fy) * c.speed); c.body.quaternion.setFromEuler(0, c.fy, 0, 'XYZ');
-    if (c.g.children[1]) c.g.children.forEach(function (ch, i) { if (i >= 2 && i <= 5) ch.rotation.x += c.speed * dt / 0.4; });
+    spinWheels(c, dt, I.s);
   }
   function nearCar(p) { var best = null, bd = 4.2; S.cars.forEach(function (c) { if (c.driver || c.claim) return; var d = Math.hypot(c.g.position.x - p.x, c.g.position.z - p.z); if (d < bd && Math.abs(c.speed) < 1.5) { bd = d; best = c; } }); return best; }
   // E: get in / out. Returns true when handled.

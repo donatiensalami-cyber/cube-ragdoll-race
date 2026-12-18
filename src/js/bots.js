@@ -149,6 +149,9 @@
         }
       }
       rig.update(inp, dt, t);
+      // wall-jump chasms: bots 'wall jump' through (velocity help while airborne inside the corridor)
+      var AS = lvl.botAssist; if (AS) { var ap = rig.position(); for (var ai = 0; ai < AS.length; ai++) { var a = AS[ai]; if (ap.x < a.x0 || ap.x > a.x1 || ap.z < a.z0 || ap.z > a.z1 || ap.y < a.y0 || ap.y > a.y1 || rig.grounded) continue;
+        var av = rig.velocity(), fwd = av.x * a.dx + av.z * a.dz; if (av.y < -1 && (b.wjT || 0) < t) { b.wjT = t + 0.3; rig.addVel(new CANNON.Vec3(0, 7 - av.y, 0)); } if (fwd < 8) rig.addVel(new CANNON.Vec3(a.dx * (8 - fwd), 0, a.dz * (8 - fwd))); break; } }
       // pads (own cooldown per bot)
       p = rig.position();
       for (var j = 0; j < pads.length; j++) {
@@ -181,7 +184,10 @@
       if (b.cpIdx !== b.gateSeen) { b.gateSeen = b.cpIdx; b.gateT = t; }
       var manual = t - b.gateT > 25; if (manual) b.gateT = t;
       if (manual || p.y < (lvl.killY != null ? lvl.killY : -20) || !isFinite(p.y) || b.downT > 6) {
-        b.downT = 0; rig.respawn({ x: b.respawn.x, y: b.respawn.y + 0.1, z: b.respawn.z }, b.respawn.yaw); b.cpIdx = b.lastCp; b.prev = null; return;
+        b.downT = 0;
+        if (b.fallCp !== b.lastCp) { b.fallCp = b.lastCp; b.fallN = 0; }
+        if (++b.fallN > 4) { for (var nc = b.lastCp + 1; nc < cps.length; nc++) if (!cps[nc].wp && cps[nc] !== lvl.finish) { b.lastCp = nc; b.respawn = { x: cps[nc].x, y: cps[nc].y - cps[nc].h / 2, z: cps[nc].z, yaw: cps[nc].yaw || 0 }; break; } b.fallN = 0; }
+        rig.respawn({ x: b.respawn.x, y: b.respawn.y + 0.1, z: b.respawn.z }, b.respawn.yaw); b.cpIdx = b.lastCp; b.prev = null; return;
       }
       var gates = {}; for (var gi = b.cpIdx + 1; gi < cps.length && gi <= b.cpIdx + 2; gi++) gates[gi] = toL(cps[gi], p.x, p.z)[1];
       gates.f = toL(lvl.finish, p.x, p.z)[1]; b.prev = gates;

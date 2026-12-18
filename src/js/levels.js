@@ -2147,6 +2147,16 @@
     this.pads.push(pad);
     return pad;
   };
+  // sticky goo: anyone walking through it is slowed down hard (checked by main for players and bots)
+  Kit.prototype.slowZone = function (x, z, top, w, len) {
+    var T = this.T, wb = this.tBox({ x: x, z: z, w: w, d: len }), k = this;
+    this.deco([w, 0.06, len], [x, top + 0.03, z], 0x7a2ad8, { kind: 'flat' });
+    this.deco([w * 0.8, 0.08, len * 0.75], [x, top + 0.05, z], 0xb05aff, { kind: 'flat' });
+    var g = this.geo('gooBub', function () { return new T.SphereGeometry(0.16, 8, 6); }), mat = this.kmat(0xd08aff, null, 0.6), bubs = [];
+    for (var i = 0; i < 6; i++) { var p = this.tp(x + (this.rng() - 0.5) * w * 0.8, z + (this.rng() - 0.5) * len * 0.8), m = new T.Mesh(g, mat); m.position.set(p[0], top + 0.05, p[1]); m.userData.noCamBlock = true; this.root0.add(m); bubs.push({ m: m, ph: this.rng() * 6, y: top }); }
+    this.updaters.push(function (t) { for (var j = 0; j < bubs.length; j++) { var b = bubs[j], u = (t * 0.7 + b.ph) % 1; b.m.position.y = b.y + 0.05 + u * 0.25; b.m.scale.setScalar(0.4 + u); } });
+    (this.slows || (this.slows = [])).push({ x0: wb.x - wb.w / 2, x1: wb.x + wb.w / 2, z0: wb.z - wb.d / 2, z1: wb.z + wb.d / 2, y0: top - 0.5, y1: top + 1.6 });
+  };
   Kit.prototype.updatePads = function (t, dt, env) {
     var me = null, ps = env.players || [];
     for (var i = 0; i < ps.length; i++) if (ps[i].local) me = ps[i];

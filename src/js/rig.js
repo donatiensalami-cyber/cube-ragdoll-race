@@ -710,7 +710,8 @@
       if (mlen > 0.1 && rig.grounded) rig.ramp = Math.min(1, (rig.ramp || 0) + dt / 1.6);
       else if (mlen <= 0.1) rig.ramp = Math.max(0, (rig.ramp || 0) - dt * 2.5);
       if (hs0 < 1.5 && rig.grounded) rig.ramp = Math.min(rig.ramp || 0, 0.25 + hs0 * 0.2);
-      var speed = 8.5 * rig.mods.speed * (0.5 + 0.5 * (rig.ramp || 0)) * (rig.grabbedBy ? 0.45 : rig.grab ? 0.6 : 1);
+      if (rig.slowT > 0) { rig.slowT -= dt; rig.ramp = Math.min(rig.ramp || 0, 0.3); }
+      var speed = 8.5 * rig.mods.speed * (rig.slowT > 0 ? 0.42 : 1) * (0.5 + 0.5 * (rig.ramp || 0)) * (rig.grabbedBy ? 0.45 : rig.grab ? 0.6 : 1);
       var gv = gb && gb.type === CANNON.Body.KINEMATIC ? gb.velocity : null;
       var tvx = mx * speed + (gv && rig.grounded ? gv.x : 0);
       var tvz = mz * speed + (gv && rig.grounded ? gv.z : 0);

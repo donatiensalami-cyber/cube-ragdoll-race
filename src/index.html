@@ -143,7 +143,7 @@ h1 span{color:transparent}
 @keyframes adhue{to{filter:drop-shadow(4px 4px 0 #15171a) drop-shadow(3px 3px 0 #3fe0ff) hue-rotate(360deg)}}
 #title{background:radial-gradient(circle at 20% 30%,rgba(255,43,214,.35),transparent 40%),radial-gradient(circle at 70% 80%,rgba(63,224,255,.3),transparent 45%),linear-gradient(90deg,rgba(20,6,40,.92),rgba(20,6,40,.5) 50%,rgba(0,0,0,0) 80%)}
 #title>div{position:relative}
-#title>div::before{content:'FOR SALE!';position:absolute;right:-40px;top:150px;z-index:2;font:28px Impact,sans-serif;color:#15171a;background:var(--yel);padding:18px 10px;border-radius:50%;transform:rotate(14deg);box-shadow:0 0 0 4px #15171a,6px 6px 0 #ff2bd6;animation:stick 1.2s ease-in-out infinite alternate}
+#title>div::before{content:'FOR SALE!';position:absolute;right:-6px;top:96px;z-index:2;pointer-events:none;font:22px Impact,sans-serif;color:#15171a;background:var(--yel);padding:18px 10px;border-radius:50%;transform:rotate(14deg);box-shadow:0 0 0 4px #15171a,6px 6px 0 #ff2bd6;animation:stick 1.2s ease-in-out infinite alternate}
 #title>div::after{content:'YOU LOOK COOL';position:absolute;left:150px;top:-6px;font:18px Impact,sans-serif;color:#fff;background:var(--pink);padding:4px 10px;transform:rotate(-5deg);box-shadow:3px 3px 0 #15171a}
 @keyframes stick{to{transform:rotate(6deg) scale(1.08)}}
 .card{border-top:0;border:4px solid #15171a;box-shadow:8px 8px 0 #ff2bd6,14px 14px 0 #15171a;background:#fff8e8 repeating-linear-gradient(45deg,transparent 0 22px,rgba(63,224,255,.08) 22px 26px)}
@@ -200,6 +200,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
 #ztuto{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;background:rgba(14,12,24,.92);border:3px solid #fff;border-radius:18px;padding:22px 30px;max-width:560px;width:88vw;text-align:center;color:#fff;font-family:inherit;cursor:pointer;box-shadow:0 10px 40px rgba(0,0,0,.6)}#ztuto .zt1{font-size:28px;font-weight:900;margin-bottom:12px}#ztuto .zt2{font-size:19px;line-height:1.5}#ztuto .zt3{margin-top:14px;font-size:13px;opacity:.7}
 .who{display:flex;gap:8px;align-items:stretch}.who input{flex:1;margin:0}.who .btn{width:auto;margin:0;font-size:16px;padding:8px 12px;white-space:nowrap}
 #bSolo{font-size:28px;padding:14px}
+#specPick{display:none;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);align-items:center;justify-content:center}#specPick .spk{background:#fffbea;border:3px solid #15171a;border-radius:14px;box-shadow:6px 6px 0 #ff2bd6;padding:18px 20px;width:min(420px,92vw);font-family:Inter,sans-serif;color:#15171a}#specPick .spt{font:28px Impact,sans-serif;margin-bottom:8px}#specPick .sps{font-weight:700;font-size:13px;margin:10px 0 6px}#spModes,#spLv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#spLv{grid-template-columns:1fr 1fr}#specPick button{font:700 14px Inter,sans-serif;padding:8px;border:2px solid #ccc;border-radius:6px;background:#fff;cursor:pointer;color:#15171a}#specPick button.on{border-color:#ff6a13;background:#fff1e6}#specPick .spb{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:14px}#spGo{background:#ff6a13!important;color:#fff!important;border-color:#15171a!important;font:20px Impact,sans-serif!important}
 .extras{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;justify-content:center}.chip{font:inherit;font-size:13px;padding:6px 10px;border-radius:20px;border:2px solid rgba(0,0,0,.25);background:rgba(255,255,255,.7);cursor:pointer}.chip:hover{background:#fff}
 #qte{display:none;position:absolute;left:50%;top:30%;transform:translateX(-50%);text-align:center;pointer-events:none;font-family:Anton,Impact,sans-serif;color:#fff;text-shadow:3px 3px 0 #15171a}#qte .qh,#qte .qf{font-size:30px;margin-bottom:10px}#qte .qf{color:#ff5a5a}#qte .qr{display:flex;gap:10px;justify-content:center}#qte span{width:58px;height:58px;line-height:58px;font-size:38px;border-radius:12px;background:rgba(21,23,26,.75);border:3px solid #555;opacity:.6}#qte span.ok{background:#3a9d55;border-color:#5fe08a;opacity:1}#qte span.cur{opacity:1;border-color:#ffd23f;transform:scale(1.25);background:conic-gradient(#ff6a13 calc(var(--u)*360deg),rgba(21,23,26,.85) 0)}
 #draft{display:none;position:absolute;left:50%;bottom:120px;transform:translateX(-50%);text-align:center;font-family:Anton,Impact,sans-serif;color:#fff;font-size:22px;text-shadow:2px 2px 0 #15171a}#draft div{width:180px;height:10px;background:rgba(0,0,0,.5);border:2px solid #fff;border-radius:6px;overflow:hidden;margin-top:4px}#draft i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3fe0ff,#fff)}
@@ -217,6 +218,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
 <div class="tg">MOTEUR</div><button data-test="ralenti">Ralenti on/off</button><button data-test="respawn">Respawn</button></div>
 
 
+<div id="specPick"><div class="spk"><div class="spt">Regarder les bots</div><div class="sps">Mode</div><div id="spModes"><button data-m="0" class="on">Course</button><button data-m="1">Rythme</button><button data-m="2">Combat</button></div><div class="sps" id="spLvT">Parcours</div><div id="spLv"></div><div class="spb"><button id="spGo">Regarder</button><button id="spNo">Annuler</button></div></div></div>
 <div id="title" class="screen on">
   <div style="width:min(440px,100%)">
     <h1>FUCKING <span>COOL</span><br>GAME</h1>
@@ -231,7 +233,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
         <button class="btn blue" id="bJoin">Rejoindre</button>
       </div>
       <div class="err" id="titleErr"></div>
-      <div class="extras"><button class="chip" id="bSpec">Regarder les bots</button><button class="chip" id="bSpecZ" data-z="1">Bots en combat</button><button class="chip" id="bTimelapse">Making-of</button><button class="chip" id="bTest">Bac à sable</button></div>
+      <div class="extras"><button class="chip" id="bSpec">Regarder les bots</button><button class="chip" id="bSpecZ" data-z="1" style="display:none">Bots en combat</button><button class="chip" id="bTimelapse">Making-of</button><button class="chip" id="bTest">Bac à sable</button></div>
       <div class="keys" id="keysList" style="display:none"></div>
     </div>
   </div>
@@ -312,6 +314,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
 <script src="vendor/peerjs.min.js"></script>
 <script src="js/levels.js"></script>
 <script src="js/flow.js"></script>
+<script src="js/rush.js"></script>
 <script src="js/net.js"></script>
 <script src="js/net-room.js"></script>
 <script src="js/rig.js"></script>
