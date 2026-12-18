@@ -570,6 +570,18 @@
       src.connect(f); f.connect(g); g.connect(dest); src.start(s, Math.random() * 1.5); src.stop(s + dur + 0.05); return { g: g, f: f };
     }
     function thump(f0, f1, dur, peak, at) { return osc('sine', f0, f1, dur, peak, at, 0.002); }
+    function voice(at) { // cartoon "ooh~ / ahh~": sawtooth glottis through two vowel formants, with vibrato
+      var V = [[[420, 820], [760, 1200]], [[300, 870], [420, 820]], [[760, 1200], [500, 1000]], [[350, 1900], [700, 1100]]][Math.random() * 4 | 0];
+      var s = t + at, dur = 0.45 + Math.random() * 0.35, f0 = 210 + Math.random() * 120, up = Math.random() < 0.5;
+      var o = ac.createOscillator(), lf = ac.createOscillator(), lg = ac.createGain(), g = ac.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * (up ? 0.85 : 1.25), s); o.frequency.linearRampToValueAtTime(f0 * (up ? 1.3 : 1.05), s + dur * 0.35); o.frequency.exponentialRampToValueAtTime(f0 * (up ? 0.9 : 0.7), s + dur);
+      lf.frequency.value = 5.5 + Math.random() * 2; lg.gain.value = f0 * 0.035; lf.connect(lg); lg.connect(o.frequency);
+      g.gain.setValueAtTime(0.0001, s); g.gain.linearRampToValueAtTime(0.16, s + 0.06); g.gain.setValueAtTime(0.16, s + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+      V.forEach(function (fv, k) { [0, 1].forEach(function (fi) { var bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 7;
+        bp.frequency.setValueAtTime(V[0][fi], s); bp.frequency.linearRampToValueAtTime(V[1][fi], s + dur); var gg = ac.createGain(); gg.gain.value = fi ? 0.5 : 1; if (k) return; o.connect(bp); bp.connect(gg); gg.connect(g); }); });
+      var br = noise('bandpass', 1400, 900, 1.5, dur * 0.8, 0.03, at + 0.05, 0.15);
+      g.connect(dest); rev(g, 0.35); o.start(s); lf.start(s); o.stop(s + dur + 0.05); lf.stop(s + dur + 0.05);
+    }
     switch (name) {
       case 'step': noise('bandpass', 1100 + Math.random() * 700, 350, 1.4, 0.07, 0.22); thump(95 + Math.random() * 30, 50, 0.06, 0.32); noise('highpass', 3000, 2000, 1, 0.03, 0.05); break;
       case 'jump': noise('bandpass', 500, 1800, 1.5, 0.16, 0.12); osc('triangle', 260, 520, 0.12, 0.08); break;
@@ -579,6 +591,7 @@
       case 'whoosh': case 'dive': noise('bandpass', 1600, 350, 1.8, 0.28, 0.22, 0, 0.05); break;
       case 'hit': // fist on body: low thump + crack + cloth
         thump(150, 55, 0.18, 0.75); noise('bandpass', 2500, 900, 1.2, 0.07, 0.5); noise('lowpass', 900, 300, 1, 0.12, 0.35, 0.005);
+        if (Math.random() < 0.7 && (!A._vT || ac.currentTime - A._vT > 0.5)) { A._vT = ac.currentTime; voice(0.07 + Math.random() * 0.08); }
         rev(out, 0.4); break;
       case 'grab': noise('bandpass', 1400, 700, 2, 0.08, 0.25); thump(200, 140, 0.06, 0.15); break;
       case 'throw': noise('bandpass', 600, 2400, 2, 0.35, 0.28, 0, 0.1); osc('triangle', 300, 120, 0.3, 0.06); break;

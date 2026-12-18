@@ -126,11 +126,14 @@
   F.foot = function (len) {
     var mx = this.x + Math.sin(this.yaw) * len / 2, mz = this.z + Math.cos(this.yaw) * len / 2, r = len / 2 + this.W / 2 + 1;
     this.k.footprint.push({ x: mx, z: mz, w: 2 * r, d: 2 * r });
+    var sm = this.k.fsamp || (this.k.fsamp = []), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+    for (var d = 0; d <= len; d += 2) sm.push({ x: this.x + sy * d, z: this.z + cy * d, y: this.y, w: this._wide || this.W, m: this._mode || 'g' });
   };
   // floor slab + base (local frame, from z0 to z1)
   F.slab = function (z0, z1, top) {
     var k = this.k, th = this.th, W = this.W;
-    k.solid([W, 0.6, z1 - z0], [0, top - 0.3, (z0 + z1) / 2], th.floorTint, { tex: th.floorTex });
+    var fc = th.floorCols ? th.floorCols[(this._fc = (this._fc || 0) + 1) % th.floorCols.length] : th.floorTint;
+    k.solid([W, 0.6, z1 - z0], [0, top - 0.3, (z0 + z1) / 2], fc, { tex: th.floorTex });
     var h = top - 0.6 - th.gy;
     if (h > 0.1) k.deco([W - 0.6, h, Math.max(0.2, z1 - z0 - 0.4)], [0, th.gy + h / 2, (z0 + z1) / 2], th.baseTint, { tex: th.baseTex, kind: 'far' });
     // edge lines
@@ -148,8 +151,8 @@
     var th = this.th, k = this.k, W = this.W;
     for (var z = 4; z < len - 2; z += 9) {
       var s = (Math.floor(this.dist + z) / 9) % 2 ? 1 : -1;
-      if (!th.dream) k.lampPost(s * (W / 2 + 0.7), top, z, s, th.night);
-      if (th.prop) for (var j = 0; j < 2; j++) { var sd = j ? 1 : -1; th.prop(k, sd * (W / 2 + 4 + k.rng() * 9), th.gy, z + k.rng() * 6, sd, top); }
+      if (!th.dream && !th.fun) k.lampPost(s * (W / 2 + 0.7), top, z, s, th.night);
+      if (th.prop) for (var j = 0; j < 2; j++) { var sd = j ? 1 : -1; th.prop(k, sd * (W / 2 + 4 + k.rng() * 9), th.fun ? top : th.gy, z + k.rng() * 6, sd, top); }
     }
   };
   // ---------------- rhythm mode: no obstacles, a 'groove' stretch made of themed decor that dances on the drop ----------------
@@ -207,6 +210,7 @@
     if (!o.bare) this.props(len, top);
     if (!o.bare && len >= 18) this.arch(len / 2, top);
     if (o.pad) this.k.boostPad(0, o.pad, top, 4, 3.2, o.padSpeed || 10.5);
+    if (this.th.fun && !o.bare) chevrons(this.k, 2.5, top, 3);
     if (!o.bare && len >= 14 && this.k.rng() < 0.45) { var gs = this.k.rng() < 0.5 ? -1 : 1; this.k.slowZone(gs * this.W / 4, len * 0.72, top, this.W / 2, 4); }
     if (!o.bare && len >= 8 && this.k.rng() < 0.95) { // physics junk to bump into / punch around
       var KS = this.dream ? ['balls', 'pins', 'balls'] : ['stack', 'barrels', 'pins', 'cones', 'balls', 'tires', 'wall', 'dominos'];
@@ -239,7 +243,7 @@
       k.solid([0.4, this.wallH, li], [-outer * (W / 2 + 0.2), top + this.wallH / 2, L / 2], th.wallTint, { tex: th.wallTex });
       var p = k.tp(outer * (W / 2 - 0.02), L / 2);
       chev.push({ s: [0.1, 0.9, Math.max(0.8, L * 0.55)], p: [p[0], top + 1.0, p[1]], r: [0, this.yaw, 0] });
-      if (i % 2 === 0) { if (th.dream) th.prop(k, outer * (W / 2 + 5 + k.rng() * 6), th.gy, L / 2, outer, top); else k.lampPost(outer * (W / 2 + 0.8), top, L / 2, outer, th.night); }
+      if (i % 2 === 0) { if (th.dream) th.prop(k, outer * (W / 2 + 5 + k.rng() * 6), th.gy, L / 2, outer, top); else if (th.fun) th.prop(k, outer * (W / 2 + 5 + k.rng() * 6), top, L / 2, outer, top); else k.lampPost(outer * (W / 2 + 0.8), top, L / 2, outer, th.night); }
       this.adv(L); this.yaw += d / 2;
       if (i === Math.floor(n / 2) - 1) k.route.push({ x: this.x, y: top + 2, z: this.z, w: W, h: 4, d: W, yaw: this.yaw, wp: true });
     }
@@ -260,7 +264,7 @@
   // verticality: floating steps up over the void, then the track carries on higher (bring it down later with a ramp)
   F.climb = function (n) {
     var k = this.k, W = this.W, th = this.th, top = this.y, st = 0.85, sp = 3.1, len = 3 + n * sp + 6, cols = [th.obs, 0xffd23f, 0x3fe0ff, 0xff2bd6];
-    this.frame(); this.foot(len);
+    this.frame(); this._mode = 'void'; this.foot(len); this._mode = null;
     this.slab(0, 3, top); this.walls(0, 3, top, 2.8);
     for (var i = 0; i < n; i++) {
       var y = top + (i + 1) * st, z = 3 + i * sp + sp / 2 + 0.3, x = (i % 2 ? 1 : -1) * W / 8;
@@ -283,6 +287,7 @@
     k.deco([W - 1, 0.25, 1.2], [0, top + 0.12, -0.6], 0xff3a6a, { tex: 'stripes' });
     k.sign(0, top + 4.6, -6, 'SAUT !', { w: 3, post: false, bg: '#ff3a6a' });
     k.route.push({ x: this.x, y: top + 2, z: this.z, w: W, h: 4, d: W, yaw: this.yaw, wp: true, jump: gap });
+    this._mode = 'void'; this.foot(gap); this._mode = null;
     this.adv(gap); // the void (killY below)
     this.straight(12, { bare: true });
   };
@@ -443,7 +448,90 @@
     k.sign(0, top + 4.6, 1.5, 'BOULES EN APPROCHE', { w: 4, post: false, bg: '#c8231e' });
     return len;
   };
-  var LABEL = { pistons: 'PISTONS', hammers: 'MARTEAUX', risers: 'BARRES : SAUTE EN RYTHME', stompers: 'ÉCRASEURS', sliders: 'LE GOUFFRE', sweeper: 'BALAYEUSES', chicane: 'CHICANE', doors: 'PORTES', disc: 'LE MANÈGE', seesaw: 'BASCULES', trampo: 'TRAMPOLINES', balls: 'BOULES' };
+  // ---- fun pieces (classic mode): moving platforms, floating blocks, pinball, dropping tiles, a fork ----
+  var VOIDS = /^(sliders|disc|seesaw|trampo|lift|blocks|tiles)$/;
+  var FUNC = [0xff4f9a, 0xffd23f, 0x2ad0ff, 0x8a5cff, 0x3aea7a, 0xff8a1a];
+  function wpAt(f, lx, lz, y, w) { var p = f.k.tp(lx, lz); f.k.route.push({ x: p[0], y: y + 2, z: p[1], w: w || 3, h: 4, d: w || 3, yaw: f.yaw, wp: true }); }
+  function coin(k, x, y, z) { var T = k.T, m = new T.Mesh(k.geo('coin', function () { var g = new T.CylinderGeometry(0.38, 0.38, 0.09, 18); g.rotateX(Math.PI / 2); return g; }), k._coinM || (k._coinM = new T.MeshLambertMaterial({ color: 0xffc21a, emissive: 0xc87a00, emissiveIntensity: 0.5 })));
+    m.position.set(x, y, z); k.root.add(m); (k.funSpin = k.funSpin || []).push({ m: m, ax: 'y', sp: 3, bob: 0.15, y0: y, ph: x + z }); }
+  function chevrons(k, z, top, n) { for (var i = 0; i < n; i++) [-1, 1].forEach(function (s) { k.deco([0.28, 0.03, 1.3], [s * 0.45, top + 0.02, z + i * 1.6], 0xffffff, { rot: [0, s * 0.785, 0], kind: 'flat' }); }); }
+  OBS.lift = function (f, n) { // moving staircase over the void: each step bobs on its own rhythm, the course ends higher
+    var k = f.k, W = f.W, top = f.y, st = 0.75, sp = 3.4, len = 3 + n * sp + 4, C = k.C;
+    f.slab(0, 3, top); f.walls(0, 3, top, 2.8);
+    for (var i = 0; i < n; i++) {
+      var z = 3 + i * sp + sp / 2, y = top + (i + 1) * st, x = (i % 2 ? 1 : -1) * W / 10;
+      var m = k.kin([{ size: [W - 2.6, 0.5, 2.7], color: FUNC[i % FUNC.length], tex: 'fgDots' }, { size: [W - 2.4, 0.12, 0.25], off: [0, 0.27, -1.25], color: 0xffffff, emissive: 0.5 }], [x, y - 0.25, z]);
+      m.body._ride = true;
+      m.fn = LK.fPath(C, (function (x, y, z, ph) { return function (t) { return [x, y - 0.25 + Math.sin(t * 1.7 + ph) * 0.28, z, 0, 0, 0]; }; })(x, y, z, i * 1.4));
+      wpAt(f, x, z, y);
+    }
+    var hy = top + n * st;
+    f.slab(len - 4, len, hy); f.walls(len - 4, len, hy, 1.3);
+    f.y = hy; return len;
+  };
+  OBS.blocks = function (f, n) { // floating question blocks over the void: hop hop hop, some slide
+    var k = f.k, W = f.W, top = f.y, C = k.C, z = 3, s = 2.6, HS = [0, 0.6, 1.1, 0.5, 0, 0.8], XS = [0, -1, 1, 0, 1, -1];
+    f.slab(0, 3, top); f.walls(0, 3, top, 2.8);
+    for (var i = 0; i < n; i++) {
+      z += 1.3 + s / 2; var y = top + HS[i % 6], x = XS[i % 6] * W / 5;
+      if (i % 3 === 2) {
+        var m = k.kin([{ size: [s, 1.2, s], color: 0xffffff, tex: 'qblock' }], [x, y - 0.6, z]); m.body._ride = true;
+        m.fn = LK.fPath(C, (function (y, z, ph) { return function (t) { return [Math.sin(t * 1.3 + ph) * W / 4, y - 0.6, z, 0, 0, 0]; }; })(y, z, i));
+        wpAt(f, 0, z, y);
+      } else { k.solid([s, 1.2, s], [x, y - 0.6, z], 0xffffff, { tex: 'qblock' }); wpAt(f, x, z, y); }
+      coin(k, x, y + 1.3, z);
+      if (i % 2 === 0) k.deco([s * 1.5, 0.5, 0.5], [x + (i % 4 ? 2.4 : -2.4), y + 3.2, z], 0xd8642a, { tex: 'brick', kind: 'far' });
+      z += s / 2;
+    }
+    z += 1.3; f.slab(z, z + 4, top); f.walls(z, z + 4, top, 1.3);
+    return z + 4;
+  };
+  OBS.bumpers = function (f, n) { // pinball alley: spinning crosses, bouncy candy posts, triangles
+    var k = f.k, W = f.W, top = f.y, len = n * 7 + 4;
+    f.slab(0, len, top); f.walls(0, len, top, 2.8);
+    for (var i = 0; i < n; i++) {
+      var z = 2 + i * 7 + 3.5;
+      [-1, 1].forEach(function (sd, j) { k.beatSweeper(sd * W / 4, z, top, 1.9, (i + j) % 2 ? 1 : -1, j * 0.5, FUNC[(i * 2 + j) % FUNC.length]); });
+      [-1, 0, 1].forEach(function (c) {
+        var bz = z + 3.5, x = c * W / 3 + (i % 2 ? 0.8 : -0.8);
+        if (bz > len - 1.5) return;
+        k.kin([{ cyl: true, r: 0.55, len: 1.6, seg: 16, rot: [Math.PI / 2, 0, 0], color: 0xffffff, tex: 'candy' }, { cyl: true, r: 0.62, len: 0.25, seg: 16, rot: [Math.PI / 2, 0, 0], off: [0, 0.9, 0], color: 0xffd23f, emissive: 0.3, nobody: true }], [x, top + 0.8, bz], { mat: 'bouncy' });
+      });
+    }
+    return len;
+  };
+  OBS.tiles = function (f, n) { // checker of tiles over the void: they drop out in a rolling pattern
+    var k = f.k, W = f.W, top = f.y, tw = W / 3 - 0.3, td = 2.6, sp = 3.0, len = 3 + n * sp + 3;
+    f.slab(0, 3, top); f.walls(0, 3 + n * sp, top, 2.8);
+    for (var r = 0; r < n; r++) for (var c = 0; c < 3; c++) {
+      var x = (c - 1) * W / 3, z = 3 + r * sp + sp / 2, b = [x, top - 0.25, z], ph = ((c * 1.4 + r * 0.9) % 4);
+      var m = k.kin([{ size: [tw, 0.5, td], color: (r + c) % 2 ? 0xff4f9a : 0x2ad0ff, tex: 'fgDots' }], b); m.body._ride = true;
+      m.fn = k.fBeat(b, [0, -7, 0], [[0, 0], [2.5, 0], [2.8, 1], [3.7, 1], [3.95, 0], [4, 0]], 4, ph);
+      if (c === 1) wpAt(f, 0, z, top, 4);
+    }
+    f.slab(len - 3, len, top); f.walls(len - 3, len, top, 1.3);
+    return len;
+  };
+  OBS.split = function (f) { // the fork: left lane moving doors (safe), right lane sweepers + boosts (fast)
+    var k = f.k, W = f.W, top = f.y, L = 26, len = L + 10, X = W / 2 + 0.5, Wo = 2 * W + 1, ft = f.th.floorTint;
+    k.solid([Wo, 0.6, len], [0, top - 0.3, len / 2], f.th.floorCols ? f.th.floorCols[1] : ft, { tex: f.th.floorTex });
+    [-1, 1].forEach(function (s) {
+      k.solid([0.4, 2.8, len], [s * (W + 0.7), top + 1.4, len / 2], f.th.wallTint, { tex: f.th.wallTex });
+      [0, len].forEach(function (zz) { k.solid([W / 2 + 0.6, 2.8, 0.4], [s * (W / 2 + 0.4 + (W / 2 + 0.6) / 2), top + 1.4, zz], f.th.wallTint, { tex: f.th.wallTex }); });
+    });
+    k.solid([1, 2.8, L], [0, top + 1.4, 5 + L / 2], f.th.capTint, { tex: 'candy' });
+    k.sign(-X, top + 4.4, 4, 'TRANQUILLE', { w: 3, post: false, bg: '#2a8ab8' }); k.sign(X, top + 4.4, 4, 'RAPIDE', { w: 3, post: false, bg: '#ff3a6a' });
+    for (var i = 0; i < 3; i++) { // left: sliding doors
+      var z = 9 + i * 7, gw = 3, ww = W - gw, b = [-X - gw / 2, top + 1.3, z];
+      var m = k.kin([{ size: [ww, 2.6, 0.6], color: FUNC[i], tex: 'fgPad' }], b);
+      m.fn = k.fBeat(b, [gw, 0, 0], [[0, 0], [0.85, 0], [1.0, 1], [1.85, 1], [2, 0]], 2, i % 2);
+    }
+    [12, 24].forEach(function (z, i) { k.beatSweeper(X, z, top, W / 2 - 0.5, i ? 1 : -1, i * 0.5, FUNC[3 + i]); });
+    [7, 18, 29].forEach(function (z) { k.boostPad(X, z, top, 3.4, 2.6, 13); });
+    wpAt(f, 0, 1, top, 4); wpAt(f, -X, 6, top, 4); wpAt(f, -X, 5 + L / 2, top, 4); wpAt(f, -X, 5 + L - 1, top, 4);
+    return len;
+  };
+  var LABEL = { lift: 'L\'ASCENSEUR', blocks: 'BLOCS SURPRISE', bumpers: 'LE FLIPPER', tiles: 'DALLES PIÉGÉES', split: 'DEUX CHEMINS', pistons: 'PISTONS', hammers: 'MARTEAUX', risers: 'BARRES : SAUTE EN RYTHME', stompers: 'ÉCRASEURS', sliders: 'LE GOUFFRE', sweeper: 'BALAYEUSES', chicane: 'CHICANE', doors: 'PORTES', disc: 'LE MANÈGE', seesaw: 'BASCULES', trampo: 'TRAMPOLINES', balls: 'BOULES' };
   // telegraph header + obstacle + reward/checkpoint
   F.block = function (type, n, o) {
     o = o || {};
@@ -455,14 +543,16 @@
     [-1, 1].forEach(function (s) { k.deco([0.5, 4.6, 0.5], [s * (W / 2 + 0.6), top + 2.3, 2.5], 0x2a2a2e, { tex: 'metal' }); });
     this.adv(5);
     this.frame();
-    var len = OBS[type](this, n);
-    this.foot(len); this.adv(len);
+    if (this.th.obsCols) this.th.obs = this.th.obsCols[this.blocks % this.th.obsCols.length];
+    var y0 = this.y, len = OBS[type](this, n);
+    var yN = this.y; this.y = y0; this._mode = VOIDS.test(type) ? 'void' : null; this._wide = type === 'split' ? 2 * W + 2 : null;
+    this.foot(len); this._mode = null; this._wide = null; this.y = yN; this.adv(len); top = this.y;
     if (o.combo && OBS[o.combo]) { // a second, different obstacle right after: read both before committing
       this.frame(); this.foot(3); this.slab(0, 3, top); this.walls(0, 3, top, 2.8); this.adv(3);
       this.frame(); var len2 = OBS[o.combo](this, 2); this.foot(len2); this.adv(len2);
     }
     // reward: checkpoint + boost (+ power-up)
-    this.frame(); this.foot(10);
+    top = this.y; this.frame(); this.foot(10);
     this.slab(0, 10, top); this.walls(0, 10, top);
     k.checkpoint(0, 1.2, top, W);
     k.boostPad(0, 5, top, 4, 3.2, 11);
@@ -609,18 +699,71 @@
     parking: [['S', 12], ['O', 'slalom', 3], ['C', -90, 13], ['O', 'steps', 3], ['C', 90, 13], ['G', 1], ['C', 90, 13], ['O', 'holes', 3], ['J', 6], ['C', -90, 13], ['P', 12]],
     plage: [['S', 12], ['O', 'holes', 3], ['C', 90, 13], ['V', 4], ['U', 16, -3.4], ['O', 'pillars', 3], ['C', -90, 13], ['P', 12], ['O', 'hurdles', 3], ['C', -90, 13], ['J', 6], ['C', 90, 13], ['P', 12]]
   };
+  // ---------------- party look (classic mode): candy-coloured urban obstacle course on a terraformed island ----------------
+  function FL(o) { return o; }
+  var FUN = {
+    parc: FL({ name: 'Parc Bonbon', floors: [0x3a8cff, 0x9a5cff, 0xff4f9a, 0x2ad0ff], wall: 0xff3a8a, cap: 0xffd23f, base: 0x7a4ad8, low: 0x9be35a, mid: 0x6fd04a, high: 0x3fae3a, peak: 0xfff27a, hill: 14, scatter: 'tree', water: 0xff7ad8,
+      sky: [0x3a9aff, 0x8ad0ff, 0xffe4f4], city: [0xffb0d8, 0xa8c8ff, 0xfff0a0] }),
+    chantier: FL({ name: 'Chantier Pop', floors: [0xffb81a, 0x2a8cff, 0xff6a2a, 0x3aea7a], wall: 0x2a5aff, cap: 0xffe14a, base: 0xff6a2a, low: 0xffc070, mid: 0xf09a50, high: 0xd8704a, peak: 0xfff0c0, hill: 16, scatter: 'rock', water: 0x3ad8ff,
+      sky: [0x4aa0ff, 0x9ad4ff, 0xfff0d0], city: [0xffc890, 0x9ab8ff, 0xffe070] }),
+    docks: FL({ name: 'Port Acidulé', floors: [0x2ad0ff, 0x3a6aff, 0xff5ac8, 0xffd23f], wall: 0xff4f9a, cap: 0xffffff, base: 0x2a6aff, low: 0x7af0c8, mid: 0x4ad0b0, high: 0x2a9aa0, peak: 0xffffff, hill: 12, scatter: 'palm', water: 0x3ad8ff,
+      sky: [0x2a8cff, 0x7ac8ff, 0xe8fff8], city: [0x8af0e0, 0xffa8d8, 0xb0c0ff] }),
+    toits: FL({ name: 'Toits Arc-en-ciel', floors: [0xff5ac8, 0x9a5cff, 0x3a8cff, 0xffb81a], wall: 0xffd23f, cap: 0xff3a8a, base: 0x6a3ae0, low: 0xd8a0ff, mid: 0xb87aff, high: 0x8a5ae0, peak: 0xffe0ff, hill: 20, scatter: 'rock', water: 0xff9ae8,
+      sky: [0x6a7aff, 0xffa8e0, 0xffe0b0], city: [0xd0a8ff, 0xffb0c8, 0xa8d8ff] }),
+    rue: FL({ name: 'Rue Pop', floors: [0xff3a6a, 0x2ad0ff, 0xffb81a, 0x8a5cff], wall: 0x7a3aff, cap: 0xffd23f, base: 0x2a5aff, low: 0xc8ff3a, mid: 0x9ae02a, high: 0x6ac020, peak: 0xffff9a, hill: 14, scatter: 'tree', water: 0xff6ad8,
+      sky: [0x3a8cff, 0x9ad8ff, 0xfff0e8], city: [0xffa0c0, 0xa0b8ff, 0xffe08a] }),
+    laverie: FL({ name: 'Laverie Bulles', floors: [0x7ad8ff, 0xff9ad8, 0x9a8cff, 0x3aea9a], wall: 0x3a8aff, cap: 0xffffff, base: 0x3a6ad8, low: 0xa8f0d0, mid: 0x7ad8b0, high: 0x4ab890, peak: 0xffffff, hill: 10, scatter: 'tree', water: 0x7ae0ff,
+      sky: [0x5ab0ff, 0xb0e0ff, 0xf8fcff], city: [0xc0e8ff, 0xffc8e8, 0xd8d0ff] }),
+    parking: FL({ name: 'Parking Fluo', floors: [0x2affb0, 0xff5ac8, 0xffd23f, 0x2ab0ff], wall: 0x1a6aff, cap: 0xff5ac8, base: 0x1a4ac8, low: 0xffa84a, mid: 0xff8a3a, high: 0xe0602a, peak: 0xfff0a0, hill: 14, scatter: 'cactus', water: 0x2ae0ff,
+      sky: [0x2a9aff, 0x90d0ff, 0xfff4d8], city: [0xffd0a0, 0xa0ffd8, 0xffa8d0] }),
+    plage: FL({ name: 'Plage Sorbet', floors: [0xffd88a, 0x2ad0ff, 0xff7aa8, 0x7af07a], wall: 0x2ab0ff, cap: 0xffffff, base: 0xff7aa8, low: 0xfff0a0, mid: 0xffd870, high: 0x7ad85a, peak: 0x4ab84a, hill: 10, scatter: 'palm', water: 0x2ae0ff,
+      sky: [0x2aa0ff, 0x8ad8ff, 0xfff8e0], city: [0xffe0a0, 0xa0e8ff, 0xffb8c8] })
+  };
+  var RECIPES_F = {
+    parc: [['S', 14], ['B', 'bumpers', 2], ['C', 90, 15], ['B', 'lift', 4], ['B', 'blocks', 6], ['C', -90, 14], ['B', 'split'], ['J', 6], ['B', 'hammers', 3], ['C', -90, 15], ['B', 'tiles', 4], ['B', 'disc'], ['C', 90, 14], ['B', 'bumpers', 3], ['U', 14, 2.4], ['B', 'blocks', 7], ['B', 'lift', 5], ['S', 10]],
+    chantier: [['S', 14], ['B', 'stompers', 4], ['C', -90, 15], ['B', 'lift', 5], ['B', 'balls', 4], ['C', 90, 14], ['B', 'split'], ['B', 'blocks', 6], ['C', 90, 15], ['B', 'tiles', 5], ['J', 6], ['B', 'pistons', 4], ['C', -90, 15], ['B', 'lift', 6], ['B', 'sweeper', 2], ['S', 10]],
+    docks: [['S', 14], ['B', 'tiles', 4], ['C', 90, 16], ['B', 'seesaw', 3], ['B', 'bumpers', 2], ['C', -90, 15], ['B', 'split'], ['B', 'blocks', 6], ['C', -90, 15], ['B', 'sliders'], ['B', 'lift', 4], ['C', 90, 14], ['B', 'sweeper', 3], ['B', 'tiles', 6], ['S', 10]],
+    toits: [['S', 14], ['B', 'blocks', 6], ['C', -90, 15], ['B', 'doors', 3], ['B', 'lift', 4], ['C', 90, 15], ['B', 'trampo', 3], ['B', 'split'], ['C', 90, 14], ['B', 'blocks', 8], ['J', 7], ['B', 'hammers', 3], ['C', -90, 15], ['B', 'tiles', 5], ['B', 'lift', 6], ['S', 10]],
+    rue: [['S', 14], ['B', 'split'], ['C', 90, 15], ['B', 'balls', 3], ['B', 'blocks', 5], ['C', -90, 15], ['B', 'bumpers', 2], ['B', 'lift', 4], ['C', -90, 14], ['B', 'tiles', 4], ['J', 6], ['B', 'split'], ['C', 90, 15], ['B', 'stompers', 4], ['B', 'lift', 5], ['S', 10]],
+    laverie: [['S', 12], ['B', 'bumpers', 2], ['C', 90, 13], ['B', 'tiles', 3], ['B', 'lift', 4], ['C', -90, 13], ['B', 'blocks', 5], ['S', 8]],
+    parking: [['S', 12], ['B', 'split'], ['C', -90, 13], ['B', 'blocks', 5], ['B', 'lift', 4], ['C', 90, 13], ['B', 'bumpers', 2], ['S', 8]],
+    plage: [['S', 12], ['B', 'trampo', 3], ['C', 90, 13], ['B', 'tiles', 4], ['B', 'blocks', 5], ['C', -90, 13], ['B', 'lift', 4], ['S', 8]]
+  };
+  function funWorld(k, U) {
+    k.env({ seed: 300 + U.name.length, fogNear: 180, fogFar: 600,
+      pano: { skyTop: U.sky[0], skyMid: U.sky[1], horizon: U.sky[2], fog: U.sky[2], zenith: U.sky[0], ground: U.low, sun: { color: 0xfff4e0, y: 360, r: 24, glow: 520 }, clouds: 30, cloudDark: 0xd8e4f4,
+        layers: [{ type: 'city', color: U.city[0], haze: 0.55, base: -2, h: 170, windows: 0xffffff, lit: 0.12 }, { type: 'city', color: U.city[1], haze: 0.35, base: 4, h: 120, windows: 0xffffff, lit: 0.1, wmin: 40, wmax: 100 }, { type: 'hills', color: U.mid, haze: 0.3, base: 6, h: 60 }] },
+      hemiSky: 0xe8f0ff, hemiGround: U.mid, hemiI: 0.62, sun: 0xfff2e0, sunI: 0.8, sunDir: [-0.45, 0.8, -0.4] });
+    return { killY: -9 };
+  }
+  function funProp(U) { // candy-urban painters beside the lane (local coords, y = track level)
+    return function (k, x, y, z, sd, top) {
+      var T = k.T, r = k.rng(), c = FUNC[(k.rng() * FUNC.length) | 0];
+      if (r < 0.3) { var h = 3 + k.rng() * 5; [0, 1, 2].forEach(function (i) { k.deco([1.2, h / 3, 1.2], [x, y + h / 6 + i * h / 3, z], FUNC[(i + (r * 10 | 0)) % FUNC.length], { kind: 'far', tex: 'fgPad' }); }); k.deco([1.6, 0.3, 1.6], [x, y + h + 0.15, z], 0xffffff, { kind: 'far' }); }
+      else if (r < 0.55) { // propeller on a pole
+        k.deco([0.35, 6, 0.35], [x, y + 3, z], 0xffffff, { kind: 'far', tex: 'candy' });
+        var g = new T.Group(), mt = k._propM || (k._propM = new T.MeshLambertMaterial({ color: 0xffd23f }));
+        for (var i = 0; i < 3; i++) { var b = new T.Mesh(k.geo('pblade', function () { return new T.BoxGeometry(0.5, 2.6, 0.08); }), mt); b.position.y = 1.3; var pv = new T.Group(); pv.rotation.z = i * 2.094; pv.add(b); g.add(pv); }
+        g.position.set(x, y + 6, z + 0.3); k.root.add(g); (k.funSpin = k.funSpin || []).push({ m: g, ax: 'z', sp: 4 + k.rng() * 3 });
+      }
+      else if (r < 0.8) { var w = 4 + k.rng() * 4, hh = 5 + k.rng() * 10, bx = x + sd * w / 2; k.deco([w, hh, w], [bx, y + hh / 2 - 1, z], c, { kind: 'far', tex: 'fgPad' });
+        for (var f = 1; f < hh / 2.2; f++) k.deco([w + 0.1, 0.5, w * 0.7], [bx, y - 1 + f * 2.2, z], 0xffffff, { kind: 'far' }); k.deco([w + 0.6, 0.4, w + 0.6], [bx, y + hh - 0.8, z], 0xffffff, { kind: 'far' }); }
+      else { var bm = new T.Mesh(k.geo('fball', function () { return new T.SphereGeometry(1.3, 16, 12); }), new T.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.15 })); bm.position.set(x, y + 4 + k.rng() * 4, z); k.root.add(bm); (k.funSpin = k.funSpin || []).push({ m: bm, ax: 'y', sp: 0.5, bob: 0.6, y0: bm.position.y, ph: k.rng() * 6 }); }
+    };
+  }
   function build(id, bpm) {
     return function (ctx, bopts) {
       bopts = bopts || {};
       if (bopts.rhythm && window.Rush) return window.Rush.build(ctx, id, bpm);
-      var dream = !!bopts.rhythm, L = dream ? DREAM[id] : LOOK[id], k = new Kit(ctx, { bpm: bpm, length: 400 });
-      var st = dream ? dreamWorld(k, L) : THEMES[L.env](k);
+      var dream = !!bopts.rhythm, L = dream ? DREAM[id] : LOOK[id], k = new Kit(ctx, { bpm: bpm, length: 400 }), U = !dream && FUN[id];
+      var st = dream ? dreamWorld(k, L) : U ? funWorld(k, U) : THEMES[L.env](k);
       var th = {}; for (var a in L) th[a] = L[a];
+      if (U) { th.fun = true; th.night = false; th.floorTex = 'fgTile'; th.floorCols = U.floors; th.floorTint = U.floors[0]; th.baseTex = 'fgPad'; th.baseTint = U.base; th.wallTex = 'fgPad'; th.wallTint = U.wall; th.capTint = U.cap; th.lineTint = 0xffffff; th.archTint = U.wall; th.obsCols = FUNC; th.obs = FUNC[0]; th.neon = U.cap; th.gy = -8; th.prop = funProp(U); }
       // pen (contract: puzzleArea, startGate, spawn) — built by the shared Course helper
       var c = new Course(k, { floor: { tex: th.floorTex, tint: th.floorTint }, base: { tex: th.baseTex, tint: th.baseTint, bottom: th.gy }, fence: 'jersey', truss: th.archTint, killY: st.killY });
       c.x = 0; c.top = 0; c.startPen({ tex: th.floorTex, tint: th.floorTint, wallTex: th.wallTex, wallTint: th.wallTint });
       var f = new Flow(k, th); f.z = c.z; f.dream = dream;
-      (dream ? RECIPES_R[id] : RECIPES[id]).forEach(function (r) {
+      (dream ? RECIPES_R[id] : U ? RECIPES_F[id] : RECIPES[id]).forEach(function (r) {
         var SC = bopts.rhythm ? 1.15 : 1.0; // rhythm mode runs faster: longer straights, wider curves
         if (r[0] === 'S') f.straight(Math.round(r[1] * SC));
         else if (r[0] === 'P') f.straight(Math.round(r[1] * SC), { pad: r[1] * SC / 2, padSpeed: 11 });
@@ -630,12 +773,19 @@
         else if (r[0] === 'V') f.climb(r[1]);
         else if (r[0] === 'O') f.simple(r[1], r[2]);
         else if (r[0] === 'G') f.groove(26 * (r[1] || 1));
-        else if (r[0] === 'B') { if (bopts.rhythm) f.groove(26 * (r[2] || 1)); else f.block(r[1], (r[2] || 1) + (/^(sliders|sweeper|disc|seesaw|trampo|balls)$/.test(r[1]) ? 0 : 1), { combo: COMBO[r[1]] }); }
+        else if (r[0] === 'B') { if (bopts.rhythm) f.groove(26 * (r[2] || 1)); else f.block(r[1], (r[2] || 1) + (/^(sliders|sweeper|disc|seesaw|trampo|balls|lift|blocks|tiles|bumpers|split)$/.test(r[1]) ? 0 : 1), { combo: U ? null : COMBO[r[1]] }); }
       });
       var fin = f.finish();
       k.length = f.dist;
       var killY = Math.min(st.killY, th.gy + 0.5);
-      var inst = k.instance(c.spawn, fin, killY, { startGate: c.startGate, puzzleArea: c.puzzleArea }); inst.kit = k; inst.beatDeco = k.beatDeco || []; return inst;
+      if (U && window.Rush && Rush.terrain && k.fsamp) {
+        try { k.setXf(0, 0, 0); Rush.terrain(k, { hill: U.hill, rough: 1.1, low: U.low, mid: U.mid, high: U.high, peak: U.peak, scatter: U.scatter, floor: 0, neon: 0 }, k.fsamp); } catch (e) { console.error(e); }
+        k.water(-12, U.water); killY = -14;
+      }
+      var inst = k.instance(c.spawn, fin, killY, { startGate: c.startGate, puzzleArea: c.puzzleArea }); inst.kit = k; inst.beatDeco = k.beatDeco || [];
+      if (k.funSpin) { var up0 = inst.update; inst.update = function (t, dt, a3, env) { up0(t, dt, a3, env); for (var i = 0; i < k.funSpin.length; i++) { var o = k.funSpin[i]; o.m.rotation[o.ax] = t * o.sp; if (o.bob) o.m.position.y = o.y0 + Math.sin(t * 2 + o.ph) * o.bob; } }; }
+      if (U) inst.funName = U.name;
+      return inst;
     };
   }
   var DEFS = [

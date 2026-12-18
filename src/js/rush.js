@@ -355,7 +355,7 @@
   var DESC = { parc: 'Murs en zigzag, colonnes de roche, tremplins.', chantier: 'Troncs au-dessus du ravin, tunnel, bosses.', docks: 'Glissades sur la glace, ponts gelés, ciel.', toits: 'Colonnes sur la lave, champignons rebondissants, tube de lave.',
     rue: 'Métro néon, ressorts, murs en zigzag.', laverie: 'Collines, rebonds sur la rivière, poutres.', parking: 'Dunes, sauts de tremplin, colonnes.', plage: 'Pontons, tremplins, grotte marine.' };
   Object.keys(TH).forEach(function (kk) { TH[kk].desc = DESC[kk]; });
-  window.Rush = { build: build, themes: TH };
+  window.Rush = { build: build, themes: TH, terrain: terrain };
   // rhythm names for the lobby
   (window.Levels || []).forEach(function (L) { var t = TH[L.id]; if (t) { L.rname = t.name; L.rdesc = t.desc; } });
 })();

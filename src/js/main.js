@@ -2053,7 +2053,7 @@
     if (!tr.gh) {
       tr.gh = []; tr.ghT = 0;
       for (var i = 0; i < GH_N; i++) {
-        var mat = new THREE.MeshBasicMaterial({ color: tr.pal[i % 2 ? 2 : 0], transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+        var mat = new THREE.MeshBasicMaterial({ color: tr.pal[i % 2 ? 2 : 0], transparent: true, opacity: 0, depthWrite: false });
         var g = new THREE.Group(); g.visible = false;
         ms.forEach(function (m) { var c = m.clone(true); c.traverse(function (o) { if (o.isMesh || o.isSprite) { if (o.isSprite) o.visible = false; else { o.material = mat; o.castShadow = false; o.receiveShadow = false; } } }); g.add(c); });
         R.ctx.scene.add(g); tr.gh.push({ g: g, mat: mat, age: 9 });
@@ -2063,9 +2063,9 @@
     if (tr.k > 0.35 && tr.ghT <= 0) {
       tr.ghT = 0.055; var o = tr.gh[tr.ghI = ((tr.ghI || 0) + 1) % GH_N]; o.age = 0; o.g.visible = true;
       for (var j = 0; j < ms.length && j < o.g.children.length; j++) { var s = ms[j], d = o.g.children[j]; d.position.copy(s.position); d.quaternion.copy(s.quaternion); d.scale.copy(s.scale); d.visible = s.visible; }
-      if (Math.random() < 0.6) { var p = rg.position(); part({ x: p.x + (Math.random() - 0.5) * 0.5, y: p.y - 0.6 + Math.random() * 1.4, z: p.z + (Math.random() - 0.5) * 0.5 }, tr.pal[Math.random() < 0.5 ? 0 : 2], 0.16, 0.35, { x: (Math.random() - 0.5) * 0.6, y: 0.4, z: (Math.random() - 0.5) * 0.6 }, true); }
+      if (Math.random() < 0.25) { var p = rg.position(); part({ x: p.x + (Math.random() - 0.5) * 0.5, y: p.y - 0.6 + Math.random() * 1.4, z: p.z + (Math.random() - 0.5) * 0.5 }, tr.pal[Math.random() < 0.5 ? 0 : 2], 0.16, 0.35, { x: (Math.random() - 0.5) * 0.6, y: 0.4, z: (Math.random() - 0.5) * 0.6 }, true); }
     }
-    tr.gh.forEach(function (o) { if (!o.g.visible) return; o.age += dt; var f = 1 - o.age / 0.4; if (f <= 0) { o.g.visible = false; return; } o.mat.opacity = 0.3 * f * f * Math.min(1, tr.k * 1.4); });
+    tr.gh.forEach(function (o) { if (!o.g.visible) return; o.age += dt; var f = 1 - o.age / 0.4; if (f <= 0) { o.g.visible = false; return; } o.mat.opacity = 0.17 * f * f * Math.min(1, o.age / 0.08) * Math.min(1, tr.k * 1.4); });
   }
   function trailFor(id) {
     var R = game.race, tr = R.trails[id]; if (tr) return tr;
@@ -2623,7 +2623,7 @@
     updateWeapons(frameDt, t, preStart);
     if (R.mode === 'ring' && isFighter(Net.id)) stepFight(frameDt);
     // rig events -> sfx
-    R.rig.events.forEach(function (e) { if (e === 'walljump') { sfx('whoosh'); sfx('jump'); var wp = R.rig.chestPosition(); spawnRing(wp, 0x3fe0ff); spawnText({ x: wp.x, y: wp.y + 0.8, z: wp.z }, 'WALL JUMP', '#3fe0ff'); } else if (e === 'roll') { sfx('whoosh'); var rp = R.rig.position(); for (var ri = 0; ri < 10; ri++) part({ x: rp.x, y: rp.y - 0.8, z: rp.z }, 0xd8d0c0, 0.35, 0.5, { x: (Math.random() - 0.5) * 4, y: 1 + Math.random() * 2, z: (Math.random() - 0.5) * 4 }); } else sfx(e); }); R.rig.events.length = 0;
+    R.rig.events.forEach(function (e) { if (e === 'walljump') { sfx('whoosh'); sfx('jump'); var wp = R.rig.chestPosition(); for (var wi = 0; wi < 6; wi++) part({ x: wp.x, y: wp.y, z: wp.z }, 0xe8e2d4, 0.25, 0.4, { x: (Math.random() - 0.5) * 3, y: Math.random() * 2, z: (Math.random() - 0.5) * 3 }); } else if (e === 'roll') { sfx('whoosh'); var rp = R.rig.position(); for (var ri = 0; ri < 10; ri++) part({ x: rp.x, y: rp.y - 0.8, z: rp.z }, 0xd8d0c0, 0.35, 0.5, { x: (Math.random() - 0.5) * 4, y: 1 + Math.random() * 2, z: (Math.random() - 0.5) * 4 }); } else sfx(e); }); R.rig.events.length = 0;
 
     // sync meshes
     var ts = performance.now() / 1000;

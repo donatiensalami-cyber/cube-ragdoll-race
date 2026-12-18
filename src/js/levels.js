@@ -66,6 +66,12 @@
     }
   }
   var TEX = {
+    // party textures (classic mode): white bases tinted per piece
+    fgTile: { size: 128, scale: 2.5, draw: function (g, S) { g.fillStyle = '#e4e8f0'; g.fillRect(0, 0, S, S); g.fillStyle = '#ffffff'; var r = 14, m = 5; g.beginPath(); g.moveTo(m + r, m); g.arcTo(S - m, m, S - m, S - m, r); g.arcTo(S - m, S - m, m, S - m, r); g.arcTo(m, S - m, m, m, r); g.arcTo(m, m, S - m, m, r); g.fill(); g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(m + 10, m + 8, S * 0.35, 6); } },
+    fgPad: { size: 128, scale: 1.6, draw: function (g, S) { var gr = g.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.5, '#f0f0f0'); gr.addColorStop(1, '#cfcfd6'); g.fillStyle = gr; g.fillRect(0, 0, S, S); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, S - 4, S, 4); g.fillRect(S - 3, 0, 3, S); } },
+    fgDots: { size: 128, scale: 2, draw: function (g, S) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, S, S); g.fillStyle = '#e2e2ea'; for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) { g.beginPath(); g.arc(16 + i * 32 + (j % 2) * 16, 16 + j * 32, 7, 0, 6.283); g.fill(); } } },
+    candy: { size: 128, scale: 1.2, draw: function (g, S) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, S, S); g.fillStyle = '#ff4f9a'; for (var i = -2; i < 4; i++) { g.beginPath(); g.moveTo(i * S / 2, 0); g.lineTo(i * S / 2 + S / 4, 0); g.lineTo(i * S / 2 + S / 4 + S, S); g.lineTo(i * S / 2 + S, S); g.fill(); } } },
+    qblock: { size: 128, scale: 0, face: true, draw: function (g, S) { g.fillStyle = '#ffc21a'; g.fillRect(0, 0, S, S); g.strokeStyle = '#c87a00'; g.lineWidth = 10; g.strokeRect(5, 5, S - 10, S - 10); g.fillStyle = '#ffffff'; g.font = 'bold 84px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', S / 2, S / 2 + 4); g.fillStyle = '#c87a00'; [[16, 16], [S - 16, 16], [16, S - 16], [S - 16, S - 16]].forEach(function (q) { g.beginPath(); g.arc(q[0], q[1], 5, 0, 6.283); g.fill(); }); } },
     // dream textures (rhythm mode)
     checkRed: { size: 256, scale: 2, draw: function (g, S) { checker(g, S, '#f4eee6', '#c8202a', 4); } },
     checkBW: { size: 256, scale: 2, draw: function (g, S) { checker(g, S, '#f2efe8', '#1a1a1e', 4); } },
