@@ -2442,7 +2442,7 @@
     resetobj: function () { if (window.Sandbox) Sandbox.resetProps(); flashNote('Objets remis en place'); }
   };
   function sbDrop(kind) { var R = game.race; if (!window.Sandbox || !Sandbox.active()) { flashNote('Seulement dans le bac à sable'); return; } var p = R.rig.chestPosition(); Sandbox.spawnProp(kind, { x: p.x, y: p.y, z: p.z, f: R.rig.forward() }); }
-  window.__sbFx = { pop: function (p, c) { spawnPop(p, c); }, sfx: function (k) { sfx(k); } };
+  window.__sbFx = { note: function (t) { flashNote(t); }, pop: function (p, c) { spawnPop(p, c); }, sfx: function (k) { sfx(k); } };
   function giveSelf(p) { var R = game.race; R.power = p; usePower(); }
   function forceWtf(kind) { var R = game.race; if (R.wtf) endWtf(); startWtf(kind, raceTime() + 0.5); }
   document.addEventListener('click', function (e) { var bt = e.target.closest && e.target.closest('[data-test]'); if (!bt || !game.race) return; e.stopPropagation(); TEST_ACTIONS[bt.dataset.test](); bt.blur(); });
@@ -2515,6 +2515,10 @@
       if (++R.escape >= 5) { var gfrom = R.grabbedBy; clearGrabbed(); Net.sendTo(gfrom, { type: 'grabfree' }); toast('Libéré !'); }
       inp.jump = false;
     }
+    var sbx = R.lvl && R.lvl.sandbox && window.Sandbox && Sandbox.active();
+    if (sbx && edges.power && !preStart && Sandbox.toggleDrive(R.rig, me.color)) edges.power = false;
+    if (sbx && Sandbox.driving()) { Sandbox.drive({ f: (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), s: (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0), b: !!keys.Space }); inp = { moveX: 0, moveZ: 0 }; edges.punch = false; }
+    else if (sbx && R.rig && ((raceTime() * 2) | 0) !== R._carHint) { R._carHint = (raceTime() * 2) | 0; if (Sandbox.carNear(R.rig.position())) flashNote('E : conduire la voiture'); }
     if (edges.power && !preStart) { if (R.mode === 'zones') Zones.relais(); else usePower(); }
     if (edges.punch && R.mode === 'zones' && !preStart && !R.grabbedBy) Zones.onLocalPunch();
     if (edges.reset && !preStart && !R.finished && R.mode === 'race') respawnAt(R, R.respawn);
@@ -2742,6 +2746,8 @@
   function updateCamera(dt) {
     var R = game.race; if (!R) return;
     var p = R.rig.chestPosition();
+    var cv = R.lvl && R.lvl.sandbox && window.Sandbox && Sandbox.carView && Sandbox.carView();
+    if (cv) { p = cv; var dyc = Math.atan2(Math.sin(cv.yaw + Math.PI - camYaw), Math.cos(cv.yaw + Math.PI - camYaw)); if (Math.abs(cv.speed) > 1) camYaw += dyc * Math.min(1, dt * 2.5); }
     if (R.spec && R.botsInit) { var sb = Bots.list()[R.specIdx || 0]; if (sb) p = sb.rig.chestPosition(); }
     var target = new THREE.Vector3(p.x, p.y + 0.6, p.z);
     var dist0 = camDist;

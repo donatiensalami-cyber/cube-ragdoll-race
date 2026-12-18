@@ -91,6 +91,7 @@
     k.deco([4, 0.03, 60], [0, 0.015, -28], 0xd8ccb0, { kind: 'flat', tex: 'gravel' });
     [[-36, 22], [36, 24], [-40, -6], [42, -12], [-20, 54], [22, 52], [-44, 44], [44, 40], [-6, 46], [30, -52], [-30, -54]].forEach(function (p, j) { k.tree(p[0], 0, p[1], 1.1 + (j % 3) * 0.25, j % 2 ? 'round' : 'pine', 'solid'); });
 
+    k.solid([44, 1, 44], [-62, -40.5, -62], 0x000000, { invisible: true }); // drivers wait down here (rig hidden)
     buildVillage(k); buildPlaza(k); buildPlayground(k); buildCars(k);
     var inst = k.instance({ x: 0, y: 0, z: 0, yaw: 0 }, null, -60, { sandbox: true });
     inst.kit = k; inst.botN = 8; inst.checkpoints = []; inst.route = [];
@@ -317,6 +318,7 @@
     }
     // cars
     S.cars.forEach(function (c) {
+      if (c.free) { freeCar(c, dt); return; }
       var want = c.driver ? 10 : 0;
       c.speed += (want - c.speed) * Math.min(1, dt * 1.2);
       if (c.driver && c.s - c.stop > S.loop.len - 6) { want = 0; c.speed = Math.min(c.speed, Math.max(0.6, (S.loop.len - (c.s - c.stop)) * 1.2)); }
@@ -333,6 +335,44 @@
     // bubbles follow heads
     (S.bots || []).forEach(function (o) { if (!o.bub) return; var c = o.rig.chestPosition(); o.bub.sp.position.set(c.x, c.y + 1.45, c.z); o.bub.sp.visible = t < o.bub.until && !o.driving; });
   }
+  // player driving: free car (W/S gas, A/D steer, Space brake)
+  function freeCar(c, dt) {
+    var I = c.pin || { f: 0, s: 0, b: false };
+    if (c.driver === 'me') {
+      var acc = I.f > 0 ? (c.speed < 0 ? 22 : 11) : I.f < 0 ? (c.speed > 0 ? -22 : -7) : -Math.sign(c.speed) * Math.min(Math.abs(c.speed), 4 * dt) / dt;
+      if (I.b) acc = -Math.sign(c.speed) * Math.min(Math.abs(c.speed) / dt, 30);
+      c.speed = Math.max(-8, Math.min(24, c.speed + acc * dt));
+      c.fy += I.s * Math.min(1, Math.abs(c.speed) / 5) * (c.speed >= 0 ? 1 : -1) * 2.2 * dt;
+    } else { c.speed *= Math.max(0, 1 - dt * 2); c.idle = (c.idle || 0) + dt; if (c.idle > 20) { c.free = false; c.idle = 0; c.speed = 0; c.s = c.stop; } }
+    c.fx += Math.sin(c.fy) * c.speed * dt; c.fz += Math.cos(c.fy) * c.speed * dt;
+    if (Math.abs(c.fx) > 82 || Math.abs(c.fz - 4) > 82) { c.fx = Math.max(-82, Math.min(82, c.fx)); c.fz = Math.max(-78, Math.min(86, c.fz)); c.speed *= -0.3; }
+    c.g.position.set(c.fx, 0, c.fz); c.g.rotation.y = c.fy;
+    c.body.position.set(c.fx, 0, c.fz); c.body.velocity.set(Math.sin(c.fy) * c.speed, 0, Math.cos(c.fy) * c.speed); c.body.quaternion.setFromEuler(0, c.fy, 0, 'XYZ');
+    if (c.g.children[1]) c.g.children.forEach(function (ch, i) { if (i >= 2 && i <= 5) ch.rotation.x += c.speed * dt / 0.4; });
+  }
+  function nearCar(p) { var best = null, bd = 4.2; S.cars.forEach(function (c) { if (c.driver || c.claim) return; var d = Math.hypot(c.g.position.x - p.x, c.g.position.z - p.z); if (d < bd && Math.abs(c.speed) < 1.5) { bd = d; best = c; } }); return best; }
+  // E: get in / out. Returns true when handled.
+  function toggleDrive(rig, color) {
+    if (!S) return false;
+    var c = S.me;
+    if (c) { // get out
+      c.driver = null; c.pin = null; c.drv.visible = false; c.idle = 0; S.me = null;
+      var sx = Math.cos(c.fy), sz = -Math.sin(c.fy);
+      rig.respawn({ x: c.fx - sx * 2.4, y: 0.3, z: c.fz - sz * 2.4 }, c.fy); rig.setVisible(true);
+      if (H().note) H().note('Tu sors de la voiture');
+      return true;
+    }
+    c = nearCar(rig.position()); if (!c) return false;
+    if (!c.free) { c.free = true; c.fx = c.g.position.x; c.fz = c.g.position.z; c.fy = c.g.rotation.y; }
+    c.driver = 'me'; c.idle = 0; S.me = c; c.drv.material = S.k.kmat(color || 0xffffff); c.drv.visible = true;
+    rig.setVisible(false); rig.respawn({ x: -45, y: -39, z: -45 }, 0);
+    if (H().note) H().note('Z/W accélérer, S reculer, Q/D tourner, Espace frein, E sortir');
+    return true;
+  }
+  function drive(inp) { if (S && S.me) S.me.pin = inp; }
+  function driving() { return !!(S && S.me); }
+  function carView() { var c = S && S.me; return c ? { x: c.fx, y: 1.2, z: c.fz, yaw: c.fy, speed: c.speed } : null; }
+  function carNear(p) { return !!(S && !S.me && nearCar(p)); }
   function homeProp(pr) { var b = pr.body, h = pr.home; b.position.set(h.x, h.y, h.z); b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); b.quaternion.setFromEuler(0, h.yaw || 0, 0, 'XYZ'); }
 
   // ---------------- life bots ----------------
@@ -358,7 +398,7 @@
   function choose(o, R, list) {
     var L = o.L, w = {
       eat: 0.3 + L.hunger * 2.5, tv: 0.4 + L.fun, dance: 0.4 + L.fun, talk: 0.5 + L.social * 2, build: L.home && !L.home.done ? 1.1 : 0,
-      drive: S.cars.some(function (c) { return !c.driver && !c.claim; }) ? 0.45 : 0, test: 0.9, fight: 0.08 + L.anger * 2
+      drive: S.cars.some(function (c) { return !c.driver && !c.claim && !c.free; }) ? 0.45 : 0, test: 0.9, fight: 0.08 + L.anger * 2
     };
     var tot = 0, kk; for (kk in w) tot += w[kk];
     var r = Math.random() * tot; for (kk in w) { r -= w[kk]; if (r <= 0) break; }
@@ -374,7 +414,7 @@
     else if (act === 'dance') { var s3 = freeSpot(S.spots.dance, o); if (!s3) return start(o, 'test', R, list); s3.who = o; L.spot = s3; L.tgt = s3; L.dur = 9 + Math.random() * 8; }
     else if (act === 'build') { L.tgt = { x: 0 + (Math.random() - 0.5) * 4, z: 31 }; L.dur = 60; }
     else if (act === 'test') { var st = rnd(S.stations); L.st = st; L.tgt = { x: st.x + (Math.random() - 0.5) * 1.2, z: st.z + (Math.random() - 0.5) * 1.2 }; L.dur = 9 + Math.random() * 6; }
-    else if (act === 'drive') { var cs = S.cars.filter(function (c) { return !c.driver && !c.claim && c.speed < 0.5; }); if (!cs.length) return start(o, 'test', R, list); var c = rnd(cs); c.claim = o; L.car = c; var p = loopAt(c.s); L.tgt = { x: p.x - p.dz * 2.6, z: p.z + p.dx * 2.6 }; L.dur = 40; }
+    else if (act === 'drive') { var cs = S.cars.filter(function (c) { return !c.driver && !c.claim && !c.free && c.speed < 0.5; }); if (!cs.length) return start(o, 'test', R, list); var c = rnd(cs); c.claim = o; L.car = c; var p = loopAt(c.s); L.tgt = { x: p.x - p.dz * 2.6, z: p.z + p.dx * 2.6 }; L.dur = 40; }
     else if (act === 'talk') {
       var cand = (extra && extra.with) || null;
       if (!cand) { var ps = list.filter(function (p) { return p !== o && !p.driving && p.L.act !== 'fight' && p.L.act !== 'drive'; }); ps.sort(function (a, b) { return aff(o, b) - aff(o, a) + (Math.random() - 0.5) * 0.8; }); cand = ps[0]; }
@@ -518,15 +558,15 @@
     });
     // cars run people over
     var people = list.filter(function (o) { return !o.driving; }).map(function (o) { return { r: o.rig, o: o }; });
-    if (me) people.push({ r: me, o: null });
+    if (me && !S.me) people.push({ r: me, o: null });
     S.cars.forEach(function (c) {
-      if (c.speed < 3) return; var cp = c.body.position, fx = Math.sin(c.g.rotation.y), fz = Math.cos(c.g.rotation.y);
+      if (Math.abs(c.speed) < 3) return; var cp = c.body.position, dir = c.speed < 0 ? -1 : 1, fx = Math.sin(c.g.rotation.y) * dir, fz = Math.cos(c.g.rotation.y) * dir, csp = Math.abs(c.speed);
       people.forEach(function (pe) {
         var q = pe.r.chestPosition(), dx = q.x - cp.x, dz = q.z - cp.z, along = dx * fx + dz * fz, side = -dx * fz + dz * fx;
         if (along > 0.8 && along < 2.8 && Math.abs(side) < 1.3 && q.y < 2.5 && !(pe.r.knocked > 0)) {
-          var v = new CANNON.Vec3(fx * c.speed * 1.2 + (side > 0 ? -1 : 1) * fz * 3, 6, fz * c.speed * 1.2 - (side > 0 ? -1 : 1) * fx * 3);
-          if (pe.o) { if (pe.r.applyHit(v, 1.2)) { bubble(pe.o, rnd(LINES.runover), 2); if (c.driver) { aff(pe.o, c.driver, -0.25); pe.o.L.anger = Math.min(1, pe.o.L.anger + 0.4); } if (H().sfx) H().sfx('hit'); } }
-          else if (window.__botHitMe) window.__botHitMe(c.driver || { name: 'Une voiture' }, v);
+          var v = new CANNON.Vec3(fx * csp * 1.2 + (side > 0 ? -1 : 1) * fz * 3, 6, fz * csp * 1.2 - (side > 0 ? -1 : 1) * fx * 3);
+          if (pe.o) { if (pe.r.applyHit(v, 1.2)) { bubble(pe.o, rnd(LINES.runover), 2); if (c.driver === 'me') { pe.o.L.anger = Math.min(1, pe.o.L.anger + 0.5); if (H().note) H().note('Tu as renversé ' + pe.o.name.split(' ')[0] + ' !'); } else if (c.driver) { aff(pe.o, c.driver, -0.25); pe.o.L.anger = Math.min(1, pe.o.L.anger + 0.4); } if (H().sfx) H().sfx('hit'); } }
+          else if (window.__botHitMe) window.__botHitMe(c.driver && c.driver !== 'me' ? c.driver : { name: 'Une voiture' }, v);
         }
       });
     });
@@ -558,5 +598,5 @@
     (S.bots || []).forEach(function (o) { if (o.bub) { S.scene.remove(o.bub.sp); o.bub.tx.dispose(); o.bub.sp.material.dispose(); o.bub = null; } });
     S = null;
   }
-  window.Sandbox = { build: build, spawnProp: spawnProp, resetProps: resetProps, active: function () { return !!S; } };
+  window.Sandbox = { _S: function () { return S; }, toggleDrive: toggleDrive, drive: drive, driving: driving, carView: carView, carNear: carNear, build: build, spawnProp: spawnProp, resetProps: resetProps, active: function () { return !!S; } };
 })();
