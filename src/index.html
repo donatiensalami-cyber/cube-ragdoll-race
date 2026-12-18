@@ -202,6 +202,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
 #bSolo{font-size:28px;padding:14px}
 .extras{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;justify-content:center}.chip{font:inherit;font-size:13px;padding:6px 10px;border-radius:20px;border:2px solid rgba(0,0,0,.25);background:rgba(255,255,255,.7);cursor:pointer}.chip:hover{background:#fff}
 #qte{display:none;position:absolute;left:50%;top:30%;transform:translateX(-50%);text-align:center;pointer-events:none;font-family:Anton,Impact,sans-serif;color:#fff;text-shadow:3px 3px 0 #15171a}#qte .qh,#qte .qf{font-size:30px;margin-bottom:10px}#qte .qf{color:#ff5a5a}#qte .qr{display:flex;gap:10px;justify-content:center}#qte span{width:58px;height:58px;line-height:58px;font-size:38px;border-radius:12px;background:rgba(21,23,26,.75);border:3px solid #555;opacity:.6}#qte span.ok{background:#3a9d55;border-color:#5fe08a;opacity:1}#qte span.cur{opacity:1;border-color:#ffd23f;transform:scale(1.25);background:conic-gradient(#ff6a13 calc(var(--u)*360deg),rgba(21,23,26,.85) 0)}
+#draft{display:none;position:absolute;left:50%;bottom:120px;transform:translateX(-50%);text-align:center;font-family:Anton,Impact,sans-serif;color:#fff;font-size:22px;text-shadow:2px 2px 0 #15171a}#draft div{width:180px;height:10px;background:rgba(0,0,0,.5);border:2px solid #fff;border-radius:6px;overflow:hidden;margin-top:4px}#draft i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3fe0ff,#fff)}
 </style>
 </head>
 <body>
@@ -222,13 +223,11 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
       <div class="who"><input type="text" id="name" maxlength="14" placeholder="Ton pseudo" aria-label="Ton pseudo"><button class="btn gray" id="bCustom">🎨 Mon perso</button></div>
       <div class="colors" id="colors"></div>
       <button class="btn yel" id="bSolo">▶ JOUER</button>
-      <div class="row">
-        <button class="btn" id="bHost">👥 Créer une partie</button>
-        <button class="btn blue" id="bJoinShow">🔗 Rejoindre</button>
-      </div>
-      <div id="joinBox" style="display:none">
-        <input type="text" id="code" maxlength="6" placeholder="CODE" autocomplete="off" aria-label="Code de la salle">
-        <button class="btn blue" id="bJoin">Go !</button>
+      <button class="btn" id="bHost">👥 Créer une partie</button>
+      <button id="bJoinShow" style="display:none"></button>
+      <div id="joinBox" class="who" style="margin-top:12px">
+        <input type="text" id="code" maxlength="6" placeholder="CODE d'un pote" autocomplete="off" aria-label="Code de la salle">
+        <button class="btn blue" id="bJoin">🔗 Rejoindre</button>
       </div>
       <div class="err" id="titleErr"></div>
       <div class="extras"><button class="chip" id="bSpec">👁 Regarder les bots</button><button class="chip" id="bSpecZ" data-z="1">👁 Bots en combat</button><button class="chip" id="bTimelapse">🎞 Making-of</button><button class="chip" id="bTest">🧪 Bac à sable</button></div>
@@ -287,6 +286,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
   <div id="cpinfo"></div>
   <div id="puzHud"></div>
   <div id="qte"></div>
+  <div id="draft"><span>💨 ASPIRATION</span><div><i></i></div></div>
   <canvas id="speedfx"></canvas>
   <div id="spd"><b>0</b><i>km/h</i><div class="sbar"><span></span></div></div>
   <div id="beat"><i></i><i></i><b></b></div>

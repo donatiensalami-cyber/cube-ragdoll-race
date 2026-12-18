@@ -148,7 +148,7 @@
     var th = this.th, k = this.k, W = this.W;
     for (var z = 4; z < len - 2; z += 9) {
       var s = (Math.floor(this.dist + z) / 9) % 2 ? 1 : -1;
-      k.lampPost(s * (W / 2 + 0.7), top, z, s, th.night);
+      if (!th.dream) k.lampPost(s * (W / 2 + 0.7), top, z, s, th.night);
       if (th.prop) for (var j = 0; j < 2; j++) { var sd = j ? 1 : -1; th.prop(k, sd * (W / 2 + 4 + k.rng() * 9), th.gy, z + k.rng() * 6, sd, top); }
     }
   };
@@ -233,7 +233,7 @@
       k.solid([0.4, this.wallH, li], [-outer * (W / 2 + 0.2), top + this.wallH / 2, L / 2], th.wallTint, { tex: th.wallTex });
       var p = k.tp(outer * (W / 2 - 0.02), L / 2);
       chev.push({ s: [0.1, 0.9, Math.max(0.8, L * 0.55)], p: [p[0], top + 1.0, p[1]], r: [0, this.yaw, 0] });
-      if (i % 2 === 0) k.lampPost(outer * (W / 2 + 0.8), top, L / 2, outer, th.night);
+      if (i % 2 === 0) { if (th.dream) th.prop(k, outer * (W / 2 + 5 + k.rng() * 6), th.gy, L / 2, outer, top); else k.lampPost(outer * (W / 2 + 0.8), top, L / 2, outer, th.night); }
       this.adv(L); this.yaw += d / 2;
       if (i === Math.floor(n / 2) - 1) k.route.push({ x: this.x, y: top + 2, z: this.z, w: W, h: 4, d: W, yaw: this.yaw, wp: true });
     }
@@ -505,17 +505,115 @@
     parking: [['S', 14], ['C', -90, 13], ['B', 'doors', 3], ['C', 90, 13], ['V', 4], ['U', 16, -3.4], ['B', 'seesaw', 2], ['C', 90, 13], ['J', 6], ['B', 'trampo', 3], ['C', -90, 13], ['P', 14]],
     plage: [['S', 14], ['V', 4], ['C', 90, 13], ['B', 'balls', 3], ['C', -90, 13], ['B', 'disc'], ['C', -90, 13], ['J', 6], ['B', 'seesaw', 2], ['C', 90, 13], ['P', 14]]
   };
+  // ================= DREAM worlds (rhythm mode): surreal floating courses, simple static obstacles, boost pads =================
+  function dmat(k, col, em, o) { var key = col + ':' + (em || 0) + ':' + (o && o.tex || ''); k._dm = k._dm || {}; if (k._dm[key] && !(o && o.own)) return k._dm[key];
+    var m = new k.T.MeshLambertMaterial({ color: col, emissive: em || 0x000000, emissiveIntensity: em ? 0.3 : 0 }); if (o && o.tex) { m.map = k.tex(o.tex); } if (o && o.op) { m.transparent = true; m.opacity = o.op; }
+    if (!(o && o.own)) k._dm[key] = m; return m; }
+  function dmesh(k, geo, mat, x, y, z, glow) { var m = new k.T.Mesh(geo, mat); m.position.set(x, y, z); k.root.add(m); if (glow) (k.beatDeco = k.beatDeco || []).push({ m: m, kind: 'glow', ph: k.rng(), y0: y }); return m; }
+  function dice(k) { if (k._dice) return k._dice; var cv = document.createElement('canvas'); cv.width = cv.height = 128; var g = cv.getContext('2d'); g.fillStyle = '#f6f4ef'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#15171a';
+    [[32, 32], [96, 32], [32, 64], [96, 64], [32, 96], [96, 96]].forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], 11, 0, 6.283); g.fill(); }); var t = new k.T.CanvasTexture(cv); k._dice = new k.T.MeshLambertMaterial({ map: t }); return k._dice; }
+  var DP = { // prop painters (local coords; x outside the lane, y = track top)
+    cloud: function (k, x, y, z, warm) { var T = k.T, g = new T.Group(), n = 5 + (k.rng() * 4 | 0); for (var i = 0; i < n; i++) { var r = 1.6 + k.rng() * 2.4, m = new T.Mesh(new T.SphereGeometry(r, 10, 8), dmat(k, i % 3 ? 0xffffff : (warm ? 0xffc8a8 : 0xdde8ff), warm ? 0x402010 : 0)); m.position.set((k.rng() - 0.5) * 7, (k.rng() - 0.3) * 2.2, (k.rng() - 0.5) * 4); g.add(m); } g.position.set(x, y + 6 + k.rng() * 10, z); k.root.add(g); },
+    checkWave: function (k, x, y, z, tex) { var m = dmesh(k, new k.T.SphereGeometry(9 + k.rng() * 8, 16, 8, 0, 6.283, 0, Math.PI / 2), dmat(k, 0xffffff, 0, { tex: tex }), x, y - 14 - k.rng() * 6, z); m.scale.y = 0.35; },
+    cube: function (k, x, y, z, tex) { var s = 1.5 + k.rng() * 2.5, m = dmesh(k, new k.T.BoxGeometry(s, s, s), dmat(k, 0xffffff, 0, { tex: tex }), x, y + 3 + k.rng() * 9, z); m.rotation.set(k.rng(), k.rng(), k.rng()); },
+    door: function (k, x, y, z) { var T = k.T, g = new T.Group(), mt = dmat(k, 0xffffff, 0, { tex: 'porcelain' }); [[-1.4, 0], [1.4, 0]].forEach(function (p) { var w = new T.Mesh(new T.BoxGeometry(1.2, 5, 0.6), mt); w.position.set(p[0], 2.5, 0); g.add(w); }); var t = new T.Mesh(new T.BoxGeometry(4, 1.2, 0.6), mt); t.position.y = 5.6; g.add(t);
+      var sky = new T.Mesh(new T.PlaneGeometry(1.6, 4.4), dmat(k, 0x8ac8ff, 0x3a7ad8)); sky.position.set(0, 2.2, 0.31); g.add(sky); g.position.set(x, y - 0.1, z); g.rotation.y = (k.rng() - 0.5) * 1.2; k.root.add(g); (k.beatDeco = k.beatDeco || []).push({ m: sky, kind: 'glow', ph: k.rng() }); },
+    stairs: function (k, x, y, z, col) { var n = 10 + (k.rng() * 10 | 0), a0 = k.rng() * 6.28, mt = dmat(k, col || 0xf2f6ff, 0, { tex: col ? null : 'cloudFloor' }); for (var i = 0; i < n; i++) { var a = a0 + i * 0.32, m = dmesh(k, new k.T.BoxGeometry(1.8, 0.25, 0.8), mt, x + Math.cos(a) * 3, y + i * 0.55, z + Math.sin(a) * 3); m.rotation.y = -a; } },
+    die: function (k, x, y, z) { var s = 1.4 + k.rng() * 2, m = dmesh(k, new k.T.BoxGeometry(s, s, s), dice(k), x, y + s / 2 + k.rng() * 6, z); m.rotation.set(k.rng() * 0.8, k.rng() * 3, k.rng() * 0.8); },
+    pawn: function (k, x, y, z) { var mt = dmat(k, 0xd81e1e, 0x400000); dmesh(k, new k.T.ConeGeometry(0.9, 2.6, 16), mt, x, y + 1.3, z, true); dmesh(k, new k.T.SphereGeometry(0.55, 12, 10), mt, x, y + 2.9, z); },
+    arches: function (k, x, y, z) { var T = k.T, mt = dmat(k, 0xc89a90, 0, { tex: 'marble' }); [-1, 1].forEach(function (s) { dmesh(k, new T.CylinderGeometry(0.4, 0.45, 6, 12), mt, x, y + 3, z + s * 2.2); }); var a = dmesh(k, new T.TorusGeometry(2.2, 0.35, 8, 20, Math.PI), mt, x, y + 6, z); a.rotation.y = Math.PI / 2; },
+    clock: function (k, x, y, z) { var T = k.T, g = new T.Group(), wood = dmat(k, 0xc89a3a, 0x302000); var b = new T.Mesh(new T.BoxGeometry(1.1, 3.4, 0.7), wood); b.position.y = 1.7; g.add(b); var f = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 0.05, 20), dmat(k, 0xffffff, 0x404040)); f.rotation.x = Math.PI / 2; f.position.set(0, 2.7, 0.37); g.add(f);
+      var h = new T.Mesh(new T.BoxGeometry(0.04, 0.34, 0.02), dmat(k, 0x15171a)); h.position.set(0, 2.82, 0.41); h.rotation.z = k.rng() * 6; g.add(h); g.position.set(x, y, z); k.root.add(g); },
+    sand: function (k, x, y, z) { var T = k.T, gl = dmat(k, 0xffffff, 0, { op: 0.35 }), w = dmat(k, 0xc89a3a); dmesh(k, new T.CylinderGeometry(0.9, 0.9, 0.15, 14), w, x, y + 0.07, z); dmesh(k, new T.CylinderGeometry(0.9, 0.9, 0.15, 14), w, x, y + 2.6, z); dmesh(k, new T.ConeGeometry(0.75, 1.2, 14), gl, x, y + 1.95, z).rotation.x = Math.PI; dmesh(k, new T.ConeGeometry(0.75, 1.2, 14), gl, x, y + 0.75, z); dmesh(k, new T.ConeGeometry(0.5, 0.5, 14), dmat(k, 0xff7ac8, 0x401030), x, y + 0.4, z, true); },
+    eye: function (k, x, y, z) { var T = k.T, r = 0.8 + k.rng() * 1.4, g = new T.Group(); g.add(new T.Mesh(new T.SphereGeometry(r, 16, 12), dmat(k, 0xffffff, 0x202020))); var ir = new T.Mesh(new T.CircleGeometry(r * 0.45, 20), dmat(k, 0x2a7ae8, 0x1040a0)); ir.position.z = r * 0.99; g.add(ir); var pu = new T.Mesh(new T.CircleGeometry(r * 0.2, 16), dmat(k, 0x05060a)); pu.position.z = r * 1.0; g.add(pu);
+      g.position.set(x, y + 4 + k.rng() * 8, z); g.lookAt(0, y + 1, z - 8); k.root.add(g); (k.beatDeco = k.beatDeco || []).push({ m: ir, kind: 'glow', ph: k.rng() }); },
+    mushroom: function (k, x, y, z) { var T = k.T, s = 0.8 + k.rng() * 1.2; dmesh(k, new T.CylinderGeometry(0.35 * s, 0.5 * s, 2.2 * s, 12), dmat(k, 0xf0e0c8), x, y + 1.1 * s, z); var c = dmesh(k, new T.SphereGeometry(1.6 * s, 16, 10, 0, 6.283, 0, Math.PI / 2), dmat(k, 0xd81e2a, 0x400000), x, y + 2.1 * s, z, true); c.scale.y = 0.6; for (var i = 0; i < 6; i++) { var a = i * 1.05; dmesh(k, new T.SphereGeometry(0.2 * s, 8, 6), dmat(k, 0xffffff), x + Math.cos(a) * s, y + 2.6 * s, z + Math.sin(a) * s); } },
+    cypress: function (k, x, y, z) { var s = 1 + k.rng(); dmesh(k, new k.T.ConeGeometry(0.9 * s, 7 * s, 10), dmat(k, 0x1f4a2a), x, y + 3.5 * s, z); },
+    drop: function (k, x, y, z) { var m = dmesh(k, new k.T.SphereGeometry(0.6 + k.rng() * 0.8, 14, 10), dmat(k, 0xbfe8ff, 0x203040, { op: 0.45 }), x, y + 5 + k.rng() * 9, z, true); m.scale.y = 1.4; },
+    balloon: function (k, x, y, z) { var r = 1.4 + k.rng(); dmesh(k, new k.T.SphereGeometry(r, 16, 12), dmat(k, 0xff7ac8, 0x401030), x, y + 8 + k.rng() * 6, z, true); },
+    turbine: function (k, x, y, z) { var T = k.T, H = 14 + k.rng() * 6, mt = dmat(k, 0xf4f4f0); dmesh(k, new T.CylinderGeometry(0.25, 0.45, H, 10), mt, x, y + H / 2 - 2, z); dmesh(k, new T.CylinderGeometry(0.5, 0.5, 0.6, 10), dmat(k, 0xe8a020), x, y - 1.7, z);
+      var hub = new T.Group(); hub.position.set(x, y + H - 2, z + 0.4); for (var i = 0; i < 3; i++) { var b = new T.Mesh(new T.BoxGeometry(0.35, 7, 0.08), mt); b.position.y = 3.5; var p = new T.Group(); p.rotation.z = i * 2.094 + k.rng(); p.add(b); hub.add(p); } k.root.add(hub); },
+    monolith: function (k, x, y, z) { var m = dmesh(k, new k.T.BoxGeometry(3, 7, 1.2), dmat(k, 0x1a1614, 0x000000), x, y + 3, z); m.rotation.set(0.08, k.rng() * 3, 0.06); },
+    hill: function (k, x, y, z) { var m = dmesh(k, new k.T.SphereGeometry(10 + k.rng() * 10, 16, 8, 0, 6.283, 0, Math.PI / 2), dmat(k, 0x7aa04a, 0, { tex: 'grass' }), x, y - 6, z); m.scale.y = 0.4; }
+  };
+  function skyOf(o) { return { seed: o.seed, fogNear: 90, fogFar: 380, pano: { skyTop: o.top, skyMid: o.mid, horizon: o.hz, fog: o.fog || o.hz, zenith: o.zen || o.top, ground: o.ground || 0x000000, sun: o.sun || { color: 0xfff0d0, y: 300, r: 20, glow: 600 }, clouds: o.clouds == null ? 30 : o.clouds, cloudLight: o.cl || 0xffffff, cloudDark: o.cd || 0xd0c0c8, stars: o.stars || 0, layers: o.layers || [] },
+    hemiSky: o.hemi || 0xf0f0ff, hemiGround: o.hemiG || 0x8090b0, hemiI: 0.95, sun: 0xfff4e8, sunI: 0.85, sunDir: [-0.4, 0.8, -0.45] }; }
+  function DTH(o) { var th = { dream: true, W: 10, floorTex: o.floor, floorTint: 0xffffff, baseTex: o.base || o.floor, baseTint: o.baseTint || 0xffffff, wallTex: o.wall || o.floor, wallTint: 0xffffff, capTint: o.cap, lineTint: o.line || 0xffffff, archTint: o.arch || 0xf2f2f2, neon: o.neon, obs: o.obs, gy: -3, sky: o.sky, props: o.props, world: o.world, name: o.name };
+    th.prop = function (k, x, y, z, sd, top) { if (k.rng() < 0.15) return; var list = o.props, pk = list[(k.rng() * list.length) | 0]; DP[pk](k, x + sd * k.rng() * 8, top, z, o.ptex); }; return th; }
+  var DREAM = {
+    parc: DTH({ name: 'Damier Rouge', floor: 'checkRed', cap: 0xc8202a, neon: 0xff3a4a, obs: 0xc8202a, ptex: 'checkRed', props: ['cloud', 'cloud', 'checkWave', 'cube'],
+      sky: skyOf({ seed: 101, top: 0x2a4a9a, mid: 0x6a8ad0, hz: 0xf0c8b0, cl: 0xffe0d0, cd: 0xe89a80, clouds: 40 }) }),
+    chantier: DTH({ name: 'Porcelaine', floor: 'checkBW', wall: 'porcelain', cap: 0x1e3a8a, neon: 0x3a7ad8, obs: 0x1e3a8a, ptex: 'checkBW', props: ['cube', 'door', 'stairs', 'cloud'],
+      sky: skyOf({ seed: 102, top: 0x2a6ac8, mid: 0x6aa8e8, hz: 0xd8ecff, clouds: 26 }) }),
+    docks: DTH({ name: 'Cosmos', floor: 'marble', cap: 0xc8a030, neon: 0xffd23f, obs: 0xc8a030, props: ['arches', 'arches', 'clock', 'sand'], world: 'earth',
+      sky: skyOf({ seed: 103, top: 0x02030a, mid: 0x05081a, hz: 0x101830, fog: 0x0a0e20, zen: 0x000000, clouds: 0, stars: 900, sun: { color: 0xfff0d0, y: 200, r: 10, glow: 200 }, hemi: 0xc8c8ff, hemiG: 0x303040 }) }),
+    toits: DTH({ name: 'Escalier Céleste', floor: 'cloudFloor', cap: 0xd81e1e, neon: 0x3fe0ff, obs: 0xd81e1e, props: ['stairs', 'stairs', 'die', 'pawn', 'cloud'],
+      sky: skyOf({ seed: 104, top: 0x0a1a6a, mid: 0x2a4ab0, hz: 0x8ab0f0, cl: 0xe0f0ff, cd: 0x8aa0d0, clouds: 34 }) }),
+    rue: DTH({ name: 'Surréaliste', floor: 'checkBW', base: 'grass', wall: 'checkBW', cap: 0xd81e5a, neon: 0xff5aa8, obs: 0xd81e2a, props: ['eye', 'mushroom', 'cypress', 'clock', 'drop', 'balloon', 'sand'],
+      sky: skyOf({ seed: 105, top: 0x1a5ad8, mid: 0x4a8ae8, hz: 0xd0e8ff, clouds: 34 }) }),
+    laverie: DTH({ name: 'Les Collines', floor: 'grass', wall: 'checkBW', cap: 0x1a1614, neon: 0xe8a020, obs: 0x1a1614, props: ['turbine', 'monolith', 'hill', 'hill', 'cloud'],
+      sky: skyOf({ seed: 106, top: 0x2a5ab8, mid: 0x7aa0d8, hz: 0xf0dcc0, cl: 0xfff0e0, cd: 0xc8a890, clouds: 40, layers: [{ type: 'hills', color: 0x7aa04a, haze: 0.4, base: 2, h: 60 }] }) }),
+    parking: DTH({ name: 'Damier Rose', floor: 'checkPink', wall: 'checkPink', cap: 0xff2b8a, neon: 0xff5aa8, obs: 0xff2b8a, ptex: 'checkPink', props: ['eye', 'balloon', 'cube', 'drop', 'cloud'],
+      sky: skyOf({ seed: 107, top: 0x6a3ad8, mid: 0xb07ae8, hz: 0xffd0e8, cl: 0xffe8f4, cd: 0xe8a0c8, clouds: 34 }) }),
+    plage: DTH({ name: 'Mer de Nuages', floor: 'cloudFloor', cap: 0x2a8ab8, neon: 0x3fe0ff, obs: 0x2a8ab8, props: ['cloud', 'cloud', 'die', 'stairs', 'pawn'],
+      sky: skyOf({ seed: 108, top: 0x1a3a9a, mid: 0x4a7ad8, hz: 0xc8e0ff, clouds: 44 }) })
+  };
+  function dreamWorld(k, th) {
+    k.env(th.sky);
+    var T = k.T, mid = k.length / 2;
+    // a sea of clouds far below
+    if (th.world !== 'earth') { // a sea of clouds far below, tinted by the sky
+      var sea = new T.Mesh(new T.PlaneGeometry(900, 900), new T.MeshBasicMaterial({ color: th.sky.pano.skyMid, map: k.tex('cloudFloor'), fog: false })); sea.material.map = sea.material.map.clone(); sea.material.map.needsUpdate = true; sea.material.map.repeat.set(20, 20);
+      sea.rotation.x = -Math.PI / 2; sea.position.set(0, -45, mid); sea.userData.noCamBlock = true; k.root0.add(sea);
+      for (var c = 0; c < 26; c++) DP.cloud(k, (k.rng() - 0.5) * 240, -30 + k.rng() * 20, mid + (k.rng() - 0.5) * 300, th.sky.pano.cloudDark !== 0xd0c0c8);
+    }
+    if (th.world === 'earth') { // a planet hanging in space
+      var cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; var g = cv.getContext('2d'), r = k.rng; g.fillStyle = '#1e4aa8'; g.fillRect(0, 0, 512, 256);
+      for (var i = 0; i < 40; i++) { g.fillStyle = i % 3 ? '#3a8a4a' : '#c8a860'; g.beginPath(); g.ellipse(r() * 512, 40 + r() * 176, 20 + r() * 60, 10 + r() * 30, r() * 3, 0, 6.283); g.fill(); }
+      for (i = 0; i < 50; i++) { g.fillStyle = 'rgba(255,255,255,0.6)'; g.beginPath(); g.ellipse(r() * 512, r() * 256, 20 + r() * 50, 4 + r() * 8, 0, 0, 6.283); g.fill(); }
+      var e = new T.Mesh(new T.SphereGeometry(70, 32, 20), new T.MeshLambertMaterial({ map: new T.CanvasTexture(cv), emissive: 0x0a1a40, emissiveIntensity: 0.5, fog: false }));
+      e.position.set(-170, 10, mid); e.userData.noCamBlock = true; k.root0.add(e);
+    }
+    return { killY: -10 };
+  }
+  // simple static obstacles for the dream courses (nothing moves: jump, dodge, read the line)
+  F.simple = function (kind, n) {
+    var k = this.k, W = this.W, th = this.th, top = this.y, col = th.obs, sp = 6, len = n * sp + 6;
+    this.frame(); this.foot(len);
+    if (kind !== 'holes') { this.slab(0, len, top); this.walls(0, len, top); }
+    k.boostPad(0, 2, top, 4, 2.6, 11);
+    for (var i = 0; i < n; i++) {
+      var z = 6 + i * sp, s = i % 2 ? 1 : -1;
+      if (kind === 'hurdles') { k.solid([W, 0.45, 0.5], [0, top + 0.225, z], col, {}); k.deco([W, 0.08, 0.52], [0, top + 0.47, z], 0xffffff); }
+      else if (kind === 'pillars') { for (var j = 0; j < 2; j++) { var x = ((i + j) % 3 - 1) * W / 3; k.solid([1.1, 3, 1.1], [x, top + 1.5, z + j * 2.5], th.archTint, { tex: th.wallTex }); } }
+      else if (kind === 'slalom') { k.solid([W * 0.55, 1.6, 0.8], [s * W * 0.225, top + 0.8, z], col, { tex: th.wallTex }); }
+      else if (kind === 'holes') { k.solid([W, 0.6, sp - 2.4], [0, top - 0.3, z - 1.2 - (sp - 2.4) / 2 + 1.2], th.floorTint, { tex: th.floorTex }); k.boostPad(0, z - 2.2, top, W - 2, 1.6, 10.5, { vy: 6.5 }); }
+      else if (kind === 'steps') { k.solid([W, 0.5 * ((i % 3) + 1), 2.2], [0, top + 0.25 * ((i % 3) + 1), z], col, { tex: th.floorTex }); }
+    }
+    if (kind === 'holes') { k.solid([W, 0.6, 4], [0, top - 0.3, 2], th.floorTint, { tex: th.floorTex }); k.solid([W, 0.6, 4], [0, top - 0.3, len - 2], th.floorTint, { tex: th.floorTex }); }
+    this.adv(len);
+  };
+  var RECIPES_R = {
+    parc: [['S', 14], ['O', 'hurdles', 3], ['C', 90, 16], ['P', 14], ['O', 'pillars', 3], ['C', -90, 15], ['G', 1], ['J', 7], ['C', -90, 16], ['O', 'holes', 3], ['V', 5], ['U', 18, -4.2], ['C', 90, 15], ['O', 'slalom', 4], ['P', 16], ['C', 90, 16], ['G', 1], ['S', 10]],
+    chantier: [['S', 14], ['O', 'slalom', 4], ['C', -90, 15], ['O', 'steps', 3], ['P', 14], ['C', 90, 15], ['G', 1], ['V', 6], ['U', 20, -5.1], ['C', 90, 15], ['O', 'holes', 3], ['J', 6], ['C', -90, 15], ['O', 'pillars', 3], ['P', 14], ['C', -90, 14], ['O', 'hurdles', 4], ['S', 10]],
+    docks: [['S', 14], ['O', 'pillars', 4], ['C', 90, 16], ['P', 16], ['O', 'hurdles', 3], ['C', -90, 15], ['J', 7], ['G', 1], ['C', -90, 15], ['V', 5], ['U', 18, -4.2], ['O', 'slalom', 4], ['C', 90, 16], ['O', 'holes', 3], ['C', 90, 15], ['P', 14], ['S', 10]],
+    toits: [['S', 14], ['O', 'steps', 3], ['C', -90, 15], ['O', 'holes', 4], ['C', 90, 15], ['P', 14], ['V', 6], ['U', 20, -5.1], ['C', 90, 14], ['G', 1], ['J', 7], ['C', -90, 15], ['O', 'slalom', 4], ['O', 'hurdles', 3], ['C', -90, 15], ['P', 16], ['S', 10]],
+    rue: [['S', 14], ['O', 'slalom', 3], ['C', 90, 15], ['O', 'hurdles', 3], ['P', 14], ['C', -90, 15], ['O', 'pillars', 4], ['J', 6], ['C', -90, 14], ['G', 1], ['V', 5], ['U', 18, -4.2], ['C', 90, 15], ['O', 'holes', 3], ['C', 90, 15], ['P', 16], ['S', 10]],
+    laverie: [['S', 12], ['O', 'hurdles', 3], ['C', 90, 13], ['O', 'pillars', 3], ['P', 12], ['C', -90, 13], ['J', 6], ['V', 4], ['C', -90, 13], ['O', 'holes', 2], ['C', 90, 13], ['P', 12]],
+    parking: [['S', 12], ['O', 'slalom', 3], ['C', -90, 13], ['O', 'steps', 3], ['C', 90, 13], ['G', 1], ['C', 90, 13], ['O', 'holes', 3], ['J', 6], ['C', -90, 13], ['P', 12]],
+    plage: [['S', 12], ['O', 'holes', 3], ['C', 90, 13], ['V', 4], ['U', 16, -3.4], ['O', 'pillars', 3], ['C', -90, 13], ['P', 12], ['O', 'hurdles', 3], ['C', -90, 13], ['J', 6], ['C', 90, 13], ['P', 12]]
+  };
   function build(id, bpm) {
     return function (ctx, bopts) {
       bopts = bopts || {};
-      var L = LOOK[id], k = new Kit(ctx, { bpm: bpm, length: 400 });
-      var st = THEMES[L.env](k);
+      var dream = !!bopts.rhythm, L = dream ? DREAM[id] : LOOK[id], k = new Kit(ctx, { bpm: bpm, length: 400 });
+      var st = dream ? dreamWorld(k, L) : THEMES[L.env](k);
       var th = {}; for (var a in L) th[a] = L[a];
       // pen (contract: puzzleArea, startGate, spawn) — built by the shared Course helper
       var c = new Course(k, { floor: { tex: th.floorTex, tint: th.floorTint }, base: { tex: th.baseTex, tint: th.baseTint, bottom: th.gy }, fence: 'jersey', truss: th.archTint, killY: st.killY });
       c.x = 0; c.top = 0; c.startPen({ tex: th.floorTex, tint: th.floorTint, wallTex: th.wallTex, wallTint: th.wallTint });
       var f = new Flow(k, th); f.z = c.z;
-      RECIPES[id].forEach(function (r) {
+      (dream ? RECIPES_R[id] : RECIPES[id]).forEach(function (r) {
         var SC = bopts.rhythm ? 1.15 : 1.0; // rhythm mode runs faster: longer straights, wider curves
         if (r[0] === 'S') f.straight(Math.round(r[1] * SC));
         else if (r[0] === 'P') f.straight(Math.round(r[1] * SC), { pad: r[1] * SC / 2, padSpeed: 11 });
@@ -523,6 +621,8 @@
         else if (r[0] === 'U') f.ramp(r[1], r[2]);
         else if (r[0] === 'J') f.jump(r[1]);
         else if (r[0] === 'V') f.climb(r[1]);
+        else if (r[0] === 'O') f.simple(r[1], r[2]);
+        else if (r[0] === 'G') f.groove(26 * (r[1] || 1));
         else if (r[0] === 'B') { if (bopts.rhythm) f.groove(26 * (r[2] || 1)); else f.block(r[1], (r[2] || 1) + (/^(sliders|sweeper|disc|seesaw|trampo|balls)$/.test(r[1]) ? 0 : 1), { combo: COMBO[r[1]] }); }
       });
       var fin = f.finish();
@@ -541,5 +641,5 @@
     ['parking', 128, 'Le Parking', 'petite', "Sprint au parking : portes, balayeuses, saut, chicane."],
     ['plage', 124, 'La Plage', 'petite', "Sprint sur la jetée : marteaux, le gouffre, barres au tempo."]
   ];
-  window.Levels = DEFS.map(function (d) { return { id: d[0], bpm: d[1], name: d[2], size: d[3], description: d[4], build: build(d[0], d[1]) }; });
+  window.Levels = DEFS.map(function (d) { return { id: d[0], bpm: d[1], name: d[2], rname: DREAM[d[0]].name, size: d[3], description: d[4], rdesc: 'Rêve : ' + DREAM[d[0]].props.length + ' merveilles, obstacles fixes, pads de boost — ça va vite.', build: build(d[0], d[1]) }; });
 })();

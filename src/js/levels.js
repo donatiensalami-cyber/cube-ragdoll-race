@@ -66,6 +66,23 @@
     }
   }
   var TEX = {
+    // dream textures (rhythm mode)
+    checkRed: { size: 256, scale: 2, draw: function (g, S) { checker(g, S, '#f4eee6', '#c8202a', 4); } },
+    checkBW: { size: 256, scale: 2, draw: function (g, S) { checker(g, S, '#f2efe8', '#1a1a1e', 4); } },
+    checkPink: { size: 256, scale: 2, draw: function (g, S) { checker(g, S, '#fde4f0', '#ff5aa8', 4); } },
+    marble: { size: 512, scale: 3, draw: function (g, S, r) {
+      checker(g, S, '#d8c8c0', '#8a6a6a', 4);
+      for (var i = 0; i < 60; i++) { g.strokeStyle = 'rgba(255,255,255,' + (0.08 + r() * 0.15) + ')'; g.lineWidth = 1 + r() * 2; g.beginPath(); var x = r() * S, y = r() * S; g.moveTo(x, y); for (var k = 0; k < 6; k++) { x += (r() - 0.5) * 80; y += (r() - 0.3) * 60; g.lineTo(x, y); } g.stroke(); } } },
+    porcelain: { size: 512, scale: 3, draw: function (g, S, r) {
+      g.fillStyle = '#f6f4ef'; g.fillRect(0, 0, S, S);
+      for (var i = 0; i < 9; i++) { var x = r() * S, y = r() * S, R0 = 30 + r() * 50; g.fillStyle = 'rgba(40,70,160,0.85)';
+        for (var k = 0; k < 10; k++) { var a = k / 10 * 6.283; g.beginPath(); g.ellipse(x + Math.cos(a) * R0 * 0.55, y + Math.sin(a) * R0 * 0.55, R0 * 0.45, R0 * 0.2, a, 0, 6.283); g.fill(); }
+        g.fillStyle = '#1e3a8a'; g.beginPath(); g.arc(x, y, R0 * 0.22, 0, 6.283); g.fill();
+        g.strokeStyle = 'rgba(40,70,160,0.7)'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (r() - 0.5) * 200, y + (r() - 0.5) * 200, x + (r() - 0.5) * 260, y + (r() - 0.5) * 260); g.stroke(); } } },
+    cloudFloor: { size: 512, scale: 4, draw: function (g, S, r) {
+      var gr = g.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, '#cfe6ff'); gr.addColorStop(1, '#eaf4ff'); g.fillStyle = gr; g.fillRect(0, 0, S, S);
+      for (var i = 0; i < 70; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.3 + r() * 0.5) + ')'; g.beginPath(); g.ellipse(r() * S, r() * S, 20 + r() * 70, 6 + r() * 16, 0, 0, 6.283); g.fill(); }
+      g.fillStyle = 'rgba(90,130,200,0.35)'; for (var y = 0; y < S; y += 64) g.fillRect(0, y, S, 2); } },
     concrete: { size: 512, scale: 4, draw: function (g, S, r) {
       g.fillStyle = '#a8a7a2'; g.fillRect(0, 0, S, S);
       blotches(g, S, r, 26, 0x6e6c66, 0.22, 20, 110);
@@ -225,6 +242,7 @@
   // Painted panorama (big canvas on a camera-following cylinder)
   // ==================================================================
   var PW = 4096, PH = 1024, HY = 717; // horizon row (cylinder: y -60..140, horizon at y=0)
+  function checker(g, S, c1, c2, n) { var q = S / n; for (var i = 0; i < n; i++) for (var j = 0; j < n; j++) { g.fillStyle = (i + j) % 2 ? c2 : c1; g.fillRect(i * q, j * q, q, q); } }
   function paintPanorama(spec, seed) {
     var r = mulberry32(seed);
     var cv = document.createElement('canvas'); cv.width = PW; cv.height = PH;

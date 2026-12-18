@@ -57,7 +57,7 @@
     }
     // rhythm mode: bots play the beat too (with mistakes): on-beat hops give a speed combo, a clean drop gives wings
     var RZ = window.__rhythmZone;
-    if (R.rhythm && RZ && t > 0.3) {
+    if (false && R.rhythm && RZ && t > 0.3) { // beat mechanic removed (rhythm mode = speed + pads + slipstream)
       var zn = RZ(t).n, bn = Math.floor(t * R.bpm / 60 + 0.12);
       list.forEach(function (o) {
         if (o.finished != null) return;
@@ -80,7 +80,7 @@
       });
     }
     list.forEach(function (o) {
-      var rh = (o.beatT > t ? 1 + 0.12 * Math.min(o.combo || 0, 6) : 1) * (o.penT > t ? 0.82 : 1) * (o.wingsT > 0 ? 2 : 1);
+      var rh = (o.wingsT > 0 ? 2 : 1) * (o.draftUntil > t ? 1.35 : 1);
       if (!o.modsUntil && o.baseSpeed) o.rig.mods.speed = o.baseSpeed * (o.rb || 1) * rh;
       if (o.wingsT > 0) { o.wingsT -= dt; var wv = o.rig.velocity(); if (wv.y < 0) o.rig.addVel(new CANNON.Vec3(0, Math.min(17 * dt, -wv.y), 0)); }
     });
