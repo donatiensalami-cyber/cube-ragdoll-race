@@ -331,17 +331,19 @@
         (i + 1) + '. ' + esc(L.name) + '<small>' + esc(L.description || '') + (b ? ' — record ' + fmt(b) : '') + '</small></button>';
     }).join('');
     $('targetBox').style.display = game.solo ? 'none' : 'block';
+    $('levelList').style.display = $('lvLbl').style.display = game.zonesMode ? 'none' : ''; // combat: the arena is random
     [].forEach.call($('modeList').children, function (b) { b.classList.toggle('sel', +b.dataset.m === (game.zonesMode ? 2 : game.rhythmMode ? 1 : 0)); });
-    $('bMix').style.display = game.zonesMode ? 'block' : 'none'; $('bMix').classList.toggle('sel', !!game.zMix); $('bMix').textContent = game.zMix ? '🎲 SETS RANDOM : ON — attaquant et soutien tirés au hasard' : '🎲 SETS RANDOM : OFF — un set par manche';
+    $('bMix').style.display = game.zonesMode ? 'block' : 'none'; $('bMix').classList.toggle('sel', !!game.zMix); $('bMix').textContent = game.zMix ? '🎲 Persos au hasard : OUI' : '🎲 Persos au hasard : NON';
     $('targetList').innerHTML = TARGETS.map(function (T) {
       return '<button data-t="' + T[0] + '" class="' + (T[0] === game.target ? 'sel' : '') + '"' + (canPick ? '' : ' disabled') + '>' + T[1] + '<small>' + T[0] + ' pts</small></button>';
     }).join('');
+    $('bLeave').textContent = game.solo ? '← Retour' : 'Quitter la salle';
     var bs = $('bStart');
     if (canPick) {
       bs.style.display = 'block';
       var enough = game.solo || pl.length >= MIN_ONLINE;
       bs.disabled = !enough;
-      bs.textContent = enough ? 'Lancer la course' : 'En attente d\'un 2e joueur…';
+      bs.textContent = enough ? (game.zonesMode ? '⚔️ Lancer le combat' : '▶ Lancer la course') : 'En attente d\'un 2e joueur…';
     } else {
       bs.style.display = 'none';
       if (!$('lobbyMsg').textContent) $('lobbyMsg').textContent = 'L\'hôte choisit le parcours et lance la course.';
