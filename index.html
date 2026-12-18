@@ -197,6 +197,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
 #testPanel .tg{margin:8px 0 3px;font:13px Impact,sans-serif;color:#ffd23f;letter-spacing:1px}
 #testPanel button{display:block;width:100%;margin:3px 0;padding:5px;font:700 12px Inter,sans-serif;border:2px solid #15171a;border-radius:6px;background:#ff2bd6;color:#fff;cursor:pointer;box-shadow:2px 2px 0 #000}
 #testPanel button:nth-of-type(3n+2){background:#3fe0ff;color:#15171a}#testPanel button:nth-of-type(3n){background:#ffd23f;color:#15171a}
+#ztuto{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;background:rgba(14,12,24,.92);border:3px solid #fff;border-radius:18px;padding:22px 30px;max-width:560px;width:88vw;text-align:center;color:#fff;font-family:inherit;cursor:pointer;box-shadow:0 10px 40px rgba(0,0,0,.6)}#ztuto .zt1{font-size:28px;font-weight:900;margin-bottom:12px}#ztuto .zt2{font-size:19px;line-height:1.5}#ztuto .zt3{margin-top:14px;font-size:13px;opacity:.7}
 </style>
 </head>
 <body>
@@ -10087,6 +10088,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   'use strict';
   var T = THREE, Z = null, H = null;
   var TEAM = [{ n: 'ROUGES', c: 0xff3a3a, css: '#ff3a3a' }, { n: 'BLEUS', c: 0x3a8dff, css: '#3a8dff' }];
+  var TUTO = 15;
   var ROUND_PTS = 45, WIN_ROUNDS = 3, BASE_X = 16;
   // ---------------- the 5 duo sets ----------------
   // atk.t: melee (reach, arc = min cos to the target), cone (short flame cone), shot (projectile k, speed, range)
@@ -10388,6 +10390,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       if (spec) setTimeout(function () { if (Z) H.specLabel(); }, 0);
       window.__botHitMe = function () { };
     }
+    var tu0 = document.getElementById('tuto'); if (tu0) tu0.classList.remove('on'); // the race key list does not apply here: the 15 s explainer replaces it
     // HUD
     var hud = document.createElement('div'); hud.id = 'zhud';
     hud.innerHTML = '<div class="zt"><span class="zn" style="color:' + TEAM[0].css + '">ROUGES <b id="zw0"></b><div class="zg"><i id="zg0"></i></div></span><div class="zbar"><i id="zb0" style="background:' + TEAM[0].css + '"></i><i id="zb1" style="background:' + TEAM[1].css + '"></i></div><span class="zn" style="color:' + TEAM[1].css + '"><b id="zw1"></b> BLEUS<div class="zg"><i id="zg1"></i></div></span></div><div id="zset"></div>';
@@ -10404,7 +10407,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var so2 = Z.order[(Z.round + 2) % SETS.length]; // the two teams never get the same set
     if (Z.mix) { do { Z.combo = [[rnd(), rnd()], [rnd(), rnd()]]; } while (Z.combo[0][0] === Z.combo[1][0] || Z.combo[0][1] === Z.combo[1][1]); }
     else Z.combo = Math.random() < 0.5 ? [[so, so], [so2, so2]] : [[so2, so2], [so, so]];
-    Z.rs = H.raceTime() + 3;
+    Z.rs = H.raceTime() + (Z.round === 0 && !Z.R.spec ? TUTO : 3);
     applyRound(); broadcast(true);
   }
   function broadcast(force) { if (!Z.host || H.solo()) return; H.Net.send({ type: 'zstate', round: Z.round, sc: Z.sc, wins: Z.wins, cfg: Z.cfg, rs: Z.rs, gauge: Z.gauge, combo: Z.combo, mix: Z.mix, role: Z.role, team: Z.team, own: Z.owners, over: Z.over || null }); }
@@ -10717,6 +10720,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       if (rl.pull && Math.random() < dt * 12) { var a2 = Math.random() * 6.28; H.part({ x: c.x + Math.cos(a2) * 5, y: c.y - 0.5, z: c.z + Math.sin(a2) * 5 }, 0x8a3aff, 0.3, 0.5, { x: -Math.cos(a2) * 9, y: 0.5, z: -Math.sin(a2) * 9 }); }
       if (rl.aura === 'beni' && Math.random() < dt * 4) { var a3 = Math.random() * 6.28; H.part({ x: c.x + Math.cos(a3) * 4.5, y: c.y - 0.8, z: c.z + Math.sin(a3) * 4.5 }, 0xffe066, 0.25, 0.7, { x: 0, y: 1.2, z: 0 }); }
     });
+    tuto(t);
     // zones: position + colour
     var live = t >= Z.rs;
     Z.zm.forEach(function (o, i) {
@@ -10772,8 +10776,30 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     if (card && Z.team[who] != null) {
       var mt = mates(who)[0], sig = who + Z.round + rl2.k + (mt ? roleOf(mt).k : '') + JSON.stringify(Z.combo);
       if (card.dataset.sig !== sig) { card.dataset.sig = sig; card.style.borderColor = TEAM[Z.team[who]].css;
-        card.innerHTML = '<div class="zr1">' + rl2.e + ' ' + rl2.n + '</div><div class="zr2">' + rl2.d + '</div><div class="zr2" style="color:#ff8a8a">' + (rl2.w || '') + '</div>' + (mt ? '<div class="zr3">Ton pote : ' + roleOf(mt).e + ' ' + roleOf(mt).n + ' · <b>[E] RELAIS</b> à côté de lui = échange des rôles</div>' : '') + '<div class="zr4">' + (rl2 === roleOf(who) && Z.role[who] === 1 ? 'Tu charges le SUPER de ton équipe : zone, rester près de ton pote, toucher, catapulter, relais.' : 'Ton soutien charge le SUPER.') + ' ' + (Z.mix ? '' : '<i>' + (SETS[Z.combo ? Z.combo[Z.team[who]][0] : 0].duo || '') + '</i> ') + 'Jauge pleine = <b>[R] SUPER</b> : ' + SUPERS[SETS[Z.combo ? Z.combo[Z.team[who]][0] : 0].k].n + '</div>'; }
+        card.innerHTML = '<div class="zr1">' + rl2.e + ' ' + rl2.n + ' <small>' + (Z.role[who] === 1 ? 'SOUTIEN' : 'ATTAQUE') + '</small></div><div class="zr2"><b>Clic/F</b> ' + (rl2.atk.t === 'shot' ? 'tirer' : rl2.atk.t === 'cone' ? 'flammes' : 'frapper') + ' · <b>R</b> super · <b>E</b> échanger avec ' + (mt ? roleOf(mt).e : 'ton pote') + '</div><div class="zr2" style="color:#ff8a8a">' + (rl2.w || '') + '</div>'; }
     }
+  }
+  // 15-second explainer before round 1: 4 slides, skippable (Entrée / clic)
+  function tuto(t) {
+    var el = document.getElementById('ztuto'), left = Z.rs - t;
+    if (Z.round !== 0 || Z.R.spec || left <= 0.5 || Z.tutoSkip) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'ztuto'; document.body.appendChild(el);
+      var skip = function () { Z.tutoSkip = true; if (H.solo() && Z.rs - H.raceTime() > 3) Z.rs = H.raceTime() + 3; document.removeEventListener('keydown', kd); };
+      var kd = function (e) { if (e.key === 'Enter') skip(); };
+      el.onclick = skip; document.addEventListener('keydown', kd);
+    }
+    var rl = roleOf(me()), mt = mates(me())[0], mr = mt ? roleOf(mt) : null, sup = SUPERS[SETS[Z.combo ? Z.combo[Z.team[me()]][0] : 0].k].n;
+    var tc = TEAM[Z.team[me()] || 0];
+    var S = [
+      ['🎯 LE BUT', 'Tu es chez les <b style="color:' + tc.css + '">' + tc.n + '</b>, en duo.<br>Reste <b>dans les cercles lumineux</b> : ta barre monte.<br>Barre pleine = manche gagnée. <b>3 manches = victoire.</b>'],
+      ['⚔️ TON PERSO : ' + rl.e + ' ' + rl.n, (Z.role[me()] === 1 ? 'Tu es le <b>SOUTIEN</b>.' : 'Tu es l\'<b>ATTAQUANT</b>.') + '<br><b>Clic ou F = attaquer</b>' + (rl.atk.t === 'shot' ? ' (tir automatique sur l\'ennemi devant toi)' : rl.atk.t === 'cone' ? ' (flammes de près)' : ' (corps à corps)') + '.<br><span style="color:#ff8a8a">' + (rl.w || '') + '</span>'],
+      ['🤝 TON POTE' + (mr ? ' : ' + mr.e + ' ' + mr.n : ''), 'Restez <b>proches</b> et dans les cercles :<br>ça remplit la <b>jauge SUPER</b> (sous le score).<br>Jauge pleine → <b>R</b> = ' + sup + ' 💥'],
+      ['⌨️ LES TOUCHES', '<b>ZQSD</b> bouger · <b>Espace</b> sauter<br><b>Clic / F</b> attaquer · <b>R</b> super<br><b>E</b> à côté du pote = vous échangez vos persos']
+    ];
+    var i = Math.min(S.length - 1, Math.floor((TUTO - left) / (TUTO - 2) * S.length)), sig = i + rl.k;
+    if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = '<div class="zt1">' + S[i][0] + '</div><div class="zt2">' + S[i][1] + '</div><div class="zt3">' + S.map(function (_, k) { return k === i ? '●' : '○'; }).join(' ') + ' · début dans ' + Math.ceil(left) + ' s · <u>Entrée</u> pour passer</div>'; el.style.borderColor = tc.css; }
+    else { var z3 = el.querySelector('.zt3'); if (z3) z3.innerHTML = S.map(function (_, k) { return k === i ? '●' : '○'; }).join(' ') + ' · début dans ' + Math.ceil(left) + ' s · <u>Entrée</u> pour passer'; }
   }
   function roundWon(wt) {
     Z.roundEnd = H.raceTime(); Z.wins[wt]++;
@@ -10811,7 +10837,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   function punchOf(id) { var r = roleOf(id); return { pow: r.pow || 1, st: r.st || null }; }
   function applyMods() { if (!Z) return; var r = Z.R.rig; r.mods.speed *= speedMul(me()); r.mods.jump *= jumpMul(me()); }
   function dispose() {
-    ['zhud', 'zrole'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); });
+    ['zhud', 'zrole', 'ztuto'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); });
     if (Z) { Z.ids.forEach(function (id) { var r = rigOf(id); if (r && r.setGear) try { r.setGear([]); if (r.setCostume) r.setCostume(false); r.style = null; } catch (e) { } }); Z.proj.forEach(function (P) { Z.R.ctx.scene.remove(P.m); }); }
     Z = null; window.__zones = null;
   }
@@ -11603,9 +11629,9 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       $('duelSub').textContent = isFighter(Net.id) ? 'Il t\'a cherché, règle-lui son compte !' : 'Tout le monde regarde…';
       updateDuelHud();
     }
-    if (zones) { Zones.begin(R, m, ZH); $('helpbar').textContent = 'Tiens les zones avec ton pote · Clic/F frapper · E RELAIS (échange de rôles) · R SUPER quand la jauge est pleine · Espace sauter'; }
+    if (zones) { Zones.begin(R, m, ZH); $('helpbar').textContent = 'Reste dans les cercles · Clic/F attaquer · R super · E échanger avec ton pote · Espace sauter'; }
     // controls reminder during everyone's first race
-    if (!ring && !game.tutoShown) { game.tutoShown = true; R.tutoUntil = performance.now() + 18000; $('tuto').classList.add('on'); }
+    if (!ring && !zones && !game.tutoShown) { game.tutoShown = true; R.tutoUntil = performance.now() + 18000; $('tuto').classList.add('on'); }
     else $('tuto').classList.remove('on');
   }
   function isFighter(id) { var R = game.race; return !!(R && R.duel && (R.duel.a === id || R.duel.b === id)); }
