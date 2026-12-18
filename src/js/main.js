@@ -162,7 +162,7 @@
   function lookList(k) { return k === 'skin' ? Rig.LOOK.skins.map(function (c, i) { return [i, 'Teinte ' + (i + 1)]; }) : Rig.LOOK[k]; }
   function drawCustom() {
     var L = me.look;
-    $('cOpts').innerHTML = C_ROWS.map(function (r) {
+    $('cOpts').innerHTML = '<div style="display:flex;gap:6px;margin-bottom:8px"><button class="btn" data-pre="f" style="margin:0;font-size:15px;padding:7px;background:#ff2bd6">🎀 Style féminin</button><button class="btn" data-pre="m" style="margin:0;font-size:15px;padding:7px;background:#3a7bd5">Style masculin</button></div>' + C_ROWS.map(function (r) {
       var list = lookList(r[0]), cur = list.filter(function (x) { return x[0] === L[r[0]]; })[0];
       var h = '<div class="copt"><b>' + r[1] + '</b><button class="ar" data-k="' + r[0] + '" data-d="-1" aria-label="précédent">◀</button><span class="v">' +
         esc(cur ? cur[1] : '') + '</span><button class="ar" data-k="' + r[0] + '" data-d="1" aria-label="suivant">▶</button></div>';
@@ -172,6 +172,15 @@
     }).join('') + '<label class="crnd"><input type="checkbox" id="cRnd"' + (me.lookRandom ? ' checked' : '') + '> Skin aléatoire (nouveau tirage à chaque partie)</label>';
     $('cRnd').onchange = function () { me.lookRandom = this.checked; save('lookRandom', me.lookRandom); };
   }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-pre]'); if (!b) return;
+    var h = (Math.random() * 4294967296) >>> 0, keep = { skin: me.look.skin, topC: me.look.topC, botC: me.look.botC, shoeC: me.look.shoeC, hairC: me.look.hairC, hatC: me.look.hatC };
+    var L = Rig.defaultLook(me.color, 'p' + h);
+    if (b.dataset.pre === 'f') L = Rig.feminize(L, h);
+    else { L.beard = ['aucune', 'legere', 'barbe', 'moustache', 'bouc'][h % 5]; if (['crop', 'robe'].indexOf(L.top) >= 0) L.top = 'tshirt'; if (['jupe', 'legging'].indexOf(L.bot) >= 0) L.bot = 'jean'; L.eyes = 'normal'; if (['queue', 'couettes', 'carre'].indexOf(L.hair) >= 0) L.hair = 'court'; if (['rouge', 'noeud', 'boucles_oreilles'].indexOf(L.acc) >= 0) L.acc = 'chaine'; if (L.torso === 'taille') L.torso = 'normal'; L.arms = 'normal'; }
+    for (var k in keep) L[k] = keep[k];
+    me.look = Rig.normLook(L, me.color, Net.id); lookChanged();
+  });
   function lookChanged() { me.lookRandom = false; save('lookRandom', false); save('look', me.look); drawCustom(); menuScene.setMe(); }
   $('cOpts').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
