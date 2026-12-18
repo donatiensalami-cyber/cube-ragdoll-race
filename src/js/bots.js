@@ -48,6 +48,7 @@
   function step(R, dt, t) {
     if (!list.length) return;
     if (R.mode === 'zones' && window.Zones) { Zones.botStep(R, list, dt, t); return; }
+    if (R.lvl && R.lvl.botStep) { R.lvl.botStep(R, list, dt, t); return; }
     var lvl = R.lvl, cps = lvl.route || lvl.checkpoints, world = R.ctx.world, pads = (lvl.kit && lvl.kit.pads) || [];
     var meRig = R.rig && !R.spec ? R.rig : null;
     if (!(b0Rb = step.rbT) || t - b0Rb > 0.5) { step.rbT = t;
@@ -162,6 +163,7 @@
   // after world.step: gates, finish, falls
   function post(R, t) {
     if (R.mode === 'zones' && window.Zones) { Zones.botPost(R, list, t); return; }
+    if (R.lvl && R.lvl.botPost) { R.lvl.botPost(R, list, t); return; }
     var lvl = R.lvl, cps = lvl.route || lvl.checkpoints;
     list.forEach(function (b) {
       if (b.finished != null) return;

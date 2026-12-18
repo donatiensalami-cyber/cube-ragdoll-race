@@ -594,6 +594,52 @@
     }
     return this.matCache[key];
   };
+  // ---------- physics props (dynamic, pushable): crate | barrel | ball | pin | plank | cone | beach | tire ----------
+  // x, y, z in world space (y = floor under it). Bodies join this.bodies + ctx.dynamic (mesh synced by main).
+  Kit.prototype.prop = function (kind, x, y, z, o) {
+    o = o || {};
+    var T = this.T, C = this.C, s = o.s || 1, body, mesh, mat = this.mat(o.mat), col = o.color;
+    function box(w, h, d) { return new C.Box(new C.Vec3(w / 2, h / 2, d / 2)); }
+    if (kind === 'crate') { body = new C.Body({ mass: 3 * s * s * s, material: mat }); body.addShape(box(0.9 * s, 0.9 * s, 0.9 * s)); mesh = new T.Mesh(this.unitBox, this.kmat(col || 0xc8a070, 'crate')); mesh.scale.set(0.9 * s, 0.9 * s, 0.9 * s); y += 0.45 * s; }
+    else if (kind === 'plank') { body = new C.Body({ mass: 2, material: mat }); body.addShape(box(0.25, 1.6 * s, 0.7)); mesh = new T.Mesh(this.unitBox, this.kmat(col || 0xe8d0a0, 'planks')); mesh.scale.set(0.25, 1.6 * s, 0.7); y += 0.8 * s; }
+    else if (kind === 'ball' || kind === 'beach') {
+      var r = (kind === 'beach' ? 0.55 : 0.4) * s; body = new C.Body({ mass: kind === 'beach' ? 0.4 : 1.5, material: this.mat(kind === 'beach' ? 'bouncy' : o.mat), linearDamping: 0.15, angularDamping: 0.2 }); body.addShape(new C.Sphere(r));
+      mesh = new T.Mesh(this.geo('sph' + r, function () { return new T.SphereGeometry(r, 16, 12); }), this.kmat(col || (kind === 'beach' ? 0xff4a6a : 0xff8a1a), kind === 'beach' ? 'stripes' : null)); y += r;
+    } else if (kind === 'barrel' || kind === 'pin' || kind === 'cone' || kind === 'tire') {
+      var rr = kind === 'barrel' ? 0.42 : kind === 'pin' ? 0.17 : kind === 'tire' ? 0.5 : 0.25, hh = kind === 'barrel' ? 1.1 : kind === 'pin' ? 0.9 : kind === 'tire' ? 0.3 : 0.7; rr *= s; hh *= s;
+      body = new C.Body({ mass: kind === 'barrel' ? 4 : kind === 'pin' ? 0.6 : kind === 'tire' ? 2 : 0.4, material: mat, angularDamping: 0.1 });
+      var cyl = new C.Cylinder(kind === 'cone' ? rr * 0.25 : rr, rr, hh, 10), q = new C.Quaternion(); q.setFromAxisAngle(new C.Vec3(1, 0, 0), -Math.PI / 2); // cannon cylinders lie on Z
+      body.addShape(cyl, new C.Vec3(), q);
+      var gk = kind + rr + hh;
+      mesh = new T.Mesh(this.geo(gk, function () { return new T.CylinderGeometry(kind === 'cone' ? rr * 0.25 : rr, rr, hh, kind === 'tire' ? 14 : 12); }), this.kmat(col || (kind === 'barrel' ? 0x2a7ac8 : kind === 'pin' ? 0xf4f0e8 : kind === 'tire' ? 0x222226 : 0xff6a13), kind === 'barrel' ? 'corrugated' : kind === 'cone' ? 'stripes' : null));
+      y += hh / 2;
+    } else return null;
+    body.position.set(x, y + (o.dy || 0), z);
+    if (o.yaw) body.quaternion.setFromEuler(0, o.yaw, 0, 'XYZ');
+    body.collisionFilterGroup = 1; body.collisionFilterMask = -1;
+    body.linearDamping = Math.max(body.linearDamping, 0.05);
+    this.ctx.world.addBody(body); this.bodies.push(body);
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.noCamBlock = true;
+    mesh.position.copy(body.position); mesh.quaternion.copy(body.quaternion);
+    this.root0.add(mesh);
+    var rec = { body: body, mesh: mesh, kind: kind, home: { x: x, y: y + (o.dy || 0), z: z, yaw: o.yaw || 0 } };
+    if (this.ctx.dynamic) this.ctx.dynamic.push(rec);
+    (this.props || (this.props = [])).push(rec);
+    return rec;
+  };
+  // a little arrangement of props around a world point (yaw = facing of the track there)
+  Kit.prototype.propSet = function (kind, x, y, z, yaw, o) {
+    var c = Math.cos(yaw || 0), s = Math.sin(yaw || 0), k = this;
+    function at(lx, lz, kd, oo) { return k.prop(kd, x + lx * c + lz * s, y, z - lx * s + lz * c, oo); }
+    if (kind === 'stack') { at(-0.5, 0, 'crate'); at(0.5, 0, 'crate'); at(0, 0, 'crate', { dy: 0.92 }); }
+    else if (kind === 'wall') { for (var i = 0; i < 4; i++) for (var j = 0; j < 2; j++) at((i - 1.5) * 0.92 + (j ? 0.46 : 0), 0, 'crate', { dy: j * 0.92 }); }
+    else if (kind === 'pins') { [[0, 0], [-0.3, 0.45], [0.3, 0.45], [-0.6, 0.9], [0, 0.9], [0.6, 0.9]].forEach(function (p) { at(p[0], p[1], 'pin'); }); }
+    else if (kind === 'barrels') { at(-0.6, 0, 'barrel'); at(0.6, 0, 'barrel', { color: 0xc8231e }); at(0, 0.8, 'barrel', { color: 0xffd23f }); }
+    else if (kind === 'cones') { for (var n = 0; n < 5; n++) at((n - 2) * 0.8, 0, 'cone'); }
+    else if (kind === 'balls') { at(-0.8, 0, 'beach'); at(0.8, 0.3, 'ball'); at(0, -0.6, 'beach', { color: 0x3fe0ff }); }
+    else if (kind === 'dominos') { for (var d = 0; d < 7; d++) at(0, d * 0.7 - 2, 'plank', { color: d % 2 ? 0xff2bd6 : 0xffd23f }); }
+    else if (kind === 'tires') { for (var t2 = 0; t2 < 3; t2++) at(0, 0, 'tire', { dy: t2 * 0.31 }); }
+  };
   function scaledBoxGeo(T, size, scale) {
     var g = new T.BoxGeometry(size[0], size[1], size[2]);
     if (scale) {

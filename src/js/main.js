@@ -583,6 +583,7 @@
       roster: pl.map(function (p) { return p.id; }), looks: game.looks, rhythm: !!game.rhythmMode, puzzle: choosePuzzle(pl.length), target: game.target, fresh: !!game.partieOver
     };
     if (game.zonesMode && !game.test) { msg.mode = 'zones'; msg.rhythm = false; msg.puzzle = null; msg.zorder = [0, 1, 2, 3, 4].sort(function () { return Math.random() - 0.5; }); msg.zmix = !!game.zMix; }
+    if (game.test) { msg.sandbox = true; msg.puzzle = null; msg.rhythm = false; }
     if (!msg.mode && !game.test) msg.startAt += 4200; // room for the course intro (flyover / sérum)
     if (game.partieOver) { game.totals = {}; game.partieOver = null; }
     Net.send(msg);
@@ -653,12 +654,12 @@
     if (m.looks) Object.keys(m.looks).forEach(function (id) { if (id !== Net.id) game.looks[id] = Rig.normLook(m.looks[id], 0xcccccc, id); });
     if (!inRoster) { if (game.state === 'lobby') $('lobbyMsg').textContent = 'Course en cours… tu joueras la prochaine !'; return; }
     endRaceWorld();
-    var ring = m.mode === 'ring', zones = m.mode === 'zones';
-    var L = ring ? { id: 'ring', name: (window.Arenas.ring.name || 'Le Ring') } : zones ? { id: 'ring', name: 'Duo Choc', size: 'petite' } : (window.Levels[m.level] || window.Levels[0]);
-    if (!ring && !zones) game.levelIdx = m.level;
+    var ring = m.mode === 'ring', zones = m.mode === 'zones', sand = !!m.sandbox && !!window.Sandbox;
+    var L = sand ? { id: 'sandbox', name: 'Bac à sable', size: 'grande' } : ring ? { id: 'ring', name: (window.Arenas.ring.name || 'Le Ring') } : zones ? { id: 'ring', name: 'Duo Choc', size: 'petite' } : (window.Levels[m.level] || window.Levels[0]);
+    if (!ring && !zones && !sand) game.levelIdx = m.level;
     var ctx = makeWorld(m.seed);
     ctx.THREE = THREE; ctx.CANNON = CANNON;
-    var lvl = ring ? window.Arenas.ring.build(ctx) : zones ? window.Zones.build(ctx) : L.build(ctx, { rhythm: !!m.rhythm });
+    var lvl = sand ? window.Sandbox.build(ctx) : ring ? window.Arenas.ring.build(ctx) : zones ? window.Zones.build(ctx) : L.build(ctx, { rhythm: !!m.rhythm });
     // cannon 0.6.2 defaults collisionFilterMask to 1: make every level body hit everything
     ctx.world.bodies.forEach(function (b) { b.collisionFilterGroup = 1; b.collisionFilterMask = -1; });
     if (!ctx.scene.background) ctx.scene.background = new THREE.Color(0x87d8ff);
@@ -983,7 +984,7 @@
   // ---------------- race end (host-authoritative) ----------------
   function hostCheckEnd() {
     var R = game.race; if (!R || R.ended || !(Net.isHost || game.solo)) return;
-    if (R.mode === 'zones') return;
+    if (R.mode === 'zones' || (R.lvl && R.lvl.sandbox)) return;
     if (game.solo && R.botsInit && R.mode === 'race') { // solo vs bots: ends when you finish (bots get up to 10 s more)
       var tt = raceTime(), bl = Bots.list(), mine = R.finishTimes[Net.id];
       var botsDone = bl.every(function (b) { return b.finished != null; });
@@ -1365,6 +1366,11 @@
     var fist = rig.fistPosition();
     if (bat) { var hp2 = rig.handsPosition(); fist = { x: hp2.x + f.x * 0.7, y: hp2.y - 0.1, z: hp2.z + f.z * 0.7 }; }
     var reach = bat ? 1.15 : 0.62;
+    // physics props: punch them around (local sim)
+    if (!R.punchHit._prop && R.lvl.kit && R.lvl.kit.props) {
+      var np = 0; R.lvl.kit.props.forEach(function (pr) { var b = pr.body, dx = b.position.x - fist.x, dy = b.position.y - fist.y, dz = b.position.z - fist.z; if (dx * dx + dy * dy + dz * dz < (bat ? 2.6 : 1.4)) { var k = (bat ? 16 : 9) * Math.min(4, b.mass); b.applyImpulse(new CANNON.Vec3(f.x * k, k * 0.45, f.z * k), b.position); np++; } });
+      if (np) { R.punchHit._prop = true; sfx('hit'); spawnPop(fist, 0xffd23f); }
+    }
     // animals / guards: punchable (applied locally on every screen through 'ehit')
     if (!R.punchHit._enemy && R.lvl.hitEnemies) {
       var em = { type: 'ehit', x: fist.x, y: fist.y, z: fist.z, r: bat ? 1.6 : 1.2, vx: f.x * (bat ? 14 : 7), vz: f.z * (bat ? 14 : 7), power: bat || R.megaHits > 0 ? 2 : 1 };
@@ -2411,7 +2417,7 @@
     if (b.modsUntil && t > b.modsUntil) { b.rig.mods.speed = b.baseSpeed || 1; b.rig.mods.jump = 1; b.modsUntil = 0; }
     if (b.flyUntil && t < b.flyUntil) { var fv = b.rig.velocity(); if (fv.y < 1) b.rig.addVel(new CANNON.Vec3(0, 18 * dt, 0)); }
     R.chaosT = (R.chaosT || 4) - dt; if (R.chaosT > 0) return;
-    R.chaosT = 4 + Math.random() * 3;
+    R.chaosT = R.lvl.sandbox ? 15 + Math.random() * 15 : 4 + Math.random() * 3;
     var acts = ['turbo', 'muscle', 'saut', 'meteor', 'onde', 'rain', 'wings'], k = acts[(Math.random() * acts.length) | 0];
     var c = b.rig.chestPosition(), me = R.rig.chestPosition(), d = Math.hypot(me.x - c.x, me.z - c.z);
     if (k === 'onde' && d > 9) k = 'turbo';
@@ -2431,8 +2437,12 @@
     lune: function () { forceWtf('lune'); }, tetes: function () { forceWtf('tetes'); }, poulets: function () { forceWtf('poulets'); }, vent: function () { forceWtf('vent'); }, cafe: function () { forceWtf('cafe'); },
     ralenti: function () { game.timeScale = game.timeScale === 0.35 ? 1 : 0.35; flashNote(game.timeScale < 1 ? 'Ralenti ON' : 'Ralenti OFF'); },
     claude: function () { var R = game.race; R.chaosT = 0; },
-    respawn: function () { var R = game.race; respawnAt(R, R.respawn); }
+    respawn: function () { var R = game.race; respawnAt(R, R.respawn); },
+    caisse: function () { sbDrop('crate'); }, ballon: function () { sbDrop('beach'); }, tonneau: function () { sbDrop('barrel'); }, boule: function () { sbDrop('ball'); },
+    resetobj: function () { if (window.Sandbox) Sandbox.resetProps(); flashNote('Objets remis en place'); }
   };
+  function sbDrop(kind) { var R = game.race; if (!window.Sandbox || !Sandbox.active()) { flashNote('Seulement dans le bac à sable'); return; } var p = R.rig.chestPosition(); Sandbox.spawnProp(kind, { x: p.x, y: p.y, z: p.z, f: R.rig.forward() }); }
+  window.__sbFx = { pop: function (p, c) { spawnPop(p, c); }, sfx: function (k) { sfx(k); } };
   function giveSelf(p) { var R = game.race; R.power = p; usePower(); }
   function forceWtf(kind) { var R = game.race; if (R.wtf) endWtf(); startWtf(kind, raceTime() + 0.5); }
   document.addEventListener('click', function (e) { var bt = e.target.closest && e.target.closest('[data-test]'); if (!bt || !game.race) return; e.stopPropagation(); TEST_ACTIONS[bt.dataset.test](); bt.blur(); });
@@ -2441,7 +2451,7 @@
     if (R && game.test && R.botsInit) testChaos(frameDt);
     if (R && game.solo && R.mode === 'race' && !R.botsInit && window.Bots && R.lvl && (R.lvl.route || R.lvl.checkpoints)) { // solo: 3 bot rivals
       R.botsInit = true; R.spec = !!game.spec; R.specIdx = 0;
-      (function (list) { list.forEach(function (b) { b.baseSpeed = (R.rhythm ? 1.22 : 0.85) * (b.P.spd || 1); b.rig.mods.speed = b.baseSpeed; }); })(Bots.spawn(R, R.spec ? 4 : 3, game.test ? { seed: R.seed || 1, names: ['Claude '], colors: [0xd97757] } : { seed: R.seed || 1 })); Bots.list().forEach(function (b) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; });
+      (function (list) { list.forEach(function (b) { b.baseSpeed = (R.rhythm ? 1.22 : 0.85) * (b.P.spd || 1); b.rig.mods.speed = b.baseSpeed; }); })(Bots.spawn(R, R.lvl.botN || (R.spec ? 4 : 3), game.test ? { seed: R.seed || 1, names: ['Claude '], colors: [0xd97757] } : { seed: R.seed || 1 })); Bots.list().forEach(function (b) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; });
       toast(Bots.list().map(function (b) { return b.P.e + ' ' + esc(b.name.replace(/ \S+$/, '')) + ' : ' + b.P.label; }).join(' · '));
       if (R.spec) { R.rig.setVisible(false); specLabel(); }
       window.__botHitBot = function (a, r2) { sfx('hit'); spawnPop(r2.chestPosition(), 0xffffff); if (Math.random() < 0.3) toast(esc(a.name) + ' distribue des patates '); };

@@ -207,6 +207,11 @@
     if (!o.bare) this.props(len, top);
     if (!o.bare && len >= 18) this.arch(len / 2, top);
     if (o.pad) this.k.boostPad(0, o.pad, top, 4, 3.2, o.padSpeed || 10.5);
+    if (!o.bare && len >= 8 && this.k.rng() < 0.95) { // physics junk to bump into / punch around
+      var KS = this.dream ? ['balls', 'pins', 'balls'] : ['stack', 'barrels', 'pins', 'cones', 'balls', 'tires', 'wall', 'dominos'];
+      var ks = KS[(this.k.rng() * KS.length) | 0], sd = this.k.rng() < 0.5 ? -1 : 1, lz = len * (0.3 + this.k.rng() * 0.3), lx = ks === 'wall' ? 0 : sd * Math.max(0, this.W / 2 - 1.6);
+      var wp = this.k.tp(lx, lz); this.k.propSet(ks, wp[0], top, wp[1], this.yaw);
+    }
     this.adv(len);
   };
   // speed arch over the lane with a light bar flashing on the beat
@@ -612,7 +617,7 @@
       // pen (contract: puzzleArea, startGate, spawn) — built by the shared Course helper
       var c = new Course(k, { floor: { tex: th.floorTex, tint: th.floorTint }, base: { tex: th.baseTex, tint: th.baseTint, bottom: th.gy }, fence: 'jersey', truss: th.archTint, killY: st.killY });
       c.x = 0; c.top = 0; c.startPen({ tex: th.floorTex, tint: th.floorTint, wallTex: th.wallTex, wallTint: th.wallTint });
-      var f = new Flow(k, th); f.z = c.z;
+      var f = new Flow(k, th); f.z = c.z; f.dream = dream;
       (dream ? RECIPES_R[id] : RECIPES[id]).forEach(function (r) {
         var SC = bopts.rhythm ? 1.15 : 1.0; // rhythm mode runs faster: longer straights, wider curves
         if (r[0] === 'S') f.straight(Math.round(r[1] * SC));

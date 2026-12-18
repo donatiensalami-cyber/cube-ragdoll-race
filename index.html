@@ -213,6 +213,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
 <div class="tg">POWER-UPS</div><button data-test="turbo">Turbo</button><button data-test="saut">Super saut</button><button data-test="muscle">Hyper musclé</button><button data-test="bouclier">Bouclier</button><button data-test="onde">Onde de choc</button><button data-test="ailes">Ailes</button>
 <div class="tg">CHAOS</div><button data-test="meteorite">Météorite sur moi</button><button data-test="meteormode">Mode météore (clash perdu)</button><button data-test="claude">Claude : action !</button>
 <div class="tg">ÉVÈNEMENTS</div><button data-test="lune">Gravité lunaire</button><button data-test="tetes">Grosses têtes</button><button data-test="poulets">Pluie de poulets</button><button data-test="vent">Tempête</button><button data-test="cafe">4 cafés</button>
+<div class="tg">OBJETS</div><button data-test="caisse">Lâcher une caisse</button><button data-test="ballon">Lâcher un ballon</button><button data-test="tonneau">Lâcher un tonneau</button><button data-test="boule">Lâcher une boule</button><button data-test="resetobj">Remettre les objets</button>
 <div class="tg">MOTEUR</div><button data-test="ralenti">Ralenti on/off</button><button data-test="respawn">Respawn</button></div>
 
 
@@ -952,6 +953,52 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       this.matCache[key] = new this.T.MeshLambertMaterial(o);
     }
     return this.matCache[key];
+  };
+  // ---------- physics props (dynamic, pushable): crate | barrel | ball | pin | plank | cone | beach | tire ----------
+  // x, y, z in world space (y = floor under it). Bodies join this.bodies + ctx.dynamic (mesh synced by main).
+  Kit.prototype.prop = function (kind, x, y, z, o) {
+    o = o || {};
+    var T = this.T, C = this.C, s = o.s || 1, body, mesh, mat = this.mat(o.mat), col = o.color;
+    function box(w, h, d) { return new C.Box(new C.Vec3(w / 2, h / 2, d / 2)); }
+    if (kind === 'crate') { body = new C.Body({ mass: 3 * s * s * s, material: mat }); body.addShape(box(0.9 * s, 0.9 * s, 0.9 * s)); mesh = new T.Mesh(this.unitBox, this.kmat(col || 0xc8a070, 'crate')); mesh.scale.set(0.9 * s, 0.9 * s, 0.9 * s); y += 0.45 * s; }
+    else if (kind === 'plank') { body = new C.Body({ mass: 2, material: mat }); body.addShape(box(0.25, 1.6 * s, 0.7)); mesh = new T.Mesh(this.unitBox, this.kmat(col || 0xe8d0a0, 'planks')); mesh.scale.set(0.25, 1.6 * s, 0.7); y += 0.8 * s; }
+    else if (kind === 'ball' || kind === 'beach') {
+      var r = (kind === 'beach' ? 0.55 : 0.4) * s; body = new C.Body({ mass: kind === 'beach' ? 0.4 : 1.5, material: this.mat(kind === 'beach' ? 'bouncy' : o.mat), linearDamping: 0.15, angularDamping: 0.2 }); body.addShape(new C.Sphere(r));
+      mesh = new T.Mesh(this.geo('sph' + r, function () { return new T.SphereGeometry(r, 16, 12); }), this.kmat(col || (kind === 'beach' ? 0xff4a6a : 0xff8a1a), kind === 'beach' ? 'stripes' : null)); y += r;
+    } else if (kind === 'barrel' || kind === 'pin' || kind === 'cone' || kind === 'tire') {
+      var rr = kind === 'barrel' ? 0.42 : kind === 'pin' ? 0.17 : kind === 'tire' ? 0.5 : 0.25, hh = kind === 'barrel' ? 1.1 : kind === 'pin' ? 0.9 : kind === 'tire' ? 0.3 : 0.7; rr *= s; hh *= s;
+      body = new C.Body({ mass: kind === 'barrel' ? 4 : kind === 'pin' ? 0.6 : kind === 'tire' ? 2 : 0.4, material: mat, angularDamping: 0.1 });
+      var cyl = new C.Cylinder(kind === 'cone' ? rr * 0.25 : rr, rr, hh, 10), q = new C.Quaternion(); q.setFromAxisAngle(new C.Vec3(1, 0, 0), -Math.PI / 2); // cannon cylinders lie on Z
+      body.addShape(cyl, new C.Vec3(), q);
+      var gk = kind + rr + hh;
+      mesh = new T.Mesh(this.geo(gk, function () { return new T.CylinderGeometry(kind === 'cone' ? rr * 0.25 : rr, rr, hh, kind === 'tire' ? 14 : 12); }), this.kmat(col || (kind === 'barrel' ? 0x2a7ac8 : kind === 'pin' ? 0xf4f0e8 : kind === 'tire' ? 0x222226 : 0xff6a13), kind === 'barrel' ? 'corrugated' : kind === 'cone' ? 'stripes' : null));
+      y += hh / 2;
+    } else return null;
+    body.position.set(x, y + (o.dy || 0), z);
+    if (o.yaw) body.quaternion.setFromEuler(0, o.yaw, 0, 'XYZ');
+    body.collisionFilterGroup = 1; body.collisionFilterMask = -1;
+    body.linearDamping = Math.max(body.linearDamping, 0.05);
+    this.ctx.world.addBody(body); this.bodies.push(body);
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.noCamBlock = true;
+    mesh.position.copy(body.position); mesh.quaternion.copy(body.quaternion);
+    this.root0.add(mesh);
+    var rec = { body: body, mesh: mesh, kind: kind, home: { x: x, y: y + (o.dy || 0), z: z, yaw: o.yaw || 0 } };
+    if (this.ctx.dynamic) this.ctx.dynamic.push(rec);
+    (this.props || (this.props = [])).push(rec);
+    return rec;
+  };
+  // a little arrangement of props around a world point (yaw = facing of the track there)
+  Kit.prototype.propSet = function (kind, x, y, z, yaw, o) {
+    var c = Math.cos(yaw || 0), s = Math.sin(yaw || 0), k = this;
+    function at(lx, lz, kd, oo) { return k.prop(kd, x + lx * c + lz * s, y, z - lx * s + lz * c, oo); }
+    if (kind === 'stack') { at(-0.5, 0, 'crate'); at(0.5, 0, 'crate'); at(0, 0, 'crate', { dy: 0.92 }); }
+    else if (kind === 'wall') { for (var i = 0; i < 4; i++) for (var j = 0; j < 2; j++) at((i - 1.5) * 0.92 + (j ? 0.46 : 0), 0, 'crate', { dy: j * 0.92 }); }
+    else if (kind === 'pins') { [[0, 0], [-0.3, 0.45], [0.3, 0.45], [-0.6, 0.9], [0, 0.9], [0.6, 0.9]].forEach(function (p) { at(p[0], p[1], 'pin'); }); }
+    else if (kind === 'barrels') { at(-0.6, 0, 'barrel'); at(0.6, 0, 'barrel', { color: 0xc8231e }); at(0, 0.8, 'barrel', { color: 0xffd23f }); }
+    else if (kind === 'cones') { for (var n = 0; n < 5; n++) at((n - 2) * 0.8, 0, 'cone'); }
+    else if (kind === 'balls') { at(-0.8, 0, 'beach'); at(0.8, 0.3, 'ball'); at(0, -0.6, 'beach', { color: 0x3fe0ff }); }
+    else if (kind === 'dominos') { for (var d = 0; d < 7; d++) at(0, d * 0.7 - 2, 'plank', { color: d % 2 ? 0xff2bd6 : 0xffd23f }); }
+    else if (kind === 'tires') { for (var t2 = 0; t2 < 3; t2++) at(0, 0, 'tire', { dy: t2 * 0.31 }); }
   };
   function scaledBoxGeo(T, size, scale) {
     var g = new T.BoxGeometry(size[0], size[1], size[2]);
@@ -5030,6 +5077,11 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     if (!o.bare) this.props(len, top);
     if (!o.bare && len >= 18) this.arch(len / 2, top);
     if (o.pad) this.k.boostPad(0, o.pad, top, 4, 3.2, o.padSpeed || 10.5);
+    if (!o.bare && len >= 8 && this.k.rng() < 0.95) { // physics junk to bump into / punch around
+      var KS = this.dream ? ['balls', 'pins', 'balls'] : ['stack', 'barrels', 'pins', 'cones', 'balls', 'tires', 'wall', 'dominos'];
+      var ks = KS[(this.k.rng() * KS.length) | 0], sd = this.k.rng() < 0.5 ? -1 : 1, lz = len * (0.3 + this.k.rng() * 0.3), lx = ks === 'wall' ? 0 : sd * Math.max(0, this.W / 2 - 1.6);
+      var wp = this.k.tp(lx, lz); this.k.propSet(ks, wp[0], top, wp[1], this.yaw);
+    }
     this.adv(len);
   };
   // speed arch over the lane with a light bar flashing on the beat
@@ -5435,7 +5487,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       // pen (contract: puzzleArea, startGate, spawn) — built by the shared Course helper
       var c = new Course(k, { floor: { tex: th.floorTex, tint: th.floorTint }, base: { tex: th.baseTex, tint: th.baseTint, bottom: th.gy }, fence: 'jersey', truss: th.archTint, killY: st.killY });
       c.x = 0; c.top = 0; c.startPen({ tex: th.floorTex, tint: th.floorTint, wallTex: th.wallTex, wallTint: th.wallTint });
-      var f = new Flow(k, th); f.z = c.z;
+      var f = new Flow(k, th); f.z = c.z; f.dream = dream;
       (dream ? RECIPES_R[id] : RECIPES[id]).forEach(function (r) {
         var SC = bopts.rhythm ? 1.15 : 1.0; // rhythm mode runs faster: longer straights, wider curves
         if (r[0] === 'S') f.straight(Math.round(r[1] * SC));
@@ -7765,7 +7817,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       kick: { f0: 150, f1: 49, pd: 0.07, dec: 0.38, v: 0.95, click: 0.2 }, chord: 'piano', chordRx: 'piano', bass: 'deep', bassRx: 'offbeat', lead: 'pluck',
       perc: 'conga' }
   };
-  var ALIAS = { depot: 'rue', street: 'rue', 0: 'parc', 1: 'chantier', 2: 'docks', 3: 'toits', 4: 'rue', lobby: 'menu' };
+  var ALIAS = { sandbox: 'plage', depot: 'rue', street: 'rue', 0: 'parc', 1: 'chantier', 2: 'docks', 3: 'toits', 4: 'rue', lobby: 'menu' };
 
   // rhythm templates: [step16, len16, octave(+12 per 1), opt]
   var BASS_RX = {
@@ -10126,6 +10178,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   function step(R, dt, t) {
     if (!list.length) return;
     if (R.mode === 'zones' && window.Zones) { Zones.botStep(R, list, dt, t); return; }
+    if (R.lvl && R.lvl.botStep) { R.lvl.botStep(R, list, dt, t); return; }
     var lvl = R.lvl, cps = lvl.route || lvl.checkpoints, world = R.ctx.world, pads = (lvl.kit && lvl.kit.pads) || [];
     var meRig = R.rig && !R.spec ? R.rig : null;
     if (!(b0Rb = step.rbT) || t - b0Rb > 0.5) { step.rbT = t;
@@ -10240,6 +10293,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   // after world.step: gates, finish, falls
   function post(R, t) {
     if (R.mode === 'zones' && window.Zones) { Zones.botPost(R, list, t); return; }
+    if (R.lvl && R.lvl.botPost) { R.lvl.botPost(R, list, t); return; }
     var lvl = R.lvl, cps = lvl.route || lvl.checkpoints;
     list.forEach(function (b) {
       if (b.finished != null) return;
@@ -11039,6 +11093,571 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
 })();
 
 </script>
+<script>/* js/sandbox.js */
+// FUCKING COOL GAME — Bac à sable: one big open map with physics testing platforms, a little village and
+// autonomous "life" bots (eat together, play video games, dance, chat, build houses, drive cars, fight, test stuff).
+// API: Sandbox.build(ctx) -> level instance (with botStep / botPost / botN) ; Sandbox.spawnProp(kind) ; Sandbox.resetProps()
+(function () {
+  'use strict';
+  var S = null; // live state of the current sandbox
+  var TAU = Math.PI * 2;
+  function rnd(a) { return a[(Math.random() * a.length) | 0]; }
+  function H() { return window.__sbFx || {}; }
+
+  // ---------------- lines ----------------
+  var LINES = {
+    talk: ["T'as vu le match hier ?", 'Il fait beau aujourd\'hui', "J'ai rêvé que j'étais un cube", 'Tu manges quoi ce soir ?', 'Mon chat ouvre le frigo maintenant', "J'ai acheté des chaussettes", 'Ça va toi ?', 'Grave', 'Ah ouais ?', 'Non mais t\'imagines', 'Trop bien', 'Je te jure', 'On se fait un truc ce week-end ?', "J'ai encore perdu mes clés", 'La physique c\'est fou quand même', "T'as testé le trampoline ?", 'Mon voisin fait du bruit', 'Je me suis mis au yoga', 'Les pigeons me regardent bizarre', 'Tu crois qu\'on est dans un jeu ?', 'Faut que je range ma maison', 'Mdr', 'Ah bon', 'Raconte', 'Pas mal', 'Et toi alors ?', 'Je kiffe trop cet endroit', 'Y a un mec qui roule comme un fou'],
+    eat: ['Miam', 'C\'est quoi ce plat ?', 'Passe-moi le sel', 'Trop bon', 'Encore une part ?', 'Qui a cuisiné ?', 'Les frites sont froides', 'À table !', 'Je reprends du gâteau', 'Santé !'],
+    tv: ['GG', "T'as triché !", 'Revanche !', 'Je suis trop fort', 'Lag !', 'Encore une partie', 'Noooon', 'Passe la manette', 'Combo !'],
+    dance: ['Ça bouge !', 'Regarde mon move', 'DJ, monte le son !', 'Wooo', 'Allez allez', 'Trop bien ce son'],
+    build: ['Faut des planches', 'Pan pan pan', 'Bientôt fini', 'Je construis ma maison', 'Passe le marteau', 'Ça tient ?'],
+    fight: ['Tu m\'as regardé de travers ?', 'Viens là !', 'Tu vas voir', 'Rends-moi mes frites !', 'Répète un peu ?', 'Toi et moi, maintenant'],
+    hit: ['Aïe', 'Prends ça', 'Arrête !', 'Ouille', 'Hé !'],
+    peace: ['Bon ok, on est quittes', 'Pardon frérot', 'On fait la paix ?', 'T\'as de la chance'],
+    drive: ['Vroum', 'Je vais faire un tour', 'Attention, je passe !', 'Qui veut un taxi ?'],
+    test: ['Voyons voir...', 'Expérience n°42', 'Et si je tape ça ?', 'Ça vole !', 'Pour la science', 'Intéressant', 'Encore une fois'],
+    hello: ['Salut mon pote !', 'Hey !', 'Yo !', 'Ça fait longtemps !'],
+    player: ['Salut toi', 'T\'es nouveau ici ?', 'Viens manger avec nous', 'Tu testes quoi ?'],
+    runover: ['Le chauffard !', 'Tu m\'as écrasé !', 'Regarde la route !']
+  };
+
+  // ---------------- speech bubbles ----------------
+  function bubble(o, text, dur) {
+    if (!S) return;
+    var T = S.T;
+    if (!o.bub) {
+      var cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
+      var tx = new T.CanvasTexture(cv), sp = new T.Sprite(new T.SpriteMaterial({ map: tx, depthTest: false, transparent: true }));
+      sp.scale.set(4.4, 1.1, 1); sp.renderOrder = 10; S.scene.add(sp); o.bub = { cv: cv, tx: tx, sp: sp, until: 0 };
+    }
+    var b = o.bub, g = b.cv.getContext('2d');
+    g.clearRect(0, 0, 512, 128);
+    g.font = 'bold 34px Arial, sans-serif'; var fs = 34; while (g.measureText(text).width > 470 && fs > 18) { fs -= 2; g.font = 'bold ' + fs + 'px Arial, sans-serif'; }
+    var w = Math.min(500, g.measureText(text).width + 34), x0 = 256 - w / 2;
+    g.fillStyle = 'rgba(255,255,255,0.95)'; g.strokeStyle = '#15171a'; g.lineWidth = 5;
+    g.beginPath(); if (g.roundRect) g.roundRect(x0, 8, w, 84, 22); else g.rect(x0, 8, w, 84); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(240, 90); g.lineTo(256, 120); g.lineTo(272, 90); g.fill();
+    g.fillStyle = '#15171a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 51);
+    b.tx.needsUpdate = true; b.until = S.t + (dur || 2.6); b.sp.visible = true;
+  }
+
+  // ---------------- small mesh helpers ----------------
+  function mesh(geo, color, o) {
+    var T = S.T; o = o || {};
+    var m = new T.Mesh(geo, o.mat || S.k.kmat(color, o.tex || null, o.em || 0));
+    m.castShadow = o.shadow !== false; m.receiveShadow = true; m.userData.noCamBlock = !!o.nocam;
+    (o.parent || S.k.root0).add(m); return m;
+  }
+  function box(w, h, d, color, x, y, z, o) { var m = mesh(S.k.unitBox, color, o); m.scale.set(w, h, d); m.position.set(x, y, z); return m; }
+  function staticBox(w, h, d, x, y, z, rotY, mat) { // runtime static body (houses)
+    var C = S.C, b = new C.Body({ mass: 0, material: S.k.mat(mat) });
+    b.addShape(new C.Box(new C.Vec3(w / 2, h / 2, d / 2))); b.position.set(x, y, z);
+    if (rotY) b.quaternion.setFromEuler(0, rotY, 0, 'XYZ');
+    b.collisionFilterGroup = 1; b.collisionFilterMask = -1; S.world.addBody(b); S.k.bodies.push(b); return b;
+  }
+  function canvasMat(w, h) {
+    var T = S.T, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var tx = new T.CanvasTexture(cv); S.k.textures.push(tx);
+    return { cv: cv, g: cv.getContext('2d'), tx: tx, mat: new T.MeshBasicMaterial({ map: tx }) };
+  }
+
+  // ---------------- world ----------------
+  function build(ctx) {
+    var LK = window.LevelKit, k = new LK.Kit(ctx, { bpm: 120, length: 110 }), T = ctx.THREE, C = ctx.CANNON;
+    S = { k: k, T: T, C: C, world: ctx.world, scene: ctx.scene, t: 0, cars: [], houses: [], spots: {}, stations: [], cons: [], extra: [], wb: null, aff: {}, init: false };
+    k.env({ seed: 17, fogNear: 90, fogFar: 320,
+      pano: { skyTop: 0x4f8fd8, skyMid: 0x9cc8ec, horizon: 0xdceef4, fog: 0xcfe2ea, zenith: 0x2f6fc0, ground: 0x6a8a50,
+        sun: { color: 0xfff4d8, y: 340, r: 24, glow: 540 }, clouds: 30, cloudDark: 0xc0ccd8,
+        layers: [
+          { type: 'hills', color: 0x7a9a70, haze: 0.55, base: 0, h: 80 },
+          { type: 'trees', color: 0x4a6a40, haze: 0.3, base: 6, h: 70 },
+          { type: 'trees', color: 0x34502e, haze: 0.1, base: 16, h: 110, gap: 12, footA: 0.2 }] },
+      hemiSky: 0xe4eef8, hemiGround: 0x5a7040, hemiI: 0.85, sun: 0xfff1dc, sunI: 0.95, sunDir: [-0.45, 0.8, -0.4] });
+    k.setXf(0, 0, 0);
+    // ground + roads
+    k.solid([170, 1, 170], [0, -0.5, 4], 0xffffff, { tex: 'grass' });
+    var road = [[-50, -58], [50, -58], [50, 62], [-50, 62]]; // loop corners (x, z)
+    for (var i = 0; i < 4; i++) {
+      var a = road[i], b = road[(i + 1) % 4], cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2, len = Math.hypot(b[0] - a[0], b[1] - a[1]) + 6;
+      k.deco(a[0] === b[0] ? [6, 0.04, len] : [len, 0.04, 6], [cx, 0.02, cz], 0x55585e, { kind: 'flat', tex: 'asphalt' });
+    }
+    // path from spawn to the village
+    k.deco([4, 0.03, 50], [0, 0.015, 14], 0xd8ccb0, { kind: 'flat', tex: 'gravel' });
+    k.deco([70, 0.03, 4], [0, 0.016, 4], 0xd8ccb0, { kind: 'flat', tex: 'gravel' });
+    k.deco([4, 0.03, 60], [0, 0.015, -28], 0xd8ccb0, { kind: 'flat', tex: 'gravel' });
+    [[-36, 22], [36, 24], [-40, -6], [42, -12], [-20, 54], [22, 52], [-44, 44], [44, 40], [-6, 46], [30, -52], [-30, -54]].forEach(function (p, j) { k.tree(p[0], 0, p[1], 1.1 + (j % 3) * 0.25, j % 2 ? 'round' : 'pine', 'solid'); });
+
+    buildVillage(k); buildPlaza(k); buildPlayground(k); buildCars(k);
+    var inst = k.instance({ x: 0, y: 0, z: 0, yaw: 0 }, null, -60, { sandbox: true });
+    inst.kit = k; inst.botN = 8; inst.checkpoints = []; inst.route = [];
+    inst.botStep = botStep; inst.botPost = botPost;
+    var up0 = inst.update; inst.update = function (t, dt, u, env) { up0(t, dt, u, env); worldStep(t, dt, env); };
+    var dp0 = inst.dispose; inst.dispose = function () { dispose(); dp0(); };
+    return inst;
+  }
+
+  // village: 4 house plots + a pile of planks
+  function buildVillage(k) {
+    k.deco([8, 0.04, 4], [0, 0.03, 32], 0xb89a6a, { kind: 'flat', tex: 'planks' });
+    for (var i = 0; i < 6; i++) S.k.prop('plank', -2.5 + i, 0, 33 + (i % 2) * 0.4, { yaw: 1.57, color: 0xd8b880 });
+    S.k.prop('crate', 3, 0, 31); S.k.prop('crate', 3.2, 0, 32.2);
+    k.sign(0, 2.6, 30, 'CHANTIER DU VILLAGE', { w: 3.4, floor: 0, bg: '#c8231e' });
+    [-27, -11, 11, 27].forEach(function (px, i) {
+      var pz = 42, cols = [0xf2c6a0, 0xa0d8f2, 0xc6f2a0, 0xf2a0d8], roofC = [0xc8231e, 0x2a4a9a, 0x3a7a2a, 0x8a2a9a];
+      k.deco([9, 0.05, 8], [px, 0.03, pz], 0x9a8a70, { kind: 'flat', tex: 'gravel' });
+      var P = [], W = 7, D = 6, Hh = 1.4, wc = cols[i];
+      P.push({ s: [W, 0.3, D], p: [px, 0.15, pz], c: 0x8a867c, tex: 'concrete' });
+      for (var lv = 0; lv < 2; lv++) {
+        var y = 0.3 + Hh / 2 + lv * Hh;
+        P.push({ s: [W, Hh, 0.3], p: [px, y, pz + D / 2 - 0.15], c: wc, tex: 'brick' });
+        P.push({ s: [0.3, Hh, D], p: [px - W / 2 + 0.15, y, pz], c: wc, tex: 'brick' });
+        P.push({ s: [0.3, Hh, D], p: [px + W / 2 - 0.15, y, pz], c: wc, tex: 'brick' });
+        P.push({ s: [2.5, Hh, 0.3], p: [px - 2.25, y, pz - D / 2 + 0.15], c: wc, tex: 'brick' }); // front, door gap in the middle
+        P.push({ s: [2.5, Hh, 0.3], p: [px + 2.25, y, pz - D / 2 + 0.15], c: wc, tex: 'brick' });
+      }
+      P.push({ s: [2.0, 0.6, 0.3], p: [px, 0.3 + Hh * 2 - 0.3, pz - D / 2 + 0.15], c: wc, tex: 'brick' });
+      P.push({ s: [W + 0.6, 0.3, D / 2 + 0.9], p: [px, 3.6, pz - D / 4 - 0.2], c: roofC[i], tex: 'corrugated', rx: -0.45 });
+      P.push({ s: [W + 0.6, 0.3, D / 2 + 0.9], p: [px, 3.6, pz + D / 4 + 0.2], c: roofC[i], tex: 'corrugated', rx: 0.45 });
+      P.push({ s: [0.6, 1.4, 0.6], p: [px + 2, 4.2, pz + 1], c: 0x8a4a3a, tex: 'brick' }); // chimney
+      S.houses.push({ x: px, z: pz, pieces: P, n: 0, done: false, owners: [], spot: { x: px, z: pz - 5.2 }, prog: 0 });
+      k.sign(px + 3.2, 1.5, pz - 4.6, 'MAISON ' + (i + 1), { w: 2.0, floor: 0, bg: '#2a4a3a' });
+    });
+  }
+  function addPiece(h) {
+    var p = h.pieces[h.n++]; if (!p) return;
+    var m = box(p.s[0], p.s[1], p.s[2], p.c, p.p[0], p.p[1], p.p[2], { tex: p.tex });
+    if (p.rx) m.rotation.x = p.rx;
+    m.scale.y = 0.01; S.grow = S.grow || []; S.grow.push({ m: m, h: p.s[1], t: 0 });
+    var b = staticBox(p.s[0], p.s[1], p.s[2], p.p[0], p.p[1], p.p[2], 0); if (p.rx) b.quaternion.setFromEuler(p.rx, 0, 0, 'XYZ');
+    if (h.n >= h.pieces.length) h.done = true;
+    if (H().pop) H().pop({ x: p.p[0], y: p.p[1] + 0.6, z: p.p[2] }, 0xffd23f);
+  }
+
+  // plaza: dining table, video-game corner, dance floor, fight ring
+  function buildPlaza(k) {
+    // table (x -2..2 seats on both sides), at (0, 18)
+    var tx = 0, tz = 18;
+    k.solid([6, 0.2, 2], [tx, 0.9, tz], 0xb08a5a, { tex: 'planks' });
+    [[-2.7, -0.8], [2.7, -0.8], [-2.7, 0.8], [2.7, 0.8]].forEach(function (l) { k.solid([0.2, 0.8, 0.2], [tx + l[0], 0.4, tz + l[1]], 0x6a4a2a); });
+    k.deco([6, 0.35, 0.5], [tx, 0.25, tz - 1.9], 0x8a6a4a, { tex: 'planks' }); k.deco([6, 0.35, 0.5], [tx, 0.25, tz + 1.9], 0x8a6a4a, { tex: 'planks' });
+    var food = [0xff6a13, 0xffd23f, 0x7dff6a, 0xc8231e, 0xf4f0e8, 0x8a5cff];
+    S.spots.eat = [];
+    [-2, 0, 2].forEach(function (x, i) {
+      [-1, 1].forEach(function (sd, j) {
+        box(0.6, 0.04, 0.6, 0xffffff, tx + x, 1.02, tz + sd * 0.55, { nocam: true });
+        box(0.3, 0.16, 0.3, food[i * 2 + j], tx + x, 1.12, tz + sd * 0.55, { nocam: true });
+        S.spots.eat.push({ x: tx + x, z: tz + sd * 1.6, yaw: sd > 0 ? Math.PI : 0, who: null });
+      });
+    });
+    k.sign(tx, 2.8, tz + 3.2, 'LA GRANDE TABLE', { w: 3, floor: 0, bg: '#8a4a2a' });
+    // video games: screen + couch at (-18, 20)
+    var sx = -18, sz = 22;
+    k.solid([6.4, 3.8, 0.4], [sx, 2.3, sz + 0.3], 0x15171a);
+    var scr = canvasMat(256, 144); S.screen = scr;
+    var sm = new S.T.Mesh(new S.T.PlaneGeometry(6, 3.4), scr.mat); sm.position.set(sx, 2.3, sz + 0.08); sm.rotation.y = Math.PI; sm.userData.noCamBlock = true; k.root0.add(sm);
+    k.solid([4, 0.5, 1.2], [sx, 0.25, sz - 5.2], 0xc8231e); k.deco([4, 0.9, 0.3], [sx, 0.9, sz - 5.75], 0xa01a16);
+    S.spots.tv = [{ x: sx - 1.2, z: sz - 4.2, yaw: 0, who: null }, { x: sx + 1.2, z: sz - 4.2, yaw: 0, who: null }, { x: sx, z: sz - 3.4, yaw: 0, who: null }];
+    S.pong = { bx: 128, by: 72, vx: 90, vy: 60, l: 72, r: 72, sl: 0, sr: 0 };
+    // dance floor at (18, 20)
+    var dx = 18, dz = 20, fl = canvasMat(128, 128); S.floor = fl;
+    var fm = new S.T.Mesh(new S.T.PlaneGeometry(9, 9), fl.mat); fm.rotation.x = -Math.PI / 2; fm.position.set(dx, 0.05, dz); fm.userData.noCamBlock = true; fm.receiveShadow = true; k.root0.add(fm);
+    S.disco = new S.T.Mesh(new S.T.IcosahedronGeometry(0.6, 1), new S.T.MeshLambertMaterial({ color: 0xdddddd, emissive: 0x444444, flatShading: true })); S.disco.position.set(dx, 5.5, dz); k.root0.add(S.disco);
+    [[-4.6, -4.6], [4.6, -4.6], [-4.6, 4.6], [4.6, 4.6]].forEach(function (c) { k.solid([0.3, 5.8, 0.3], [dx + c[0], 2.9, dz + c[1]], 0x2a2a3a, { tex: 'metal' }); });
+    box(9.5, 0.25, 0.25, 0x2a2a3a, dx, 5.8, dz - 4.6); box(9.5, 0.25, 0.25, 0x2a2a3a, dx, 5.8, dz + 4.6);
+    S.spots.dance = []; for (var di = 0; di < 8; di++) { var a = di / 8 * TAU; S.spots.dance.push({ x: dx + Math.sin(a) * 2.6, z: dz + Math.cos(a) * 2.6, yaw: a + Math.PI, who: null }); }
+    k.sign(dx, 6.6, dz - 4.6, 'DANCEFLOOR', { w: 3, post: false, bg: '#8a2a9a' });
+    // fight ring at (34, 2)
+    var rx = 34, rz = 2;
+    k.solid([8, 0.4, 8], [rx, 0.2, rz], 0x2a4a9a, { tex: 'stripes' });
+    [[-3.8, -3.8], [3.8, -3.8], [-3.8, 3.8], [3.8, 3.8]].forEach(function (c) { k.solid([0.3, 1.6, 0.3], [rx + c[0], 1.2, rz + c[1]], 0xc8231e); });
+    [0.9, 1.4].forEach(function (y) { box(7.6, 0.06, 0.06, 0xffffff, rx, y + 0.4, rz - 3.8, { shadow: false, nocam: true }); box(7.6, 0.06, 0.06, 0xffffff, rx, y + 0.4, rz + 3.8, { shadow: false, nocam: true }); box(0.06, 0.06, 7.6, 0xffffff, rx - 3.8, y + 0.4, rz, { shadow: false, nocam: true }); });
+    S.ring = { x: rx, z: rz };
+    k.sign(rx, 3, rz + 4.4, 'LE RING (EMBROUILLES)', { w: 3.2, floor: 0.4, bg: '#15171a' });
+  }
+
+  // physics playground, south of the spawn (z < -8)
+  function buildPlayground(k) {
+    var C = S.C, T = S.T;
+    k.sign(0, 3.2, -7, 'ZONE DE TEST PHYSIQUE', { w: 4, floor: 0, bg: '#ff2bd6' });
+    // dominos: a long S line
+    for (var i = 0; i < 22; i++) { var z = -12 - i * 0.75, x = -16 + Math.sin(i * 0.28) * 2.4; S.k.prop('plank', x, 0, z, { color: i % 2 ? 0xff2bd6 : 0xffd23f, yaw: Math.cos(i * 0.28) * 0.28 * 0.6 }); }
+    S.stations.push({ x: -16, z: -10.6, yaw: Math.PI, name: 'dominos' });
+    k.sign(-16, 2.4, -9.5, 'DOMINOS', { w: 2.2, floor: 0, bg: '#15171a' });
+    // bowling lane
+    k.solid([3, 0.12, 18], [-26, 0.06, -20], 0xe0c08a, { tex: 'planks' });
+    k.propSet('pins', -26, 0.12, -27, Math.PI);
+    S.k.prop('ball', -25.4, 0.12, -12.2, { s: 1.4, color: 0x2a2a3a }); S.k.prop('ball', -26.6, 0.12, -12.2, { s: 1.4, color: 0xc8231e });
+    S.stations.push({ x: -26, z: -11.2, yaw: Math.PI, name: 'bowling' });
+    k.sign(-26, 2.4, -10, 'BOWLING', { w: 2.2, floor: 0, bg: '#15171a' });
+    // crate pyramid
+    for (var r = 0; r < 4; r++) for (var c = 0; c < 4 - r; c++) S.k.prop('crate', -6 + (c - (3 - r) / 2) * 0.94, r * 0.92, -16, {});
+    S.stations.push({ x: -6, z: -13.5, yaw: Math.PI, name: 'caisses' });
+    // trampolines
+    [6, 9.5, 13].forEach(function (x, j) { k.solid([2.6, 0.3, 2.6], [x, 0.15, -16], [0xff2bd6, 0x3fe0ff, 0xffd23f][j], { mat: 'bouncy', tex: 'stripes' }); k.boostPad(x, -16, 0.3, 2.4, 2.4, 0, { vy: 15 + j * 2, color: 0xff2bd6 }); S.stations.push({ x: x, z: -16, yaw: Math.PI, name: 'trampo', jump: true }); });
+    k.sign(9.5, 3.4, -13.4, 'TRAMPOLINES', { w: 2.6, floor: 0, bg: '#15171a' });
+    // catapult into the ball pit
+    k.launcher(22, -12, 0, 12, 13, { dirX: 0, dirZ: -1, skin: 'cannon' });
+    S.stations.push({ x: 22, z: -10, yaw: Math.PI, name: 'catapulte', walk: { x: 22, z: -12.5 } });
+    var px = 22, pz = -30;
+    [[0, -5, 10.6, 0.4], [0, 5, 10.6, 0.4], [-5.1, 0, 0.4, 10], [5.1, 0, 0.4, 10]].forEach(function (w) { k.solid([w[2], 0.8, w[3]], [px + w[0], 0.4, pz + w[1]], 0x3fe0ff); });
+    for (var bi = 0; bi < 36; bi++) S.k.prop('beach', px - 4 + (bi % 6) * 1.5, 0.2 + ((bi / 6) | 0) * 0.3, pz - 4 + ((bi / 6) | 0) * 1.5, { color: [0xff2bd6, 0x3fe0ff, 0xffd23f, 0x7dff6a][bi % 4] });
+    k.sign(px, 2.4, pz + 6, 'PISCINE A BOULES', { w: 2.8, floor: 0, bg: '#15171a' });
+    // diving tower: stairs up to 6 m next to the pit
+    for (var st = 0; st < 12; st++) k.solid([2, 0.5 * (st + 1), 0.8], [14, 0.25 * (st + 1), -22 - st * 0.8], 0x8a867c, { tex: 'concrete' });
+    k.solid([3, 0.4, 3], [14.5, 5.8, -32.5], 0xc8231e, { tex: 'metal' }); k.solid([3, 0.2, 0.8], [16.4, 5.9, -32.5], 0xffd23f);
+    S.stations.push({ x: 14, z: -20.6, yaw: Math.PI, name: 'plongeoir', walk: { x: 14, z: -31 } });
+    // wall-jump chimney
+    k.solid([0.6, 8, 4], [-8, 4, -30], 0xb8b6ae, { tex: 'concrete' }); k.solid([0.6, 8, 4], [-5, 4, -30], 0xb8b6ae, { tex: 'concrete' });
+    k.solid([3.6, 0.4, 4], [-6.5, 8.2, -30], 0xffd23f); k.ladder(-9.5, -30, 0, 8.4, -Math.PI / 2, 0.9);
+    k.sign(-6.5, 2.6, -27.5, 'WALL JUMP', { w: 2.2, post: false, bg: '#15171a' });
+    S.stations.push({ x: -6.5, z: -30, yaw: 0, name: 'walljump', jump: true });
+    // seesaw (real hinge)
+    var sx = 4, sz = -30, base = new C.Body({ mass: 0 }); base.addShape(new C.Box(new C.Vec3(0.3, 0.5, 0.6))); base.position.set(sx, 0.5, sz); base.collisionFilterGroup = 1; base.collisionFilterMask = -1; S.world.addBody(base); k.bodies.push(base);
+    box(0.6, 1, 1.2, 0x2a2a3a, sx, 0.5, sz);
+    var pl = new C.Body({ mass: 8, angularDamping: 0.3 }); pl.addShape(new C.Box(new C.Vec3(3.5, 0.12, 0.8))); pl.position.set(sx, 1.15, sz); pl.collisionFilterGroup = 1; pl.collisionFilterMask = -1; S.world.addBody(pl); k.bodies.push(pl);
+    var plm = box(7, 0.24, 1.6, 0xff6a13, sx, 1.15, sz, { tex: 'stripes' }); S.k.ctx.dynamic.push({ body: pl, mesh: plm });
+    var hc = new C.HingeConstraint(base, pl, { pivotA: new C.Vec3(0, 0.65, 0), axisA: new C.Vec3(0, 0, 1), pivotB: new C.Vec3(0, 0, 0), axisB: new C.Vec3(0, 0, 1) });
+    S.world.addConstraint(hc); S.cons.push(hc);
+    S.k.prop('crate', sx + 3, 1.4, sz, { s: 0.8 });
+    S.stations.push({ x: sx - 3, z: sz - 1.6, yaw: 0, name: 'bascule' });
+    k.sign(sx, 2.6, sz + 2.4, 'BASCULE', { w: 2, floor: 0, bg: '#15171a' });
+    // wrecking ball on a gantry
+    var wx = -16, wz = -42;
+    k.solid([0.5, 11, 0.5], [wx - 5, 5.5, wz], 0xd8a820, { tex: 'metal' }); k.solid([0.5, 11, 0.5], [wx + 5, 5.5, wz], 0xd8a820, { tex: 'metal' }); box(10.5, 0.5, 0.5, 0xd8a820, wx, 11, wz, { tex: 'metal' });
+    var anc = new C.Body({ mass: 0 }); anc.position.set(wx, 10.8, wz); S.world.addBody(anc); k.bodies.push(anc);
+    var ball = new C.Body({ mass: 40, linearDamping: 0.01, angularDamping: 0.3 }); ball.addShape(new C.Sphere(0.9)); ball.position.set(wx + 5, 6.3, wz); ball.collisionFilterGroup = 1; ball.collisionFilterMask = -1; S.world.addBody(ball); k.bodies.push(ball);
+    var bm = mesh(new T.SphereGeometry(0.9, 16, 12), 0x2a2a30, { tex: 'metal' }); S.k.ctx.dynamic.push({ body: ball, mesh: bm });
+    var pc = new C.PointToPointConstraint(anc, new C.Vec3(0, 0, 0), ball, new C.Vec3(0, 6.4, 0)); S.world.addConstraint(pc); S.cons.push(pc);
+    var chain = box(0.12, 1, 0.12, 0x444448, wx, 8, wz, { shadow: false, nocam: true });
+    S.wb = { ball: ball, anc: anc, chain: chain, x: wx, z: wz };
+    k.sign(wx, 2.6, wz + 4, 'BOULE DE DEMOLITION', { w: 3, floor: 0, bg: '#c8231e' });
+    S.stations.push({ x: wx, z: wz + 5, yaw: Math.PI, name: 'boule' });
+    // ice rink with tires and barrels
+    k.solid([12, 0.16, 12], [-34, 0.08, -34], 0xcfefff, { mat: 'ice' });
+    k.propSet('tires', -36, 0.16, -34, 0); k.propSet('tires', -31, 0.16, -37, 0); k.propSet('barrels', -33, 0.16, -30, 0);
+    k.sign(-34, 2.4, -27.4, 'PATINOIRE', { w: 2.2, floor: 0, bg: '#2a4a9a' });
+    S.stations.push({ x: -34, z: -29, yaw: Math.PI, name: 'patinoire', walk: { x: -34, z: -35 } });
+    // ramp jump over a pile of crates
+    k.ramp(36, -14, 0, -24, 3, 4, 0xff6a13, { tex: 'stripes' }); k.solid([4, 3, 1], [36, 1.5, -24.5], 0xff6a13);
+    k.propSet('wall', 36, 0, -30, 0); k.propSet('stack', 36, 0, -34, 0);
+    k.ramp(36, -42, 3, -48, 0, 4, 0xff6a13, { tex: 'stripes' }); k.solid([4, 3, 2], [36, 1.5, -41], 0xff6a13);
+    k.sign(36, 2.2, -12.6, 'TREMPLIN', { w: 2.2, floor: 0, bg: '#15171a' });
+    S.stations.push({ x: 36, z: -11, yaw: Math.PI, name: 'tremplin', walk: { x: 36, z: -26 } });
+    // cones slalom + barrels near the spawn
+    k.propSet('cones', 0, 0, -6, 0); k.propSet('barrels', -40, 0, 8, 0); k.propSet('stack', 40, 0, 14, 0);
+  }
+
+  // cars driving the loop road (kinematic bodies, they shove anyone on the road)
+  function buildCars(k) {
+    var C = S.C, T = S.T, pts = [[-50, -58], [50, -58], [50, 62], [-50, 62]], segs = [], tot = 0;
+    for (var i = 0; i < 4; i++) { var a = pts[i], b = pts[(i + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]); segs.push({ a: a, b: b, l: l, s0: tot }); tot += l; }
+    S.loop = { segs: segs, len: tot };
+    // bus stop / parking spots: on the -x side road, and +x side
+    [{ s: segs[3].s0 + 30, col: 0xc8231e }, { s: segs[1].s0 + 40, col: 0x2a7ac8 }, { s: segs[0].s0 + 70, col: 0xffd23f }].forEach(function (cfg, i) {
+      var g = new T.Group(); k.root0.add(g);
+      var bodyM = box(2, 0.7, 3.6, cfg.col, 0, 0.75, 0, { parent: g }), cab = box(1.7, 0.6, 1.8, 0xdddddd, 0, 1.4, -0.2, { parent: g, tex: 'metal' });
+      [[-1, 1.2], [1, 1.2], [-1, -1.2], [1, -1.2]].forEach(function (w) { var wm = mesh(S.k.geo('carWheel', function () { var gg = new T.CylinderGeometry(0.4, 0.4, 0.3, 12); gg.rotateZ(Math.PI / 2); return gg; }), 0x15171a, { parent: g }); wm.position.set(w[0], 0.4, w[1]); });
+      box(0.4, 0.2, 0.05, 0xffffcc, -0.6, 0.85, 1.81, { parent: g, em: 0.8 }); box(0.4, 0.2, 0.05, 0xffffcc, 0.6, 0.85, 1.81, { parent: g, em: 0.8 });
+      var drv = box(0.5, 0.5, 0.5, 0xffffff, 0, 1.95, -0.2, { parent: g }); drv.visible = false;
+      var body = new C.Body({ mass: 0, type: C.Body.KINEMATIC }); body.addShape(new C.Box(new C.Vec3(1, 0.55, 1.8)), new C.Vec3(0, 0.7, 0)); body.collisionFilterGroup = 1; body.collisionFilterMask = -1; S.world.addBody(body); k.bodies.push(body);
+      var car = { g: g, body: body, drv: drv, s: cfg.s, stop: cfg.s, speed: 0, driver: null, lap: 0 };
+      var p = loopAt(car.s); g.position.set(p.x, 0, p.z); g.rotation.y = p.yaw; body.position.set(p.x, 0, p.z);
+      S.cars.push(car);
+    });
+  }
+  function loopAt(s) {
+    var L = S.loop; s = ((s % L.len) + L.len) % L.len;
+    for (var i = 0; i < L.segs.length; i++) { var g = L.segs[i]; if (s <= g.s0 + g.l) { var u = (s - g.s0) / g.l, dx = g.b[0] - g.a[0], dz = g.b[1] - g.a[1]; return { x: g.a[0] + dx * u, z: g.a[1] + dz * u, yaw: Math.atan2(dx, dz), dx: dx / g.l, dz: dz / g.l }; } }
+    return { x: 0, z: 0, yaw: 0, dx: 0, dz: 1 };
+  }
+
+  // ---------------- per-frame world animation (screens, cars, wrecking ball, houses growing) ----------------
+  function worldStep(t, dt, env) {
+    if (!S) return;
+    S.t = t;
+    // pong on the TV
+    var P = S.pong, g = S.screen && S.screen.g;
+    if (g && ((t * 15) | 0) !== S.scrF) {
+      S.scrF = (t * 15) | 0; var h = 1 / 15;
+      P.bx += P.vx * h; P.by += P.vy * h;
+      if (P.by < 6 || P.by > 138) P.vy *= -1;
+      P.l += (P.by - P.l) * 0.18; P.r += (P.by - P.r) * 0.14;
+      if (P.bx < 18) { if (Math.abs(P.by - P.l) < 22) P.vx = Math.abs(P.vx) * 1.03; else { P.sr++; P.bx = 128; P.vx = 90; } }
+      if (P.bx > 238) { if (Math.abs(P.by - P.r) < 22) P.vx = -Math.abs(P.vx) * 1.03; else { P.sl++; P.bx = 128; P.vx = -90; } }
+      if (Math.abs(P.vx) > 260) P.vx = P.vx > 0 ? 120 : -120;
+      g.fillStyle = '#101820'; g.fillRect(0, 0, 256, 144);
+      g.fillStyle = '#3fe0ff'; g.fillRect(8, P.l - 18, 6, 36); g.fillStyle = '#ff2bd6'; g.fillRect(242, P.r - 18, 6, 36);
+      g.fillStyle = '#ffd23f'; g.fillRect(P.bx - 4, P.by - 4, 8, 8);
+      g.fillStyle = 'rgba(255,255,255,0.4)'; for (var y = 0; y < 144; y += 12) g.fillRect(127, y, 2, 6);
+      g.fillStyle = '#ffffff'; g.font = 'bold 22px monospace'; g.textAlign = 'center'; g.fillText(P.sl + '   ' + P.sr, 128, 24);
+      S.screen.tx.needsUpdate = true;
+    }
+    // dance floor tiles
+    var fg = S.floor && S.floor.g, beat = (t * 2) | 0;
+    if (fg && beat !== S.flB) {
+      S.flB = beat; var cols = ['#ff2bd6', '#3fe0ff', '#ffd23f', '#7dff6a', '#8a5cff', '#ff6a13', '#15171a'];
+      for (var i = 0; i < 6; i++) for (var j = 0; j < 6; j++) { fg.fillStyle = cols[(i * 3 + j * 5 + beat * 7 + ((i + j + beat) % 2) * 3) % cols.length]; fg.fillRect(i * 21.3, j * 21.3, 21.3, 21.3); }
+      fg.strokeStyle = '#15171a'; fg.lineWidth = 2; for (var q = 0; q <= 6; q++) { fg.beginPath(); fg.moveTo(q * 21.3, 0); fg.lineTo(q * 21.3, 128); fg.stroke(); fg.beginPath(); fg.moveTo(0, q * 21.3); fg.lineTo(128, q * 21.3); fg.stroke(); }
+      S.floor.tx.needsUpdate = true;
+    }
+    if (S.disco) S.disco.rotation.y = t * 1.5;
+    // growing house pieces
+    if (S.grow) S.grow = S.grow.filter(function (o) { o.t += dt; var u = Math.min(1, o.t / 0.45); o.m.scale.y = o.h * (u < 1 ? 1 - Math.pow(1 - u, 3) : 1); return u < 1; });
+    // wrecking ball: chain + keep it swinging
+    var W = S.wb;
+    if (W) {
+      var bp = W.ball.position, ap = W.anc.position, mx = (bp.x + ap.x) / 2, my = (bp.y + ap.y) / 2, mz = (bp.z + ap.z) / 2, dl = Math.hypot(bp.x - ap.x, bp.y - ap.y, bp.z - ap.z);
+      W.chain.position.set(mx, my, mz); W.chain.scale.y = dl; W.chain.lookAt(bp.x, bp.y, bp.z); W.chain.rotateX(Math.PI / 2);
+      var v = W.ball.velocity, sp = Math.hypot(v.x, v.z);
+      if (sp < 5 && bp.y < ap.y - 6.2 && Math.abs(bp.x - ap.x) < 0.6) W.ball.velocity.x += (v.x >= 0 ? 1 : -1) * 2.5;
+    }
+    // cars
+    S.cars.forEach(function (c) {
+      var want = c.driver ? 10 : 0;
+      c.speed += (want - c.speed) * Math.min(1, dt * 1.2);
+      if (c.driver && c.s - c.stop > S.loop.len - 6) { want = 0; c.speed = Math.min(c.speed, Math.max(0.6, (S.loop.len - (c.s - c.stop)) * 1.2)); }
+      var ds = c.speed * dt; c.s += ds;
+      if (c.driver && c.s - c.stop >= S.loop.len) { c.s = c.stop; c.speed = 0; c.arrived = true; }
+      var p = loopAt(c.s), yaw0 = c.g.rotation.y, dy = p.yaw - yaw0; while (dy > Math.PI) dy -= TAU; while (dy < -Math.PI) dy += TAU;
+      var yaw = yaw0 + dy * Math.min(1, dt * 6);
+      c.g.position.set(p.x, 0, p.z); c.g.rotation.y = yaw;
+      c.body.position.set(p.x, 0, p.z); c.body.velocity.set(p.dx * c.speed, 0, p.dz * c.speed); c.body.quaternion.setFromEuler(0, yaw, 0, 'XYZ');
+    });
+    // props that fell off / flew away go home
+    S.chk = (S.chk || 0) - dt;
+    if (S.chk <= 0) { S.chk = 3; (S.k.props || []).forEach(function (pr) { var b = pr.body; if (b.position.y < -8 || !isFinite(b.position.y) || Math.abs(b.position.x) > 90 || Math.abs(b.position.z - 4) > 90) homeProp(pr); }); }
+    // bubbles follow heads
+    (S.bots || []).forEach(function (o) { if (!o.bub) return; var c = o.rig.chestPosition(); o.bub.sp.position.set(c.x, c.y + 1.45, c.z); o.bub.sp.visible = t < o.bub.until && !o.driving; });
+  }
+  function homeProp(pr) { var b = pr.body, h = pr.home; b.position.set(h.x, h.y, h.z); b.velocity.set(0, 0, 0); b.angularVelocity.set(0, 0, 0); b.quaternion.setFromEuler(0, h.yaw || 0, 0, 'XYZ'); }
+
+  // ---------------- life bots ----------------
+  var ACTS = ['eat', 'tv', 'dance', 'talk', 'build', 'drive', 'test', 'fight'];
+  function setup(R, list) {
+    S.bots = list; S.init = true;
+    list.forEach(function (o, i) {
+      o.L = { act: null, ph: 0, tm: 0, say: 2 + Math.random() * 3, hunger: Math.random() * 0.6, social: Math.random() * 0.6, fun: Math.random() * 0.6, anger: 0, home: S.houses[i % 4] };
+      S.houses[i % 4].owners.push(o);
+      var a = i / list.length * TAU; o.rig.respawn({ x: Math.sin(a) * 6, y: 0.1, z: 8 + Math.cos(a) * 6 }, a + Math.PI);
+      o.respawn = { x: Math.sin(a) * 6, y: 0, z: 8 + Math.cos(a) * 6, yaw: 0 };
+    });
+    list.forEach(function (o) { list.forEach(function (p) { if (o !== p) aff(o, p, (Math.random() - 0.4) * 0.6); }); });
+    // owners of the same house start as friends
+    S.houses.forEach(function (h) { if (h.owners.length > 1) aff(h.owners[0], h.owners[1], 0.6); });
+  }
+  function key(a, b) { return a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id; }
+  function aff(a, b, d) { var kk = key(a, b); S.aff[kk] = Math.max(-1, Math.min(1, (S.aff[kk] || 0) + (d || 0))); return S.aff[kk]; }
+
+  function freeSpot(arr, o) { var f = arr.filter(function (s) { return !s.who || s.who === o; }); return f.length ? rnd(f) : null; }
+  function release(o) { var L = o.L; if (L.spot) { if (L.spot.who === o) L.spot.who = null; L.spot = null; } if (L.car && L.car.driver === o) { /* handled in drive */ } L.partner = null; o.rig.faceYaw = null; }
+
+  function choose(o, R, list) {
+    var L = o.L, w = {
+      eat: 0.3 + L.hunger * 2.5, tv: 0.4 + L.fun, dance: 0.4 + L.fun, talk: 0.5 + L.social * 2, build: L.home && !L.home.done ? 1.1 : 0,
+      drive: S.cars.some(function (c) { return !c.driver && !c.claim; }) ? 0.45 : 0, test: 0.9, fight: 0.08 + L.anger * 2
+    };
+    var tot = 0, kk; for (kk in w) tot += w[kk];
+    var r = Math.random() * tot; for (kk in w) { r -= w[kk]; if (r <= 0) break; }
+    start(o, kk, R, list);
+  }
+  function start(o, act, R, list, extra) {
+    var L = o.L; release(o); L.act = act; L.ph = 0; L.tm = 0; L.dur = 10 + Math.random() * 10; L.tgt = null; L.foe = null;
+    if (act === 'eat') { var s = freeSpot(S.spots.eat, o); if (!s) return start(o, 'talk', R, list); s.who = o; L.spot = s; L.tgt = s; L.dur = 14 + Math.random() * 8;
+      // invite a friend
+      var fr = list.filter(function (p) { return p !== o && aff(o, p) > 0.25 && p.L.act !== 'eat' && p.L.act !== 'drive' && p.L.act !== 'fight'; })[0];
+      if (fr && Math.random() < 0.6) { bubble(o, 'On mange ? Viens ' + fr.name.split(' ')[0] + ' !'); start(fr, 'eat', R, list); }
+    } else if (act === 'tv') { var s2 = freeSpot(S.spots.tv, o); if (!s2) return start(o, 'dance', R, list); s2.who = o; L.spot = s2; L.tgt = s2; }
+    else if (act === 'dance') { var s3 = freeSpot(S.spots.dance, o); if (!s3) return start(o, 'test', R, list); s3.who = o; L.spot = s3; L.tgt = s3; L.dur = 9 + Math.random() * 8; }
+    else if (act === 'build') { L.tgt = { x: 0 + (Math.random() - 0.5) * 4, z: 31 }; L.dur = 60; }
+    else if (act === 'test') { var st = rnd(S.stations); L.st = st; L.tgt = { x: st.x + (Math.random() - 0.5) * 1.2, z: st.z + (Math.random() - 0.5) * 1.2 }; L.dur = 9 + Math.random() * 6; }
+    else if (act === 'drive') { var cs = S.cars.filter(function (c) { return !c.driver && !c.claim && c.speed < 0.5; }); if (!cs.length) return start(o, 'test', R, list); var c = rnd(cs); c.claim = o; L.car = c; var p = loopAt(c.s); L.tgt = { x: p.x - p.dz * 2.6, z: p.z + p.dx * 2.6 }; L.dur = 40; }
+    else if (act === 'talk') {
+      var cand = (extra && extra.with) || null;
+      if (!cand) { var ps = list.filter(function (p) { return p !== o && !p.driving && p.L.act !== 'fight' && p.L.act !== 'drive'; }); ps.sort(function (a, b) { return aff(o, b) - aff(o, a) + (Math.random() - 0.5) * 0.8; }); cand = ps[0]; }
+      if (!cand) return start(o, 'test', R, list);
+      L.partner = cand; L.dur = 9 + Math.random() * 6;
+      if (!(extra && extra.with) && cand.L.act !== 'eat') { start(cand, 'talk', R, list, { with: o }); cand.L.ph = 0; }
+    } else if (act === 'fight') {
+      var foe = extra && extra.foe;
+      if (!foe) { var fs = list.filter(function (p) { return p !== o && !p.driving; }); fs.sort(function (a, b) { return aff(o, a) - aff(o, b); }); foe = fs[0]; }
+      if (!foe) return start(o, 'test', R, list);
+      L.foe = foe; L.dur = 7 + Math.random() * 5; bubble(o, rnd(LINES.fight), 2.4);
+      if (foe.L && foe.L.act !== 'fight' && !foe.driving && Math.random() < 0.8) { start(foe, 'fight', R, list, { foe: o }); }
+    }
+  }
+
+  function steer(o, tx, tz, spd) {
+    var p = o.rig.position(), dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+    if (d < 0.01) return { moveX: 0, moveZ: 0, d: d };
+    var s = Math.min(1, d / 1.2) * (spd || 0.75);
+    return { moveX: dx / d * s, moveZ: dz / d * s, d: d };
+  }
+
+  function botStep(R, list, dt, t) {
+    if (!S) return;
+    if (!S.init) setup(R, list);
+    var world = R.ctx.world, me = R.rig && !R.spec ? R.rig : null;
+    list.forEach(function (o) {
+      var rig = o.rig, L = o.L, inp = { moveX: 0, moveZ: 0, jump: false, jumpHeld: false, punch: false };
+      L.hunger = Math.min(1, L.hunger + dt * 0.006); L.social = Math.min(1, L.social + dt * 0.008); L.fun = Math.min(1, L.fun + dt * 0.007); L.anger = Math.max(0, L.anger - dt * 0.01);
+      L.say -= dt;
+      // got knocked: who did it? (player nearby => grudge against the player)
+      if (rig.knocked > 0 && !L.wasK) {
+        L.wasK = true; L.anger = Math.min(1, L.anger + 0.3);
+        if (Math.random() < 0.6) bubble(o, rnd(LINES.hit), 1.6);
+        if (me && L.act !== 'drive') { var mp = me.chestPosition(), cp = rig.chestPosition(); if (Math.hypot(mp.x - cp.x, mp.z - cp.z) < 2.4 && Math.random() < 0.55) { start(o, 'fight', R, list, { foe: { id: 'me', rig: me, L: null, name: 'toi' } }); L.foePlayer = true; } }
+      }
+      if (rig.knocked <= 0) L.wasK = false;
+      if (o.driving) { rig.update(inp, dt, t); return; }
+      if (!L.act) choose(o, R, list);
+      L.tm += dt;
+      if (rig.knocked > 0) { rig.update(inp, dt, t); return; }
+      var act = L.act, s;
+      if (act === 'eat' || act === 'tv' || act === 'dance') {
+        s = steer(o, L.tgt.x, L.tgt.z);
+        if (s.d > 0.5 && L.ph === 0) { inp.moveX = s.moveX; inp.moveZ = s.moveZ; }
+        else {
+          if (L.ph === 0) { L.ph = 1; L.tm = 0; }
+          rig.faceYaw = act === 'dance' ? L.tgt.yaw + Math.sin(t * 2 + o.id.length) * 1.4 : L.tgt.yaw;
+          if (s.d > 0.35) { inp.moveX = s.moveX * 0.6; inp.moveZ = s.moveZ * 0.6; }
+          if (act === 'eat') { if (L.say < 0) { L.say = 2.5 + Math.random() * 4; bubble(o, rnd(LINES.eat.concat(LINES.talk))); } L.hunger = Math.max(0, L.hunger - dt * 0.08); if (Math.random() < dt * 0.6) inp.punch = true; }
+          else if (act === 'tv') { if (L.say < 0) { L.say = 3 + Math.random() * 4; bubble(o, rnd(LINES.tv)); } L.fun = Math.max(0, L.fun - dt * 0.06); if (Math.random() < dt * 0.4 && rig.grounded) inp.jump = true; }
+          else { if (L.say < 0) { L.say = 4 + Math.random() * 4; bubble(o, rnd(LINES.dance)); } L.fun = Math.max(0, L.fun - dt * 0.07);
+            var ph = (t * 2.2 + o.id.length * 0.37) % 4; if (rig.grounded && ph < 0.12) { inp.jump = true; } if (((t * 4.4) | 0) % 3 === 0 && Math.random() < dt * 6) inp.punch = true;
+            var sw = Math.sin(t * 4.4 + o.id.length); inp.moveX += Math.cos(L.tgt.yaw) * sw * 0.35; inp.moveZ -= Math.sin(L.tgt.yaw) * sw * 0.35; }
+          if (L.tm > L.dur) end(o);
+        }
+      } else if (act === 'talk') {
+        var pt = L.partner; if (!pt || pt.driving) { end(o); }
+        else {
+          var pp = pt.rig.position(), mp2 = rig.position(), dd = Math.hypot(pp.x - mp2.x, pp.z - mp2.z);
+          if (dd > 1.7) { s = steer(o, pp.x, pp.z); inp.moveX = s.moveX; inp.moveZ = s.moveZ; if (L.tm > 25) end(o); }
+          else {
+            if (L.ph === 0) { L.ph = 1; L.tm = 0; L.say = Math.random() * 0.8; if (aff(o, pt) > 0.3 && Math.random() < 0.6) bubble(o, rnd(LINES.hello)); }
+            rig.faceYaw = Math.atan2(pp.x - mp2.x, pp.z - mp2.z);
+            if (L.say < 0) { L.say = 2.4 + Math.random() * 3; bubble(o, rnd(LINES.talk)); aff(o, pt, 0.04 + (Math.random() - 0.35) * 0.05); }
+            L.social = Math.max(0, L.social - dt * 0.08);
+            if (L.tm > L.dur) {
+              var f = aff(o, pt);
+              if (f > 0.5 && H().pop) H().pop({ x: (pp.x + mp2.x) / 2, y: pp.y + 1.6, z: (pp.z + mp2.z) / 2 }, 0xff6ab4);
+              if (f < -0.35 && Math.random() < 0.5) start(o, 'fight', R, list, { foe: pt }); else end(o);
+            }
+          }
+        }
+      } else if (act === 'build') {
+        var hh = L.home;
+        if (!hh || hh.done) { if (hh && hh.done && L.ph < 9) { bubble(o, 'Ma maison est finie !', 3); L.ph = 9; } end(o); }
+        else if (L.ph === 0) { s = steer(o, L.tgt.x, L.tgt.z); inp.moveX = s.moveX; inp.moveZ = s.moveZ; if (s.d < 0.8) { L.ph = 1; L.tm = 0; bubble(o, rnd(LINES.build)); } }
+        else if (L.ph === 1) { rig.faceYaw = 0; if (L.tm > 1.2) { L.ph = 2; L.tm = 0; } }
+        else if (L.ph === 2) { s = steer(o, hh.spot.x, hh.spot.z); inp.moveX = s.moveX; inp.moveZ = s.moveZ; if (s.d < 0.9) { L.ph = 3; L.tm = 0; } if (L.tm > 30) end(o); }
+        else if (L.ph === 3) { rig.faceYaw = 0; if (((L.tm * 3) | 0) !== L.hm) { L.hm = (L.tm * 3) | 0; inp.punch = true; } if (L.say < 0) { L.say = 3; bubble(o, rnd(LINES.build)); }
+          if (L.tm > 2.2) { addPiece(hh); if (!hh.done) addPiece(hh); if (hh.done) { bubble(o, 'Ma maison est finie !', 3); hh.owners.forEach(function (w) { if (w !== o) aff(o, w, 0.2); }); } L.ph = 0; L.tm = 0; L.tgt = { x: (Math.random() - 0.5) * 4, z: 31 }; if (Math.random() < 0.35) end(o); } }
+      } else if (act === 'test') {
+        var st = L.st;
+        if (L.ph === 0) { s = steer(o, L.tgt.x, L.tgt.z); inp.moveX = s.moveX; inp.moveZ = s.moveZ; if (s.d < 0.8) { L.ph = 1; L.tm = 0; bubble(o, rnd(LINES.test)); } if (L.tm > 40) end(o); }
+        else {
+          rig.faceYaw = st.yaw;
+          if (st.walk && L.tm > 1) { s = steer(o, st.walk.x, st.walk.z, 1); inp.moveX = s.moveX; inp.moveZ = s.moveZ; }
+          else if (L.tm > 0.6) { var fw = rig.forward(); inp.moveX = fw.x * 0.35 * Math.sin(L.tm * 2); inp.moveZ = fw.z * 0.35 * Math.sin(L.tm * 2); }
+          if (st.jump && rig.grounded && Math.random() < dt * 2) { inp.jump = true; inp.jumpHeld = true; }
+          if (Math.random() < dt * 1.5) { inp.punch = true; shoveProps(rig, 1.8, 10); }
+          if (L.say < 0) { L.say = 4 + Math.random() * 3; bubble(o, rnd(LINES.test)); }
+          L.fun = Math.max(0, L.fun - dt * 0.04);
+          if (L.tm > L.dur) end(o);
+        }
+      } else if (act === 'drive') {
+        var car = L.car;
+        if (L.ph === 0) { var cp0 = loopAt(car.s); L.tgt = { x: cp0.x - cp0.dz * 2.4, z: cp0.z + cp0.dx * 2.4 }; s = steer(o, L.tgt.x, L.tgt.z, 0.9); inp.moveX = s.moveX; inp.moveZ = s.moveZ;
+          if (s.d < 1.1) { L.ph = 1; o.driving = true; car.driver = o; car.claim = null; car.arrived = false; car.stop = car.s; car.drv.material = S.k.kmat(o.color || 0xffffff); car.drv.visible = true; rig.setVisible(false); var hold = S.bots.indexOf(o); rig.respawn({ x: -70 + hold * 2, y: -39, z: -70 }, 0); bubble(o, rnd(LINES.drive)); }
+          if (L.tm > 35) { car.claim = null; end(o); } }
+      } else if (act === 'fight') {
+        var foe = L.foe, fr2 = foe && foe.rig;
+        if (!fr2 || foe.driving || L.tm > L.dur) { if (foe && foe.L !== undefined && Math.random() < 0.6) bubble(o, rnd(LINES.peace)); if (foe && foe.id && foe.L) aff(o, foe, -0.15); L.anger = Math.max(0, L.anger - 0.4); L.foePlayer = false; end(o); }
+        else {
+          var fq = fr2.chestPosition(), cb = rig.chestPosition(), fd = Math.hypot(fq.x - cb.x, fq.z - cb.z);
+          if (fd > 1.1) { s = steer(o, fq.x, fq.z, 1); inp.moveX = s.moveX; inp.moveZ = s.moveZ; }
+          rig.faceYaw = Math.atan2(fq.x - cb.x, fq.z - cb.z);
+          L.pcd = (L.pcd || 0) - dt;
+          if (fd < 1.4 && L.pcd <= 0) { L.pcd = 0.7 + Math.random() * 0.8; inp.punch = true; L.punchAt = t + 0.18; }
+          if (L.punchAt && t >= L.punchAt) {
+            L.punchAt = null; var f2 = rig.fistPosition ? rig.fistPosition() : cb, q2 = fr2.chestPosition(), ex = q2.x - f2.x, ey = q2.y - f2.y, ez = q2.z - f2.z;
+            if (ex * ex + ey * ey + ez * ez < 1.2) {
+              var dl = fd || 1, pv = new CANNON.Vec3((fq.x - cb.x) / dl * 8, 3.5, (fq.z - cb.z) / dl * 8);
+              if (fr2 === R.rig) { if (window.__botHitMe) window.__botHitMe(o, pv); }
+              else if (fr2.applyHit && fr2.applyHit(pv, 0.9) && H().pop) { H().pop(q2, 0xffffff); if (H().sfx) H().sfx('hit'); }
+            }
+          }
+          if (L.say < 0) { L.say = 2 + Math.random() * 2; bubble(o, rnd(LINES.hit.concat(LINES.fight))); }
+        }
+      }
+      // greet the player now and then
+      if (me && L.say < -1 && Math.random() < dt * 0.3) { var mq = me.chestPosition(), oc = rig.chestPosition(); if (Math.hypot(mq.x - oc.x, mq.z - oc.z) < 3.5) { L.say = 4; bubble(o, rnd(LINES.player)); } }
+      // stuck: hop
+      var pnow = rig.position();
+      if ((Math.abs(inp.moveX) + Math.abs(inp.moveZ)) > 0.4 && rig.grounded) {
+        if (L.lp && Math.hypot(pnow.x - L.lp.x, pnow.z - L.lp.z) < 0.25 * dt) { L.stk = (L.stk || 0) + dt; if (L.stk > 0.9) { inp.jump = true; inp.jumpHeld = true; L.stk = 0; } } else L.stk = 0;
+      }
+      L.lp = { x: pnow.x, z: pnow.z };
+      rig.update(inp, dt, t);
+      // pads (trampolines, catapult)
+      var p = rig.position(), pads = S.k.pads;
+      o.padCd = o.padCd || {};
+      for (var j = 0; j < pads.length; j++) { var pd = pads[j]; if (p.x < pd.x0 || p.x > pd.x1 || p.z < pd.z0 || p.z > pd.z1 || p.y < pd.y0 || p.y > pd.y1) continue; if ((o.padCd[j] || -1) > t) continue; o.padCd[j] = t + 0.7; rig.addVel(new CANNON.Vec3(pd.vx, pd.vy, pd.vz)); if (pd.onFire) pd.onFire(t); }
+    });
+    // drivers: car back at its stop -> get out
+    S.cars.forEach(function (c) {
+      var o = c.driver; if (!o) return;
+      if (c.arrived) {
+        c.arrived = false; c.driver = null; c.drv.visible = false; o.driving = false;
+        var p = loopAt(c.s); o.rig.respawn({ x: p.x - p.dz * 2.6, y: 0.2, z: p.z + p.dx * 2.6 }, p.yaw); o.rig.setVisible(true); end(o);
+      }
+    });
+    // cars run people over
+    var people = list.filter(function (o) { return !o.driving; }).map(function (o) { return { r: o.rig, o: o }; });
+    if (me) people.push({ r: me, o: null });
+    S.cars.forEach(function (c) {
+      if (c.speed < 3) return; var cp = c.body.position, fx = Math.sin(c.g.rotation.y), fz = Math.cos(c.g.rotation.y);
+      people.forEach(function (pe) {
+        var q = pe.r.chestPosition(), dx = q.x - cp.x, dz = q.z - cp.z, along = dx * fx + dz * fz, side = -dx * fz + dz * fx;
+        if (along > 0.8 && along < 2.8 && Math.abs(side) < 1.3 && q.y < 2.5 && !(pe.r.knocked > 0)) {
+          var v = new CANNON.Vec3(fx * c.speed * 1.2 + (side > 0 ? -1 : 1) * fz * 3, 6, fz * c.speed * 1.2 - (side > 0 ? -1 : 1) * fx * 3);
+          if (pe.o) { if (pe.r.applyHit(v, 1.2)) { bubble(pe.o, rnd(LINES.runover), 2); if (c.driver) { aff(pe.o, c.driver, -0.25); pe.o.L.anger = Math.min(1, pe.o.L.anger + 0.4); } if (H().sfx) H().sfx('hit'); } }
+          else if (window.__botHitMe) window.__botHitMe(c.driver || { name: 'Une voiture' }, v);
+        }
+      });
+    });
+  }
+  function end(o) { release(o); o.L.act = null; o.L.ph = 0; o.L.tm = 0; o.L.foe = null; o.rig.faceYaw = null; }
+  function shoveProps(rig, r, k) {
+    var c = rig.chestPosition(), f = rig.forward();
+    (S.k.props || []).forEach(function (pr) { var b = pr.body, dx = b.position.x - c.x, dz = b.position.z - c.z, d = Math.hypot(dx, dz); if (d < r && dx * f.x + dz * f.z > -0.2) { var m = Math.min(4, b.mass) * k; b.applyImpulse(new CANNON.Vec3(f.x * m, m * 0.4, f.z * m), b.position); } });
+  }
+  function botPost(R, list, t) {
+    list.forEach(function (o) {
+      if (o.driving) return;
+      var p = o.rig.position();
+      if (p.y < -20 || !isFinite(p.y)) { o.rig.respawn({ x: 0, y: 0.2, z: 6 }, 0); if (o.L) end(o); }
+    });
+  }
+
+  // ---------------- player tools ----------------
+  function spawnProp(kind, at) {
+    if (!S || !at) return;
+    var f = at.f || { x: 0, z: 1 }, rec = S.k.prop(kind, at.x + f.x * 2.5, at.y + 2.5, at.z + f.z * 2.5, { color: [0xff2bd6, 0x3fe0ff, 0xffd23f, 0x7dff6a][(Math.random() * 4) | 0] });
+    if (!rec) return; S.extra.push(rec);
+    if (S.extra.length > 40) { var old = S.extra.shift(); S.world.remove(old.body); if (old.mesh.parent) old.mesh.parent.remove(old.mesh); var i = S.k.props.indexOf(old); if (i >= 0) S.k.props.splice(i, 1); var d = S.k.ctx.dynamic.indexOf(old); if (d >= 0) S.k.ctx.dynamic.splice(d, 1); }
+  }
+  function resetProps() { if (!S) return; (S.k.props || []).forEach(function (pr) { if (S.extra.indexOf(pr) < 0) homeProp(pr); }); }
+  function dispose() {
+    if (!S) return;
+    S.cons.forEach(function (c) { try { S.world.removeConstraint(c); } catch (e) { } });
+    (S.bots || []).forEach(function (o) { if (o.bub) { S.scene.remove(o.bub.sp); o.bub.tx.dispose(); o.bub.sp.material.dispose(); o.bub = null; } });
+    S = null;
+  }
+  window.Sandbox = { build: build, spawnProp: spawnProp, resetProps: resetProps, active: function () { return !!S; } };
+})();
+
+</script>
 <script>/* js/timelapse.js */
 // Making-of: a short timelapse of the game's development, from real screenshots taken while building it
 (function () {
@@ -11756,6 +12375,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       roster: pl.map(function (p) { return p.id; }), looks: game.looks, rhythm: !!game.rhythmMode, puzzle: choosePuzzle(pl.length), target: game.target, fresh: !!game.partieOver
     };
     if (game.zonesMode && !game.test) { msg.mode = 'zones'; msg.rhythm = false; msg.puzzle = null; msg.zorder = [0, 1, 2, 3, 4].sort(function () { return Math.random() - 0.5; }); msg.zmix = !!game.zMix; }
+    if (game.test) { msg.sandbox = true; msg.puzzle = null; msg.rhythm = false; }
     if (!msg.mode && !game.test) msg.startAt += 4200; // room for the course intro (flyover / sérum)
     if (game.partieOver) { game.totals = {}; game.partieOver = null; }
     Net.send(msg);
@@ -11826,12 +12446,12 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     if (m.looks) Object.keys(m.looks).forEach(function (id) { if (id !== Net.id) game.looks[id] = Rig.normLook(m.looks[id], 0xcccccc, id); });
     if (!inRoster) { if (game.state === 'lobby') $('lobbyMsg').textContent = 'Course en cours… tu joueras la prochaine !'; return; }
     endRaceWorld();
-    var ring = m.mode === 'ring', zones = m.mode === 'zones';
-    var L = ring ? { id: 'ring', name: (window.Arenas.ring.name || 'Le Ring') } : zones ? { id: 'ring', name: 'Duo Choc', size: 'petite' } : (window.Levels[m.level] || window.Levels[0]);
-    if (!ring && !zones) game.levelIdx = m.level;
+    var ring = m.mode === 'ring', zones = m.mode === 'zones', sand = !!m.sandbox && !!window.Sandbox;
+    var L = sand ? { id: 'sandbox', name: 'Bac à sable', size: 'grande' } : ring ? { id: 'ring', name: (window.Arenas.ring.name || 'Le Ring') } : zones ? { id: 'ring', name: 'Duo Choc', size: 'petite' } : (window.Levels[m.level] || window.Levels[0]);
+    if (!ring && !zones && !sand) game.levelIdx = m.level;
     var ctx = makeWorld(m.seed);
     ctx.THREE = THREE; ctx.CANNON = CANNON;
-    var lvl = ring ? window.Arenas.ring.build(ctx) : zones ? window.Zones.build(ctx) : L.build(ctx, { rhythm: !!m.rhythm });
+    var lvl = sand ? window.Sandbox.build(ctx) : ring ? window.Arenas.ring.build(ctx) : zones ? window.Zones.build(ctx) : L.build(ctx, { rhythm: !!m.rhythm });
     // cannon 0.6.2 defaults collisionFilterMask to 1: make every level body hit everything
     ctx.world.bodies.forEach(function (b) { b.collisionFilterGroup = 1; b.collisionFilterMask = -1; });
     if (!ctx.scene.background) ctx.scene.background = new THREE.Color(0x87d8ff);
@@ -12156,7 +12776,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   // ---------------- race end (host-authoritative) ----------------
   function hostCheckEnd() {
     var R = game.race; if (!R || R.ended || !(Net.isHost || game.solo)) return;
-    if (R.mode === 'zones') return;
+    if (R.mode === 'zones' || (R.lvl && R.lvl.sandbox)) return;
     if (game.solo && R.botsInit && R.mode === 'race') { // solo vs bots: ends when you finish (bots get up to 10 s more)
       var tt = raceTime(), bl = Bots.list(), mine = R.finishTimes[Net.id];
       var botsDone = bl.every(function (b) { return b.finished != null; });
@@ -12538,6 +13158,11 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var fist = rig.fistPosition();
     if (bat) { var hp2 = rig.handsPosition(); fist = { x: hp2.x + f.x * 0.7, y: hp2.y - 0.1, z: hp2.z + f.z * 0.7 }; }
     var reach = bat ? 1.15 : 0.62;
+    // physics props: punch them around (local sim)
+    if (!R.punchHit._prop && R.lvl.kit && R.lvl.kit.props) {
+      var np = 0; R.lvl.kit.props.forEach(function (pr) { var b = pr.body, dx = b.position.x - fist.x, dy = b.position.y - fist.y, dz = b.position.z - fist.z; if (dx * dx + dy * dy + dz * dz < (bat ? 2.6 : 1.4)) { var k = (bat ? 16 : 9) * Math.min(4, b.mass); b.applyImpulse(new CANNON.Vec3(f.x * k, k * 0.45, f.z * k), b.position); np++; } });
+      if (np) { R.punchHit._prop = true; sfx('hit'); spawnPop(fist, 0xffd23f); }
+    }
     // animals / guards: punchable (applied locally on every screen through 'ehit')
     if (!R.punchHit._enemy && R.lvl.hitEnemies) {
       var em = { type: 'ehit', x: fist.x, y: fist.y, z: fist.z, r: bat ? 1.6 : 1.2, vx: f.x * (bat ? 14 : 7), vz: f.z * (bat ? 14 : 7), power: bat || R.megaHits > 0 ? 2 : 1 };
@@ -13584,7 +14209,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     if (b.modsUntil && t > b.modsUntil) { b.rig.mods.speed = b.baseSpeed || 1; b.rig.mods.jump = 1; b.modsUntil = 0; }
     if (b.flyUntil && t < b.flyUntil) { var fv = b.rig.velocity(); if (fv.y < 1) b.rig.addVel(new CANNON.Vec3(0, 18 * dt, 0)); }
     R.chaosT = (R.chaosT || 4) - dt; if (R.chaosT > 0) return;
-    R.chaosT = 4 + Math.random() * 3;
+    R.chaosT = R.lvl.sandbox ? 15 + Math.random() * 15 : 4 + Math.random() * 3;
     var acts = ['turbo', 'muscle', 'saut', 'meteor', 'onde', 'rain', 'wings'], k = acts[(Math.random() * acts.length) | 0];
     var c = b.rig.chestPosition(), me = R.rig.chestPosition(), d = Math.hypot(me.x - c.x, me.z - c.z);
     if (k === 'onde' && d > 9) k = 'turbo';
@@ -13604,8 +14229,12 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     lune: function () { forceWtf('lune'); }, tetes: function () { forceWtf('tetes'); }, poulets: function () { forceWtf('poulets'); }, vent: function () { forceWtf('vent'); }, cafe: function () { forceWtf('cafe'); },
     ralenti: function () { game.timeScale = game.timeScale === 0.35 ? 1 : 0.35; flashNote(game.timeScale < 1 ? 'Ralenti ON' : 'Ralenti OFF'); },
     claude: function () { var R = game.race; R.chaosT = 0; },
-    respawn: function () { var R = game.race; respawnAt(R, R.respawn); }
+    respawn: function () { var R = game.race; respawnAt(R, R.respawn); },
+    caisse: function () { sbDrop('crate'); }, ballon: function () { sbDrop('beach'); }, tonneau: function () { sbDrop('barrel'); }, boule: function () { sbDrop('ball'); },
+    resetobj: function () { if (window.Sandbox) Sandbox.resetProps(); flashNote('Objets remis en place'); }
   };
+  function sbDrop(kind) { var R = game.race; if (!window.Sandbox || !Sandbox.active()) { flashNote('Seulement dans le bac à sable'); return; } var p = R.rig.chestPosition(); Sandbox.spawnProp(kind, { x: p.x, y: p.y, z: p.z, f: R.rig.forward() }); }
+  window.__sbFx = { pop: function (p, c) { spawnPop(p, c); }, sfx: function (k) { sfx(k); } };
   function giveSelf(p) { var R = game.race; R.power = p; usePower(); }
   function forceWtf(kind) { var R = game.race; if (R.wtf) endWtf(); startWtf(kind, raceTime() + 0.5); }
   document.addEventListener('click', function (e) { var bt = e.target.closest && e.target.closest('[data-test]'); if (!bt || !game.race) return; e.stopPropagation(); TEST_ACTIONS[bt.dataset.test](); bt.blur(); });
@@ -13614,7 +14243,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     if (R && game.test && R.botsInit) testChaos(frameDt);
     if (R && game.solo && R.mode === 'race' && !R.botsInit && window.Bots && R.lvl && (R.lvl.route || R.lvl.checkpoints)) { // solo: 3 bot rivals
       R.botsInit = true; R.spec = !!game.spec; R.specIdx = 0;
-      (function (list) { list.forEach(function (b) { b.baseSpeed = (R.rhythm ? 1.22 : 0.85) * (b.P.spd || 1); b.rig.mods.speed = b.baseSpeed; }); })(Bots.spawn(R, R.spec ? 4 : 3, game.test ? { seed: R.seed || 1, names: ['Claude '], colors: [0xd97757] } : { seed: R.seed || 1 })); Bots.list().forEach(function (b) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; });
+      (function (list) { list.forEach(function (b) { b.baseSpeed = (R.rhythm ? 1.22 : 0.85) * (b.P.spd || 1); b.rig.mods.speed = b.baseSpeed; }); })(Bots.spawn(R, R.lvl.botN || (R.spec ? 4 : 3), game.test ? { seed: R.seed || 1, names: ['Claude '], colors: [0xd97757] } : { seed: R.seed || 1 })); Bots.list().forEach(function (b) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; });
       toast(Bots.list().map(function (b) { return b.P.e + ' ' + esc(b.name.replace(/ \S+$/, '')) + ' : ' + b.P.label; }).join(' · '));
       if (R.spec) { R.rig.setVisible(false); specLabel(); }
       window.__botHitBot = function (a, r2) { sfx('hit'); spawnPop(r2.chestPosition(), 0xffffff); if (Math.random() < 0.3) toast(esc(a.name) + ' distribue des patates '); };

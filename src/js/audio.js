@@ -99,7 +99,7 @@
       kick: { f0: 150, f1: 49, pd: 0.07, dec: 0.38, v: 0.95, click: 0.2 }, chord: 'piano', chordRx: 'piano', bass: 'deep', bassRx: 'offbeat', lead: 'pluck',
       perc: 'conga' }
   };
-  var ALIAS = { depot: 'rue', street: 'rue', 0: 'parc', 1: 'chantier', 2: 'docks', 3: 'toits', 4: 'rue', lobby: 'menu' };
+  var ALIAS = { sandbox: 'plage', depot: 'rue', street: 'rue', 0: 'parc', 1: 'chantier', 2: 'docks', 3: 'toits', 4: 'rue', lobby: 'menu' };
 
   // rhythm templates: [step16, len16, octave(+12 per 1), opt]
   var BASS_RX = {
