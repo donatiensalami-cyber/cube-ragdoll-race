@@ -9802,12 +9802,12 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
 
   // personalities, re-rolled every round (Math.random): each one changes how the bot reads the course
   var PERSOS = [
-    { k: 'fonceur', e: '🚀', label: 'Fonceur', mk: function (r) { return { skill: 1, spd: 1.08 + r() * 0.07, waitMax: 0.8 }; } },
-    { k: 'bagarreur', e: '🥊', label: 'Bagarreur', mk: function (r) { return { skill: 0.88, spd: 0.97, hunt: 6 + r() * 4, punchCd: 0.7 + r() * 0.5 }; } },
-    { k: 'prudent', e: '🐢', label: 'Prudent', mk: function (r) { return { skill: 0.8, spd: 0.92, waitMax: 8, hes: 0.5 + r() * 0.9 }; } },
-    { k: 'chaotique', e: '🌀', label: 'Chaotique', mk: function (r) { return { skill: 0.95, spd: 1, chaos: 0.5 + r() * 0.5, punchCd: 1.2 }; } },
-    { k: 'sauteur', e: '🐸', label: 'Sauteur', mk: function (r) { return { skill: 0.95, spd: 1, hop: 0.35 + r() * 0.5 }; } },
-    { k: 'flemmard', e: '😴', label: 'Flemmard', mk: function (r) { return { skill: 1, spd: 1.12, idleEvery: 5 + r() * 5, idleDur: 1.2 + r() * 1.8 }; } }
+    { k: 'fonceur', e: '🚀', label: 'Fonceur', mk: function (r) { return { skill: 1, spd: 0.97 + r() * 0.04, waitMax: 0.6, sloppy: 0.18 + r() * 0.1 }; } },
+    { k: 'bagarreur', e: '🥊', label: 'Bagarreur', mk: function (r) { return { skill: 0.95, spd: 1.06, hunt: 4 + r() * 3, huntMax: 2.5, punchCd: 0.7 + r() * 0.5 }; } },
+    { k: 'prudent', e: '🐢', label: 'Prudent', mk: function (r) { return { skill: 1, spd: 1.09, waitMax: 8, hes: 0.25 + r() * 0.4 }; } },
+    { k: 'chaotique', e: '🌀', label: 'Chaotique', mk: function (r) { return { skill: 1, spd: 1.07, chaos: 0.4 + r() * 0.4, punchCd: 1.2 }; } },
+    { k: 'sauteur', e: '🐸', label: 'Sauteur', mk: function (r) { return { skill: 1, spd: 1.05, hop: 0.5 + r() * 0.5 }; } },
+    { k: 'flemmard', e: '😴', label: 'Flemmard', mk: function (r) { return { skill: 1, spd: 1.14, idleEvery: 7 + r() * 5, idleDur: 0.8 + r() * 1.2 }; } }
   ];
   function spawn(R, n, opts) {
     dispose(); opts = opts || {};
@@ -9834,10 +9834,17 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     world.raycastClosest(new CANNON.Vec3(x, y + 0.5, z), new CANNON.Vec3(x, y - 4, z), { collisionFilterMask: 1, skipBackfaces: true }, ray);
     return ray.hasHit ? ray.hitPointWorld.y : null;
   }
+  var b0Rb;
   function step(R, dt, t) {
     if (!list.length) return;
     var lvl = R.lvl, cps = lvl.route || lvl.checkpoints, world = R.ctx.world, pads = (lvl.kit && lvl.kit.pads) || [];
     var meRig = R.rig && !R.spec ? R.rig : null;
+    if (!(b0Rb = step.rbT) || t - b0Rb > 0.5) { step.rbT = t;
+      var prs = list.filter(function (o) { return o.finished == null; }).map(function (o) { return progress(o, lvl); }), top = Math.max.apply(null, prs.concat([-1e9]));
+      if (R.myProgress != null && !R.spec) top = Math.max(top, R.myProgress);
+      list.forEach(function (o) { if (o.finished != null) return; var gap = top - progress(o, lvl); o.rb = gap < 3 ? 0.95 : Math.min(1.15, 1 + gap / 400); });
+    }
+    list.forEach(function (o) { if (!o.modsUntil && o.baseSpeed) o.rig.mods.speed = o.baseSpeed * (o.rb || 1); });
     list.forEach(function (b) {
       var rig = b.rig, p = rig.position(), P = b.P;
       if (b.finished != null) { rig.update({ moveX: 0, moveZ: 0, jump: false, jumpHeld: false }, dt, t); return; }
@@ -9856,7 +9863,8 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
         if (d0 < fd && Math.abs(q.y - cb0.y) < 1.5) { fd = d0; foe = r2; }
       });
       if (rig.knocked <= 0 && t >= b.delay) {
-        if (P.hunt && foe && fd < P.hunt && fd > 0.9) { var fq = foe.chestPosition(), hx = (fq.x - cb0.x) / fd, hz = (fq.z - cb0.z) / fd; inp.moveX = hx * 0.95; inp.moveZ = hz * 0.95; }
+        b.huntT = (b.huntT || 0) + dt; if (b.huntT > P.huntMax + 4) b.huntT = 0;
+        if (P.hunt && foe && fd < P.hunt && fd > 0.9 && b.huntT < P.huntMax) { var fq = foe.chestPosition(), hx = (fq.x - cb0.x) / fd, hz = (fq.z - cb0.z) / fd; inp.moveX = hx * 0.95; inp.moveZ = hz * 0.95; }
         if (P.chaos) {
           b.swT -= dt; if (b.swT <= 0) { b.swT = 0.8 + Math.random() * 2.2 / P.chaos; b.swLeft = 0.35 + Math.random() * 0.5; b.swDir = Math.random() < 0.5 ? -1 : 1; if (Math.random() < 0.15) b.swDir *= 3; }
           if (b.swLeft > 0) { b.swLeft -= dt; var sw = Math.abs(b.swDir) > 1 ? -1 : 0.25; inp.moveX = (b.swDir > 0 ? 1 : -1) * 0.9 * Rx + sw * Fx; inp.moveZ = (b.swDir > 0 ? 1 : -1) * 0.9 * Rz + sw * Fz; }
@@ -9880,7 +9888,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
           if (!land && b.waitT < (P.waitMax || 4)) { inp.moveX = 0; inp.moveZ = 0; need = false; b.waitT += dt; }
         } else b.waitT = 0;
         if (need && P.hes && b.hesT < P.hes) { b.hesT += dt; inp.moveX = 0; inp.moveZ = 0; need = false; } else if (need) b.hesT = 0;
-        if (need) { var big = landD == null || landD > 3.7 || (ahead != null && ahead > gy + 0.6); inp.jump = true; inp.jumpHeld = big; b.holdJump = big ? 0.25 : 0; b.waitT = 0; }
+        if (need) { var big = landD == null || landD > 3.7 || (ahead != null && ahead > gy + 0.6); if (big && P.sloppy && Math.random() < P.sloppy) big = false; inp.jump = true; inp.jumpHeld = big; b.holdJump = big ? 0.25 : 0; b.waitT = 0; }
         var adv = startP && startP.tgt === target ? Math.max(L[1] - startP.z, Math.hypot(p.x - startP.px, p.z - startP.pz) * 0.5) : 1;
         if (b.waitT === 0 && adv < 0.5 * dt) { b.stuckT += dt; if (b.stuckT > 1.2) { inp.jump = true; inp.jumpHeld = true; b.holdJump = 0.25; b.stuckT = 0; b.sideT = 0.8; b.sideDir = b.rng() < 0.5 ? -1 : 1; } } else b.stuckT = 0;
       }
