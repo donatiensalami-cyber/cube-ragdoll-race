@@ -812,9 +812,9 @@
   function choosePuzzle(nPlayers) {
     if (window.__forcePuzzle !== undefined) return window.__forcePuzzle;
     if (Math.random() < 0.5) return null; // half the time: straight into the race
-    var kind = nPlayers >= 2 && Math.random() < 0.5 ? 'code' : 'simon';
-    var seq = [], len = 4 + (nPlayers > 2 ? 1 : 0);
-    for (var i = 0; i < len; i++) { var c; do { c = (Math.random() * 4) | 0; } while (i && c === seq[i - 1]); seq.push(c); }
+    var kind = 'qte';
+    var seq = [], len = 6 + (nPlayers > 2 ? 1 : 0);
+    for (var i = 0; i < len; i++) seq.push((Math.random() * 4) | 0);
     var perm = [0, 1, 2, 3].sort(function () { return Math.random() - 0.5; });
     return { kind: kind, seq: seq, perm: perm };
   }
@@ -844,7 +844,7 @@
     gm.position.copy(gate.position); ctx.scene.add(gm);
     gm.traverse(function (o) { o.userData.noCamBlock = true; });
     // pads
-    var pads = PADS.map(function (pd, i) {
+    var pads = P.kind === 'qte' ? [] : PADS.map(function (pd, i) {
       var x = pa.x + (i - 1.5) * Math.min(3.4, (pa.w - 2) / 4), z = pa.z;
       var c2 = document.createElement('canvas'); c2.width = c2.height = 128;
       var cx = c2.getContext('2d'); cx.fillStyle = '#' + ('00000' + pd.c.toString(16)).slice(-6); cx.fillRect(0, 0, 128, 128);
@@ -855,7 +855,7 @@
       return { x: x, y: pa.y, z: z, mesh: m, mat: mat };
     });
     var me = R.roster.indexOf(Net.id);
-    var pz = { kind: P.kind, seq: P.seq, perm: P.perm, step: 0, solved: false, fail: 0, hold: 0, occ: [false, false, false, false], gate: gate, gm: gm, gy: 0, pads: pads, cv: cv, tex: tex, show: 0, myPad: P.kind === 'code' ? P.perm[me % 4] : -1, dirty: true };
+    var pz = { kind: P.kind, seq: P.seq, perm: P.perm, step: 0, solved: false, fail: 0, hold: 0, occ: [false, false, false, false], gate: gate, gm: gm, gy: 0, pads: pads, cv: cv, tex: tex, show: 0, myPad: P.kind === 'code' ? P.perm[me % 4] : -1, dirty: true, q: 0, qT: 0, qDone: false, done: {} };
     R.puz = pz;
     return pz;
   }
@@ -865,7 +865,13 @@
     c.strokeStyle = '#ff6a13'; c.lineWidth = 8; c.strokeRect(4, 4, 504, 248);
     c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = 'bold 30px sans-serif';
     if (pz.solved) { c.fillStyle = '#5fe08a'; c.font = 'bold 64px sans-serif'; c.fillText('OUVERT !', 256, 150); pz.tex.needsUpdate = true; return; }
-    if (pz.kind === 'simon') {
+    if (pz.kind === 'qte') {
+      c.font = 'bold 46px sans-serif'; c.fillText('⚡ QTE !', 256, 70);
+      c.font = '24px sans-serif'; c.fillStyle = '#c9c3b8'; c.fillText('Tapez les flèches à temps', 256, 112); c.fillText('La grille s\'ouvre quand TOUT LE MONDE a réussi', 256, 144);
+      var nd = Object.keys(pz.done).length, nt = Math.max(1, pz.need || 1);
+      c.fillStyle = '#5fe08a'; c.fillRect(56, 180, 400 * Math.min(1, nd / nt), 30); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(56, 180, 400, 30);
+      c.fillStyle = '#fff'; c.font = 'bold 22px sans-serif'; c.fillText(nd + ' / ' + nt, 256, 203);
+    } else if (pz.kind === 'simon') {
       c.fillText(pz.fail > 0 ? 'RATÉ ! On recommence' : 'Marchez sur les cases dans l\'ordre', 256, 46);
       var n = pz.seq.length, w = 80, x0 = 256 - (n * w) / 2 + w / 2;
       var cyc = (t % (n * 0.8 + 1.2)) / 0.8; // flashes the sequence, then a pause
@@ -896,6 +902,7 @@
     // gate animation
     if (pz.solved && pz.gy < 7) { pz.gy += dt * 3; pz.gm.position.y = pz.gate.position.y - pz.gy; if (pz.gy >= 7) pz.gm.visible = false; }
     if (pz.solved) { if (pz.show > 0) { pz.show -= dt; if (pz.show <= 0) $('puzHud').style.display = 'none'; } return; }
+    if (pz.kind === 'qte') { updateQte(R, pz, dt, t); return; }
     var hud = $('puzHud'); hud.style.display = 'block';
     hud.innerHTML = pz.kind === 'code' ? 'ÉNIGME — ta case secrète : <b style="color:' + hex(PADS[pz.myPad].c) + '">' + PADS[pz.myPad].s + ' ' + PADS[pz.myPad].n + '</b>' : 'ÉNIGME — reproduisez la séquence du panneau pour ouvrir la grille';
     pz.fail -= dt;
@@ -924,8 +931,39 @@
     }
     pz.occ = occ.map(function (n) { return n > 0; });
   }
+  // ---- QTE: everyone types the same arrow series, each key inside a shrinking window; a miss restarts your series
+  var QK = [{ s: '←', c: ['ArrowLeft', 'KeyA'] }, { s: '↑', c: ['ArrowUp', 'KeyW'] }, { s: '→', c: ['ArrowRight', 'KeyD'] }, { s: '↓', c: ['ArrowDown', 'KeyS'] }];
+  var qteKey = null;
+  window.addEventListener('keydown', function (e) { var R = game.race; if (R && R.puz && R.puz.kind === 'qte' && !e.repeat) for (var i = 0; i < 4; i++) if (QK[i].c.indexOf(e.code) >= 0) qteKey = i; });
+  function qteWin(pz) { return Math.max(0.9, 1.6 - pz.q * 0.1); } // gets faster along the series
+  function updateQte(R, pz, dt, t) {
+    var el = $('qte'), hud = $('puzHud');
+    var racers = R.roster.filter(function (id) { return id === Net.id || Net.players.has(id); });
+    pz.need = R.spec ? 0 : racers.length;
+    if (t < 0) { qteKey = null; el.style.display = 'none'; hud.style.display = 'block'; hud.innerHTML = '⚡ QTE au GO : tape les flèches (ou ZQSD/WASD) avant la fin du cercle'; return; }
+    hud.style.display = 'block';
+    pz.boardT = (pz.boardT || 0) - dt; if (pz.boardT <= 0) { pz.boardT = 0.2; drawBoard(pz, t); }
+    if (!R.spec && !pz.qDone) {
+      pz.qT += dt; pz.fail -= dt;
+      var k = qteKey; qteKey = null;
+      if (pz.fail > 0) { pz.qT = 0; }
+      else if (k != null) {
+        if (k === pz.seq[pz.q]) { pz.q++; pz.qT = 0; sfx('pick'); if (pz.q >= pz.seq.length) { pz.qDone = true; sfx('cp'); var dm = { type: 'puz', done: Net.id }; Net.send(dm); applyPuz(dm); } }
+        else { pz.q = 0; pz.fail = 0.9; sfx('beep'); R.shake = 0.25; }
+      } else if (pz.qT > qteWin(pz)) { pz.q = 0; pz.fail = 0.9; sfx('beep'); }
+      var u = Math.min(1, pz.qT / qteWin(pz)), html = '';
+      pz.seq.forEach(function (s, i) { html += '<span class="' + (i < pz.q ? 'ok' : i === pz.q ? 'cur' : '') + '"' + (i === pz.q ? ' style="--u:' + (1 - u).toFixed(3) + '"' : '') + '>' + QK[s].s + '</span>'; });
+      el.innerHTML = (pz.fail > 0 ? '<div class="qf">RATÉ ! On reprend…</div>' : '<div class="qh">⚡ QTE — tape les flèches !</div>') + '<div class="qr">' + html + '</div>';
+      el.style.display = 'block';
+      hud.innerHTML = 'QTE — réussis ta série pour ouvrir la grille';
+    } else { el.style.display = 'none'; hud.innerHTML = R.spec ? 'QTE en cours…' : '✔ Réussi ! On attend les autres (' + Object.keys(pz.done).length + '/' + pz.need + ')'; }
+    if (!(game.solo || Net.isHost)) return;
+    if (raceTime() > 30) { solvePuzzle(true); return; }
+    if (racers.every(function (id) { return pz.done[id]; })) solvePuzzle();
+  }
   function applyPuz(m) {
     var pz = game.race && game.race.puz; if (!pz) return;
+    if (m.done) { pz.done[m.done] = 1; if (m.done !== Net.id) toast(esc(game.race.names[m.done] || '?') + ' a réussi le QTE'); }
     if (m.step != null) { if (m.step > pz.step) sfx('cp'); pz.step = m.step; }
     if (m.fail) { pz.fail = 1.2; sfx('beep'); }
     if (m.hold != null) pz.hold = m.hold;
@@ -933,7 +971,7 @@
       pz.solved = true; pz.show = 2;
       game.race.ctx.world.removeBody(pz.gate);
       drawBoard(pz, 0);
-      $('puzHud').innerHTML = m.auto ? 'La grille cède toute seule… GO !' : 'Énigme résolue ! GO GO GO !';
+      $('puzHud').innerHTML = m.auto ? 'La grille cède toute seule… GO !' : (pz.kind === 'qte' ? 'QTE réussi ! GO GO GO !' : 'Énigme résolue ! GO GO GO !'); $('qte').style.display = 'none';
       sfx('go'); game.race.shake = 0.3;
     }
   }
