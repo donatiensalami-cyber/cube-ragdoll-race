@@ -10,20 +10,31 @@
   function across(g) { return Math.abs(Math.sin(g.yaw || 0)) > 0.5 ? g.d : g.w; }
   function rnd(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
+  // personalities, re-rolled every round (Math.random): each one changes how the bot reads the course
+  var PERSOS = [
+    { k: 'fonceur', e: '🚀', label: 'Fonceur', mk: function (r) { return { skill: 1, spd: 1.08 + r() * 0.07, waitMax: 0.8 }; } },
+    { k: 'bagarreur', e: '🥊', label: 'Bagarreur', mk: function (r) { return { skill: 0.88, spd: 0.97, hunt: 6 + r() * 4, punchCd: 0.7 + r() * 0.5 }; } },
+    { k: 'prudent', e: '🐢', label: 'Prudent', mk: function (r) { return { skill: 0.8, spd: 0.92, waitMax: 8, hes: 0.5 + r() * 0.9 }; } },
+    { k: 'chaotique', e: '🌀', label: 'Chaotique', mk: function (r) { return { skill: 0.95, spd: 1, chaos: 0.5 + r() * 0.5, punchCd: 1.2 }; } },
+    { k: 'sauteur', e: '🐸', label: 'Sauteur', mk: function (r) { return { skill: 0.95, spd: 1, hop: 0.35 + r() * 0.5 }; } },
+    { k: 'flemmard', e: '😴', label: 'Flemmard', mk: function (r) { return { skill: 1, spd: 1.12, idleEvery: 5 + r() * 5, idleDur: 1.2 + r() * 1.8 }; } }
+  ];
   function spawn(R, n, opts) {
     dispose(); opts = opts || {};
     ray = new CANNON.RaycastResult();
     var lvl = R.lvl, sp = lvl.spawn || { x: 0, y: 0, z: 0 }, yaw = sp.yaw || 0, offs = [-3, 3, -1.6, 1.6];
     var pick = rnd((opts.seed || 1) >>> 0), names = NAMES.slice().sort(function () { return pick() - 0.5; });
     if (opts.names) names = opts.names.concat(names);
+    var persos = PERSOS.slice().sort(function () { return Math.random() - 0.5; });
     for (var i = 0; i < n; i++) {
       var ox = offs[i % offs.length], oz = i >= 2 ? -1.8 : 0;
       var s = { x: sp.x + ox * Math.cos(yaw) - oz * Math.sin(yaw), y: sp.y, z: sp.z - ox * Math.sin(yaw) - oz * Math.cos(yaw) };
       var look = window.Rig.normLook ? null : null;
       var rig = Rig.createLocal(R.ctx, { color: opts.colors && opts.colors[i] != null ? opts.colors[i] : COLORS[i % COLORS.length], name: names[i], seedKey: 'bot' + i + names[i], spawn: s, yaw: yaw });
       rig.ladders = lvl.ladders || [];
-      list.push({ id: 'bot' + i, name: names[i], color: COLORS[i % COLORS.length], rig: rig, rng: rnd(((opts.seed || 1) * 31 + i * 977) >>> 0),
-        skill: 0.86 + 0.14 * ((i * 0.37 + (opts.seed || 1) * 0.13) % 1), cpIdx: -1, lastCp: -1, respawn: { x: s.x, y: s.y, z: s.z, yaw: yaw },
+      var pz = persos[i % persos.length], P = pz.mk(Math.random); P.k = pz.k; P.e = pz.e; P.label = pz.label;
+      list.push({ P: P, idleT: -2 - Math.random() * 4, hopT: 0, swT: 1 + Math.random() * 2, swDir: 0, swLeft: 0, hesT: 0, id: 'bot' + i, name: names[i], color: COLORS[i % COLORS.length], rig: rig, rng: rnd(((opts.seed || 1) * 31 + i * 977) >>> 0),
+        skill: P.skill, cpIdx: -1, lastCp: -1, respawn: { x: s.x, y: s.y, z: s.z, yaw: yaw },
         prev: null, holdJump: 0, waitT: 0, stuckT: 0, sideT: 0, sideDir: 1, downT: 0, gateT: 0, gateSeen: -9, startP: null, padCd: {}, boostCd: 0, punchCd: 2 + i, finished: null, delay: 0.15 + i * 0.25 });
     }
     return list;
@@ -36,8 +47,9 @@
   function step(R, dt, t) {
     if (!list.length) return;
     var lvl = R.lvl, cps = lvl.route || lvl.checkpoints, world = R.ctx.world, pads = (lvl.kit && lvl.kit.pads) || [];
+    var meRig = R.rig && !R.spec ? R.rig : null;
     list.forEach(function (b) {
-      var rig = b.rig, p = rig.position();
+      var rig = b.rig, p = rig.position(), P = b.P;
       if (b.finished != null) { rig.update({ moveX: 0, moveZ: 0, jump: false, jumpHeld: false }, dt, t); return; }
       var target = b.cpIdx + 1 < cps.length ? cps[b.cpIdx + 1] : lvl.finish;
       var ty = target.yaw || 0, c = Math.cos(ty), s = Math.sin(ty), Fx = s, Fz = c, Rx = c, Rz = -s;
@@ -47,6 +59,22 @@
       var len = Math.hypot(tx, tz), ux = tx / len, uz = tz / len, mvx = ux * Rx + uz * Fx, mvz = ux * Rz + uz * Fz;
       var inp = { moveX: mvx * b.skill, moveZ: mvz * b.skill, jump: false, jumpHeld: b.holdJump > 0, punch: false };
       if (b.sideT > 0) { b.sideT -= dt; inp.moveX = b.sideDir * 0.9 * Rx + 0.3 * Fx; inp.moveZ = b.sideDir * 0.9 * Rz + 0.3 * Fz; }
+      // nearest rival (player or other bot) for the brawler / punches
+      var foe = null, fd = 1e9, cb0 = rig.chestPosition();
+      [meRig].concat(list.filter(function (o) { return o !== b && o.finished == null; }).map(function (o) { return o.rig; })).forEach(function (r2) {
+        if (!r2) return; var q = r2.chestPosition(), d0 = Math.hypot(q.x - cb0.x, q.z - cb0.z);
+        if (d0 < fd && Math.abs(q.y - cb0.y) < 1.5) { fd = d0; foe = r2; }
+      });
+      if (rig.knocked <= 0 && t >= b.delay) {
+        if (P.hunt && foe && fd < P.hunt && fd > 0.9) { var fq = foe.chestPosition(), hx = (fq.x - cb0.x) / fd, hz = (fq.z - cb0.z) / fd; inp.moveX = hx * 0.95; inp.moveZ = hz * 0.95; }
+        if (P.chaos) {
+          b.swT -= dt; if (b.swT <= 0) { b.swT = 0.8 + Math.random() * 2.2 / P.chaos; b.swLeft = 0.35 + Math.random() * 0.5; b.swDir = Math.random() < 0.5 ? -1 : 1; if (Math.random() < 0.15) b.swDir *= 3; }
+          if (b.swLeft > 0) { b.swLeft -= dt; var sw = Math.abs(b.swDir) > 1 ? -1 : 0.25; inp.moveX = (b.swDir > 0 ? 1 : -1) * 0.9 * Rx + sw * Fx; inp.moveZ = (b.swDir > 0 ? 1 : -1) * 0.9 * Rz + sw * Fz; }
+          if (rig.grounded && Math.random() < dt * 0.6 * P.chaos) { inp.jump = true; inp.jumpHeld = Math.random() < 0.5; }
+        }
+        if (P.hop) { b.hopT -= dt; if (rig.grounded && b.hopT <= 0) { b.hopT = P.hop; inp.jump = true; inp.jumpHeld = true; b.holdJump = 0.15; } }
+        if (P.idleEvery) { b.idleT += dt; if (b.idleT > P.idleEvery) b.idleT = -P.idleDur; if (b.idleT < 0 && b.idleT > -P.idleDur && rig.grounded) { inp.moveX = 0; inp.moveZ = 0; inp.jump = false; } }
+      }
       if (t < b.delay) { inp.moveX = 0; inp.moveZ = 0; }
       if (b.holdJump > 0) b.holdJump -= dt;
       if (b.boostCd > 0) b.boostCd -= dt;
@@ -59,24 +87,27 @@
         if (need && (ahead == null || ahead < gy - 0.6)) {
           var land = false;
           for (var dd = 2.0; dd <= 7.6; dd += 0.4) { var g2 = groundAt(world, p.x + mvx * dd, p.y + 1, p.z + mvz * dd); if (g2 != null && g2 > gy - 1.2 && g2 < gy + 1.4) { land = true; landD = dd; break; } }
-          if (!land && b.waitT < 4) { inp.moveX = 0; inp.moveZ = 0; need = false; b.waitT += dt; }
+          if (!land && b.waitT < (P.waitMax || 4)) { inp.moveX = 0; inp.moveZ = 0; need = false; b.waitT += dt; }
         } else b.waitT = 0;
+        if (need && P.hes && b.hesT < P.hes) { b.hesT += dt; inp.moveX = 0; inp.moveZ = 0; need = false; } else if (need) b.hesT = 0;
         if (need) { var big = landD == null || landD > 3.7 || (ahead != null && ahead > gy + 0.6); inp.jump = true; inp.jumpHeld = big; b.holdJump = big ? 0.25 : 0; b.waitT = 0; }
         var adv = startP && startP.tgt === target ? Math.max(L[1] - startP.z, Math.hypot(p.x - startP.px, p.z - startP.pz) * 0.5) : 1;
         if (b.waitT === 0 && adv < 0.5 * dt) { b.stuckT += dt; if (b.stuckT > 1.2) { inp.jump = true; inp.jumpHeld = true; b.holdJump = 0.25; b.stuckT = 0; b.sideT = 0.8; b.sideDir = b.rng() < 0.5 ? -1 : 1; } } else b.stuckT = 0;
       }
       // punch the player when right next to them (not too often)
       b.punchCd -= dt;
-      if (R.rig && b.punchCd <= 0 && rig.knocked <= 0 && t > 3) {
-        var me = R.rig.chestPosition(), cb = rig.chestPosition(), dx = me.x - cb.x, dz = me.z - cb.z, d = Math.hypot(dx, dz);
-        if (d < 1.3 && Math.abs(me.y - cb.y) < 1) {
-          b.punchCd = 1.6 + b.rng() * 2.5; inp.punch = true; b.punchAt = t + 0.18; b.punchDir = { x: dx / d, z: dz / d };
-        }
+      if (foe && b.punchCd <= 0 && rig.knocked <= 0 && t > 3 && fd < 1.3) {
+        var me = foe.chestPosition(), cb = rig.chestPosition(), dx = me.x - cb.x, dz = me.z - cb.z, d = Math.hypot(dx, dz) || 1;
+        b.punchCd = P.punchCd ? P.punchCd + b.rng() * 0.6 : 1.6 + b.rng() * 2.5; inp.punch = true; b.punchAt = t + 0.18; b.punchDir = { x: dx / d, z: dz / d }; b.punchFoe = foe;
       }
       if (b.punchAt && t >= b.punchAt) {
         b.punchAt = null;
-        var me2 = R.rig.chestPosition(), f = rig.fistPosition ? rig.fistPosition() : rig.chestPosition(), ex = me2.x - f.x, ey = me2.y - f.y, ez = me2.z - f.z;
-        if (ex * ex + ey * ey + ez * ez < 1.0 && window.__botHitMe) window.__botHitMe(b, { x: b.punchDir.x * 8, y: 3.5, z: b.punchDir.z * 8 });
+        var fo = b.punchFoe, me2 = fo.chestPosition(), f = rig.fistPosition ? rig.fistPosition() : rig.chestPosition(), ex = me2.x - f.x, ey = me2.y - f.y, ez = me2.z - f.z;
+        var pv = { x: b.punchDir.x * 8, y: 3.5, z: b.punchDir.z * 8 };
+        if (ex * ex + ey * ey + ez * ez < 1.0) {
+          if (fo === R.rig) { if (window.__botHitMe) window.__botHitMe(b, pv); }
+          else if (fo.applyHit && !fo.mods.shield) { var mk = fo.mods.muscle ? 0.35 : 1; if (fo.applyHit(new CANNON.Vec3(pv.x * mk, pv.y * mk, pv.z * mk), 0.9 * mk) && window.__botHitBot) window.__botHitBot(b, fo); }
+        }
       }
       rig.update(inp, dt, t);
       // pads (own cooldown per bot)

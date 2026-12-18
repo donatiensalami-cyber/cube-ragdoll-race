@@ -173,6 +173,8 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:50;bac
 .skit .bleep{background:#000;color:#000;padding:0 4px}
 #gl{filter:saturate(1.22) contrast(1.06)}
 body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,transparent 55%,rgba(30,0,40,.45) 100%)}
+#specHud{display:none;position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:20;background:rgba(21,23,26,.85);border:3px solid #3fe0ff;border-radius:10px;padding:6px 14px;color:#fff;font:15px Inter,sans-serif;text-align:center;pointer-events:none}
+#specHud small{opacity:.7}
 #testPanel{display:none;position:fixed;right:12px;top:70px;z-index:20;width:190px;background:rgba(21,23,26,.88);border:3px solid #d97757;border-radius:10px;padding:8px;color:#fff;font:12px Inter,sans-serif;max-height:75vh;overflow:auto}
 #testPanel .tg{margin:8px 0 3px;font:13px Impact,sans-serif;color:#ffd23f;letter-spacing:1px}
 #testPanel button{display:block;width:100%;margin:3px 0;padding:5px;font:700 12px Inter,sans-serif;border:2px solid #15171a;border-radius:6px;background:#ff2bd6;color:#fff;cursor:pointer;box-shadow:2px 2px 0 #000}
@@ -181,6 +183,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
 </head>
 <body>
 <canvas id="gl"></canvas>
+<div id="specHud"></div>
 <div id="testPanel"><b>🧪 TEST</b> <small>(Échap pour la souris)</small>
 <div class="tg">POWER-UPS</div><button data-test="turbo">Turbo</button><button data-test="saut">Super saut</button><button data-test="muscle">Hyper musclé</button><button data-test="bouclier">Bouclier</button><button data-test="onde">Onde de choc</button><button data-test="ailes">Ailes</button>
 <div class="tg">CHAOS</div><button data-test="meteorite">Météorite sur moi</button><button data-test="meteormode">Mode météore (clash perdu)</button><button data-test="claude">Claude : action !</button>
@@ -193,6 +196,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
     <h1>CUBE <span>RAGDOLL</span><br>RACE</h1>
     <p class="sub">Course d'obstacles en ragdoll dans la ville, à 4 potes max. Cours, saute, chope et cogne : et si quelqu'un s'acharne sur toi, ça se règle sur le ring.</p>
     <div class="card">
+      <button class="btn" id="bSpec" style="background:linear-gradient(90deg,#15171a,#0a3a5a);margin:0 0 8px">👁 SPECTATEUR — regarde les bots s'affronter</button>
       <button class="btn" id="bTest" style="background:linear-gradient(90deg,#15171a,#3a0a5a);margin:0 0 12px">🧪 TEST — bac à sable + Claude 🤖</button>
       <label for="name">Ton pseudo</label>
       <input type="text" id="name" maxlength="14" placeholder="Pseudo">
@@ -7309,6 +7313,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       vis.setHp(rig.hpFrac);
       vis.syncDecor(t || 0, cam);
     };
+    rig.setVisible = function (v) { vis.meshes.forEach(function (m) { m.visible = v; }); if (vis.tag) vis.tag.visible = v; };
 
     rig.getState = function () {
       var out = new Array(bodies.length * 7);
@@ -9795,20 +9800,31 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   function across(g) { return Math.abs(Math.sin(g.yaw || 0)) > 0.5 ? g.d : g.w; }
   function rnd(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
+  // personalities, re-rolled every round (Math.random): each one changes how the bot reads the course
+  var PERSOS = [
+    { k: 'fonceur', e: '🚀', label: 'Fonceur', mk: function (r) { return { skill: 1, spd: 1.08 + r() * 0.07, waitMax: 0.8 }; } },
+    { k: 'bagarreur', e: '🥊', label: 'Bagarreur', mk: function (r) { return { skill: 0.88, spd: 0.97, hunt: 6 + r() * 4, punchCd: 0.7 + r() * 0.5 }; } },
+    { k: 'prudent', e: '🐢', label: 'Prudent', mk: function (r) { return { skill: 0.8, spd: 0.92, waitMax: 8, hes: 0.5 + r() * 0.9 }; } },
+    { k: 'chaotique', e: '🌀', label: 'Chaotique', mk: function (r) { return { skill: 0.95, spd: 1, chaos: 0.5 + r() * 0.5, punchCd: 1.2 }; } },
+    { k: 'sauteur', e: '🐸', label: 'Sauteur', mk: function (r) { return { skill: 0.95, spd: 1, hop: 0.35 + r() * 0.5 }; } },
+    { k: 'flemmard', e: '😴', label: 'Flemmard', mk: function (r) { return { skill: 1, spd: 1.12, idleEvery: 5 + r() * 5, idleDur: 1.2 + r() * 1.8 }; } }
+  ];
   function spawn(R, n, opts) {
     dispose(); opts = opts || {};
     ray = new CANNON.RaycastResult();
     var lvl = R.lvl, sp = lvl.spawn || { x: 0, y: 0, z: 0 }, yaw = sp.yaw || 0, offs = [-3, 3, -1.6, 1.6];
     var pick = rnd((opts.seed || 1) >>> 0), names = NAMES.slice().sort(function () { return pick() - 0.5; });
     if (opts.names) names = opts.names.concat(names);
+    var persos = PERSOS.slice().sort(function () { return Math.random() - 0.5; });
     for (var i = 0; i < n; i++) {
       var ox = offs[i % offs.length], oz = i >= 2 ? -1.8 : 0;
       var s = { x: sp.x + ox * Math.cos(yaw) - oz * Math.sin(yaw), y: sp.y, z: sp.z - ox * Math.sin(yaw) - oz * Math.cos(yaw) };
       var look = window.Rig.normLook ? null : null;
       var rig = Rig.createLocal(R.ctx, { color: opts.colors && opts.colors[i] != null ? opts.colors[i] : COLORS[i % COLORS.length], name: names[i], seedKey: 'bot' + i + names[i], spawn: s, yaw: yaw });
       rig.ladders = lvl.ladders || [];
-      list.push({ id: 'bot' + i, name: names[i], color: COLORS[i % COLORS.length], rig: rig, rng: rnd(((opts.seed || 1) * 31 + i * 977) >>> 0),
-        skill: 0.86 + 0.14 * ((i * 0.37 + (opts.seed || 1) * 0.13) % 1), cpIdx: -1, lastCp: -1, respawn: { x: s.x, y: s.y, z: s.z, yaw: yaw },
+      var pz = persos[i % persos.length], P = pz.mk(Math.random); P.k = pz.k; P.e = pz.e; P.label = pz.label;
+      list.push({ P: P, idleT: -2 - Math.random() * 4, hopT: 0, swT: 1 + Math.random() * 2, swDir: 0, swLeft: 0, hesT: 0, id: 'bot' + i, name: names[i], color: COLORS[i % COLORS.length], rig: rig, rng: rnd(((opts.seed || 1) * 31 + i * 977) >>> 0),
+        skill: P.skill, cpIdx: -1, lastCp: -1, respawn: { x: s.x, y: s.y, z: s.z, yaw: yaw },
         prev: null, holdJump: 0, waitT: 0, stuckT: 0, sideT: 0, sideDir: 1, downT: 0, gateT: 0, gateSeen: -9, startP: null, padCd: {}, boostCd: 0, punchCd: 2 + i, finished: null, delay: 0.15 + i * 0.25 });
     }
     return list;
@@ -9821,8 +9837,9 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   function step(R, dt, t) {
     if (!list.length) return;
     var lvl = R.lvl, cps = lvl.route || lvl.checkpoints, world = R.ctx.world, pads = (lvl.kit && lvl.kit.pads) || [];
+    var meRig = R.rig && !R.spec ? R.rig : null;
     list.forEach(function (b) {
-      var rig = b.rig, p = rig.position();
+      var rig = b.rig, p = rig.position(), P = b.P;
       if (b.finished != null) { rig.update({ moveX: 0, moveZ: 0, jump: false, jumpHeld: false }, dt, t); return; }
       var target = b.cpIdx + 1 < cps.length ? cps[b.cpIdx + 1] : lvl.finish;
       var ty = target.yaw || 0, c = Math.cos(ty), s = Math.sin(ty), Fx = s, Fz = c, Rx = c, Rz = -s;
@@ -9832,6 +9849,22 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       var len = Math.hypot(tx, tz), ux = tx / len, uz = tz / len, mvx = ux * Rx + uz * Fx, mvz = ux * Rz + uz * Fz;
       var inp = { moveX: mvx * b.skill, moveZ: mvz * b.skill, jump: false, jumpHeld: b.holdJump > 0, punch: false };
       if (b.sideT > 0) { b.sideT -= dt; inp.moveX = b.sideDir * 0.9 * Rx + 0.3 * Fx; inp.moveZ = b.sideDir * 0.9 * Rz + 0.3 * Fz; }
+      // nearest rival (player or other bot) for the brawler / punches
+      var foe = null, fd = 1e9, cb0 = rig.chestPosition();
+      [meRig].concat(list.filter(function (o) { return o !== b && o.finished == null; }).map(function (o) { return o.rig; })).forEach(function (r2) {
+        if (!r2) return; var q = r2.chestPosition(), d0 = Math.hypot(q.x - cb0.x, q.z - cb0.z);
+        if (d0 < fd && Math.abs(q.y - cb0.y) < 1.5) { fd = d0; foe = r2; }
+      });
+      if (rig.knocked <= 0 && t >= b.delay) {
+        if (P.hunt && foe && fd < P.hunt && fd > 0.9) { var fq = foe.chestPosition(), hx = (fq.x - cb0.x) / fd, hz = (fq.z - cb0.z) / fd; inp.moveX = hx * 0.95; inp.moveZ = hz * 0.95; }
+        if (P.chaos) {
+          b.swT -= dt; if (b.swT <= 0) { b.swT = 0.8 + Math.random() * 2.2 / P.chaos; b.swLeft = 0.35 + Math.random() * 0.5; b.swDir = Math.random() < 0.5 ? -1 : 1; if (Math.random() < 0.15) b.swDir *= 3; }
+          if (b.swLeft > 0) { b.swLeft -= dt; var sw = Math.abs(b.swDir) > 1 ? -1 : 0.25; inp.moveX = (b.swDir > 0 ? 1 : -1) * 0.9 * Rx + sw * Fx; inp.moveZ = (b.swDir > 0 ? 1 : -1) * 0.9 * Rz + sw * Fz; }
+          if (rig.grounded && Math.random() < dt * 0.6 * P.chaos) { inp.jump = true; inp.jumpHeld = Math.random() < 0.5; }
+        }
+        if (P.hop) { b.hopT -= dt; if (rig.grounded && b.hopT <= 0) { b.hopT = P.hop; inp.jump = true; inp.jumpHeld = true; b.holdJump = 0.15; } }
+        if (P.idleEvery) { b.idleT += dt; if (b.idleT > P.idleEvery) b.idleT = -P.idleDur; if (b.idleT < 0 && b.idleT > -P.idleDur && rig.grounded) { inp.moveX = 0; inp.moveZ = 0; inp.jump = false; } }
+      }
       if (t < b.delay) { inp.moveX = 0; inp.moveZ = 0; }
       if (b.holdJump > 0) b.holdJump -= dt;
       if (b.boostCd > 0) b.boostCd -= dt;
@@ -9844,24 +9877,27 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
         if (need && (ahead == null || ahead < gy - 0.6)) {
           var land = false;
           for (var dd = 2.0; dd <= 7.6; dd += 0.4) { var g2 = groundAt(world, p.x + mvx * dd, p.y + 1, p.z + mvz * dd); if (g2 != null && g2 > gy - 1.2 && g2 < gy + 1.4) { land = true; landD = dd; break; } }
-          if (!land && b.waitT < 4) { inp.moveX = 0; inp.moveZ = 0; need = false; b.waitT += dt; }
+          if (!land && b.waitT < (P.waitMax || 4)) { inp.moveX = 0; inp.moveZ = 0; need = false; b.waitT += dt; }
         } else b.waitT = 0;
+        if (need && P.hes && b.hesT < P.hes) { b.hesT += dt; inp.moveX = 0; inp.moveZ = 0; need = false; } else if (need) b.hesT = 0;
         if (need) { var big = landD == null || landD > 3.7 || (ahead != null && ahead > gy + 0.6); inp.jump = true; inp.jumpHeld = big; b.holdJump = big ? 0.25 : 0; b.waitT = 0; }
         var adv = startP && startP.tgt === target ? Math.max(L[1] - startP.z, Math.hypot(p.x - startP.px, p.z - startP.pz) * 0.5) : 1;
         if (b.waitT === 0 && adv < 0.5 * dt) { b.stuckT += dt; if (b.stuckT > 1.2) { inp.jump = true; inp.jumpHeld = true; b.holdJump = 0.25; b.stuckT = 0; b.sideT = 0.8; b.sideDir = b.rng() < 0.5 ? -1 : 1; } } else b.stuckT = 0;
       }
       // punch the player when right next to them (not too often)
       b.punchCd -= dt;
-      if (R.rig && b.punchCd <= 0 && rig.knocked <= 0 && t > 3) {
-        var me = R.rig.chestPosition(), cb = rig.chestPosition(), dx = me.x - cb.x, dz = me.z - cb.z, d = Math.hypot(dx, dz);
-        if (d < 1.3 && Math.abs(me.y - cb.y) < 1) {
-          b.punchCd = 1.6 + b.rng() * 2.5; inp.punch = true; b.punchAt = t + 0.18; b.punchDir = { x: dx / d, z: dz / d };
-        }
+      if (foe && b.punchCd <= 0 && rig.knocked <= 0 && t > 3 && fd < 1.3) {
+        var me = foe.chestPosition(), cb = rig.chestPosition(), dx = me.x - cb.x, dz = me.z - cb.z, d = Math.hypot(dx, dz) || 1;
+        b.punchCd = P.punchCd ? P.punchCd + b.rng() * 0.6 : 1.6 + b.rng() * 2.5; inp.punch = true; b.punchAt = t + 0.18; b.punchDir = { x: dx / d, z: dz / d }; b.punchFoe = foe;
       }
       if (b.punchAt && t >= b.punchAt) {
         b.punchAt = null;
-        var me2 = R.rig.chestPosition(), f = rig.fistPosition ? rig.fistPosition() : rig.chestPosition(), ex = me2.x - f.x, ey = me2.y - f.y, ez = me2.z - f.z;
-        if (ex * ex + ey * ey + ez * ez < 1.0 && window.__botHitMe) window.__botHitMe(b, { x: b.punchDir.x * 8, y: 3.5, z: b.punchDir.z * 8 });
+        var fo = b.punchFoe, me2 = fo.chestPosition(), f = rig.fistPosition ? rig.fistPosition() : rig.chestPosition(), ex = me2.x - f.x, ey = me2.y - f.y, ez = me2.z - f.z;
+        var pv = { x: b.punchDir.x * 8, y: 3.5, z: b.punchDir.z * 8 };
+        if (ex * ex + ey * ey + ez * ez < 1.0) {
+          if (fo === R.rig) { if (window.__botHitMe) window.__botHitMe(b, pv); }
+          else if (fo.applyHit && !fo.mods.shield) { var mk = fo.mods.muscle ? 0.35 : 1; if (fo.applyHit(new CANNON.Vec3(pv.x * mk, pv.y * mk, pv.z * mk), 0.9 * mk) && window.__botHitBot) window.__botHitBot(b, fo); }
+        }
       }
       rig.update(inp, dt, t);
       // pads (own cooldown per bot)
@@ -10044,6 +10080,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
 
   function show(id) {
     var tp = $('testPanel'); if (tp) tp.style.display = game.test && id === 'hud' ? 'block' : 'none';
+    var sh = $('specHud'); if (sh && !(game.spec && id === 'hud')) sh.style.display = 'none';
     ['title', 'lobby', 'results', 'custom'].forEach(function (s) { $(s).classList.toggle('on', s === id); });
     $('hud').classList.toggle('on', id === 'hud');
     $('pauseBtn').style.display = id === 'hud' ? 'block' : 'none';
@@ -10126,19 +10163,34 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     return { name: me.name, color: me.color };
   }
   function busy(b) { $('titleErr').style.color = ''; ['bSolo', 'bHost', 'bJoinShow', 'bJoin'].forEach(function (id) { $(id).disabled = b; }); }
+  $('bSpec').onclick = function () { // spectator: 4 bots race, you watch
+    var info = readName();
+    game.solo = true; game.test = false; game.spec = true; game.timeScale = 1; game.totals = {}; game.partieSeed = null;
+    Net.offline(info); toLobby(); setTimeout(function () { hostStartRace(game.levelIdx || 0); }, 50);
+  };
+  function specLabel() { var R = game.race, bl = window.Bots ? Bots.list() : [], b = bl[R.specIdx || 0]; if (!b) return; var h = $('specHud'); h.style.display = 'block';
+    h.innerHTML = '👁 Tu regardes <b>' + esc(b.name) + '</b> — ' + b.P.e + ' ' + b.P.label + '<br><small>◀ ▶ ou 1-4 : changer de bot</small>'; }
+  document.addEventListener('keydown', function (e) {
+    var R = game.race; if (!game.spec || !R || !R.botsInit) return; var n = Bots.list().length; if (!n) return;
+    var i = R.specIdx || 0;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'Space') i = (i + 1) % n;
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'KeyQ') i = (i + n - 1) % n;
+    else if (/^Digit[1-9]$/.test(e.code) && +e.code.slice(5) <= n) i = +e.code.slice(5) - 1; else return;
+    R.specIdx = i; specLabel(); sfx('ui');
+  });
   $('bTest').onclick = function () {
     var info = readName();
-    game.solo = true; game.test = true; game.totals = {}; game.partieSeed = null;
+    game.solo = true; game.test = true; game.spec = false; game.totals = {}; game.partieSeed = null;
     Net.offline(info); toLobby(); setTimeout(function () { hostStartRace(game.levelIdx || 0); }, 50);
   };
   $('bSolo').onclick = function () {
-    var info = readName(); game.test = false; game.timeScale = 1;
+    var info = readName(); game.test = false; game.spec = false; game.timeScale = 1;
     game.solo = true; game.totals = {}; game.partieSeed = null;
     Net.offline(info);
     toLobby();
   };
   $('bHost').onclick = function () {
-    var info = readName(); game.test = false; game.timeScale = 1; $('titleErr').textContent = 'Création de la salle…'; busy(true);
+    var info = readName(); game.test = false; game.spec = false; game.timeScale = 1; $('titleErr').textContent = 'Création de la salle…'; busy(true);
     game.solo = false; game.totals = {}; game.partieSeed = null;
     Net.host(info).then(function () { busy(false); $('titleErr').textContent = ''; toLobby(); })
       .catch(function (e) { busy(false); $('titleErr').textContent = (e && e.message) || String(e); });
@@ -10814,9 +10866,9 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     if (game.solo && R.botsInit && R.mode === 'race') { // solo vs bots: ends when you finish (bots get up to 10 s more)
       var tt = raceTime(), bl = Bots.list(), mine = R.finishTimes[Net.id];
       var botsDone = bl.every(function (b) { return b.finished != null; });
-      if (!((mine != null && (botsDone || tt - mine > 10)) || tt > 240)) return;
+      if (R.spec ? !(botsDone || tt > 240) : !((mine != null && (botsDone || tt - mine > 10)) || tt > 240)) return;
       R.ended = true;
-      var ids = [Net.id].concat(bl.map(function (b) { return b.id; }));
+      var ids = (R.spec ? [] : [Net.id]).concat(bl.map(function (b) { return b.id; }));
       var pr = {}; bl.forEach(function (b) { pr[b.id] = Bots.progress(b, R.lvl); }); pr[Net.id] = -1e9;
       ids.sort(function (a, b) { var fa = R.finishTimes[a], fb = R.finishTimes[b]; if (fa != null && fb != null) return fa - fb; if (fa != null) return -1; if (fb != null) return 1; return pr[b] - pr[a]; });
       setTimeout(function () { showResults(ids, R.finishTimes); }, 0);
@@ -12226,8 +12278,11 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var R = game.race;
     if (R && game.test && R.botsInit) testChaos(frameDt);
     if (R && game.solo && R.mode === 'race' && !R.botsInit && window.Bots && R.lvl && (R.lvl.route || R.lvl.checkpoints)) { // solo: 3 bot rivals
-      R.botsInit = true;
-      (function (list) { list.forEach(function (b) { b.baseSpeed = R.rhythm ? 1 : 0.85; b.rig.mods.speed = b.baseSpeed; }); })(Bots.spawn(R, 3, game.test ? { seed: R.seed || 1, names: ['Claude 🤖'], colors: [0xd97757] } : { seed: R.seed || 1 })); Bots.list().forEach(function (b) { R.names[b.id] = b.name; });
+      R.botsInit = true; R.spec = !!game.spec; R.specIdx = 0;
+      (function (list) { list.forEach(function (b) { b.baseSpeed = (R.rhythm ? 1 : 0.85) * (b.P.spd || 1); b.rig.mods.speed = b.baseSpeed; }); })(Bots.spawn(R, R.spec ? 4 : 3, game.test ? { seed: R.seed || 1, names: ['Claude 🤖'], colors: [0xd97757] } : { seed: R.seed || 1 })); Bots.list().forEach(function (b) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; });
+      toast(Bots.list().map(function (b) { return b.P.e + ' ' + esc(b.name.replace(/ \S+$/, '')) + ' : ' + b.P.label; }).join(' · '));
+      if (R.spec) { R.rig.setVisible(false); specLabel(); }
+      window.__botHitBot = function (a, r2) { sfx('hit'); spawnPop(r2.chestPosition(), 0xffffff); if (Math.random() < 0.3) toast(esc(a.name) + ' distribue des patates 🥊'); };
       R.onBotFinish = function (b, t) { R.finishTimes[b.id] = t; toast(esc(b.name) + ' a fini ! ' + fmt(t)); };
       window.__botHitMe = function (b, v) {
         if (!R.rig || R.rig.mods.shield || R.finished) return;
@@ -12300,7 +12355,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var steps = 0;
     while (R.acc >= DT && steps < 5) {
       var st = raceTime();
-      R.rig.update(inp, DT, st);
+      if (R.spec) { var sp0 = R.lvl.spawn; R.rig.respawn({ x: sp0.x, y: sp0.y + 400, z: sp0.z }, 0); R.rig.update({}, DT, st); } else R.rig.update(inp, DT, st);
       if (R.botsInit) Bots.step(R, DT, st);
       inp.jump = inp.dive = inp.punch = false;
       if (R.lvl.update) {
@@ -12509,6 +12564,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   function updateCamera(dt) {
     var R = game.race; if (!R) return;
     var p = R.rig.chestPosition();
+    if (R.spec && R.botsInit) { var sb = Bots.list()[R.specIdx || 0]; if (sb) p = sb.rig.chestPosition(); }
     var target = new THREE.Vector3(p.x, p.y + 0.6, p.z);
     var dist0 = camDist;
     if (R.mode === 'ring' && !isFighter(Net.id)) {

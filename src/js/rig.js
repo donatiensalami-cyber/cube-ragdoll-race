@@ -996,6 +996,7 @@
       vis.setHp(rig.hpFrac);
       vis.syncDecor(t || 0, cam);
     };
+    rig.setVisible = function (v) { vis.meshes.forEach(function (m) { m.visible = v; }); if (vis.tag) vis.tag.visible = v; };
 
     rig.getState = function () {
       var out = new Array(bodies.length * 7);

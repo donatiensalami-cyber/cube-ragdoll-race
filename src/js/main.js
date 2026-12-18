@@ -131,6 +131,7 @@
 
   function show(id) {
     var tp = $('testPanel'); if (tp) tp.style.display = game.test && id === 'hud' ? 'block' : 'none';
+    var sh = $('specHud'); if (sh && !(game.spec && id === 'hud')) sh.style.display = 'none';
     ['title', 'lobby', 'results', 'custom'].forEach(function (s) { $(s).classList.toggle('on', s === id); });
     $('hud').classList.toggle('on', id === 'hud');
     $('pauseBtn').style.display = id === 'hud' ? 'block' : 'none';
@@ -213,19 +214,34 @@
     return { name: me.name, color: me.color };
   }
   function busy(b) { $('titleErr').style.color = ''; ['bSolo', 'bHost', 'bJoinShow', 'bJoin'].forEach(function (id) { $(id).disabled = b; }); }
+  $('bSpec').onclick = function () { // spectator: 4 bots race, you watch
+    var info = readName();
+    game.solo = true; game.test = false; game.spec = true; game.timeScale = 1; game.totals = {}; game.partieSeed = null;
+    Net.offline(info); toLobby(); setTimeout(function () { hostStartRace(game.levelIdx || 0); }, 50);
+  };
+  function specLabel() { var R = game.race, bl = window.Bots ? Bots.list() : [], b = bl[R.specIdx || 0]; if (!b) return; var h = $('specHud'); h.style.display = 'block';
+    h.innerHTML = '👁 Tu regardes <b>' + esc(b.name) + '</b> — ' + b.P.e + ' ' + b.P.label + '<br><small>◀ ▶ ou 1-4 : changer de bot</small>'; }
+  document.addEventListener('keydown', function (e) {
+    var R = game.race; if (!game.spec || !R || !R.botsInit) return; var n = Bots.list().length; if (!n) return;
+    var i = R.specIdx || 0;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD' || e.code === 'Space') i = (i + 1) % n;
+    else if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'KeyQ') i = (i + n - 1) % n;
+    else if (/^Digit[1-9]$/.test(e.code) && +e.code.slice(5) <= n) i = +e.code.slice(5) - 1; else return;
+    R.specIdx = i; specLabel(); sfx('ui');
+  });
   $('bTest').onclick = function () {
     var info = readName();
-    game.solo = true; game.test = true; game.totals = {}; game.partieSeed = null;
+    game.solo = true; game.test = true; game.spec = false; game.totals = {}; game.partieSeed = null;
     Net.offline(info); toLobby(); setTimeout(function () { hostStartRace(game.levelIdx || 0); }, 50);
   };
   $('bSolo').onclick = function () {
-    var info = readName(); game.test = false; game.timeScale = 1;
+    var info = readName(); game.test = false; game.spec = false; game.timeScale = 1;
     game.solo = true; game.totals = {}; game.partieSeed = null;
     Net.offline(info);
     toLobby();
   };
   $('bHost').onclick = function () {
-    var info = readName(); game.test = false; game.timeScale = 1; $('titleErr').textContent = 'Création de la salle…'; busy(true);
+    var info = readName(); game.test = false; game.spec = false; game.timeScale = 1; $('titleErr').textContent = 'Création de la salle…'; busy(true);
     game.solo = false; game.totals = {}; game.partieSeed = null;
     Net.host(info).then(function () { busy(false); $('titleErr').textContent = ''; toLobby(); })
       .catch(function (e) { busy(false); $('titleErr').textContent = (e && e.message) || String(e); });
@@ -901,9 +917,9 @@
     if (game.solo && R.botsInit && R.mode === 'race') { // solo vs bots: ends when you finish (bots get up to 10 s more)
       var tt = raceTime(), bl = Bots.list(), mine = R.finishTimes[Net.id];
       var botsDone = bl.every(function (b) { return b.finished != null; });
-      if (!((mine != null && (botsDone || tt - mine > 10)) || tt > 240)) return;
+      if (R.spec ? !(botsDone || tt > 240) : !((mine != null && (botsDone || tt - mine > 10)) || tt > 240)) return;
       R.ended = true;
-      var ids = [Net.id].concat(bl.map(function (b) { return b.id; }));
+      var ids = (R.spec ? [] : [Net.id]).concat(bl.map(function (b) { return b.id; }));
       var pr = {}; bl.forEach(function (b) { pr[b.id] = Bots.progress(b, R.lvl); }); pr[Net.id] = -1e9;
       ids.sort(function (a, b) { var fa = R.finishTimes[a], fb = R.finishTimes[b]; if (fa != null && fb != null) return fa - fb; if (fa != null) return -1; if (fb != null) return 1; return pr[b] - pr[a]; });
       setTimeout(function () { showResults(ids, R.finishTimes); }, 0);
@@ -2313,8 +2329,11 @@
     var R = game.race;
     if (R && game.test && R.botsInit) testChaos(frameDt);
     if (R && game.solo && R.mode === 'race' && !R.botsInit && window.Bots && R.lvl && (R.lvl.route || R.lvl.checkpoints)) { // solo: 3 bot rivals
-      R.botsInit = true;
-      (function (list) { list.forEach(function (b) { b.baseSpeed = R.rhythm ? 1 : 0.85; b.rig.mods.speed = b.baseSpeed; }); })(Bots.spawn(R, 3, game.test ? { seed: R.seed || 1, names: ['Claude 🤖'], colors: [0xd97757] } : { seed: R.seed || 1 })); Bots.list().forEach(function (b) { R.names[b.id] = b.name; });
+      R.botsInit = true; R.spec = !!game.spec; R.specIdx = 0;
+      (function (list) { list.forEach(function (b) { b.baseSpeed = (R.rhythm ? 1 : 0.85) * (b.P.spd || 1); b.rig.mods.speed = b.baseSpeed; }); })(Bots.spawn(R, R.spec ? 4 : 3, game.test ? { seed: R.seed || 1, names: ['Claude 🤖'], colors: [0xd97757] } : { seed: R.seed || 1 })); Bots.list().forEach(function (b) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; });
+      toast(Bots.list().map(function (b) { return b.P.e + ' ' + esc(b.name.replace(/ \S+$/, '')) + ' : ' + b.P.label; }).join(' · '));
+      if (R.spec) { R.rig.setVisible(false); specLabel(); }
+      window.__botHitBot = function (a, r2) { sfx('hit'); spawnPop(r2.chestPosition(), 0xffffff); if (Math.random() < 0.3) toast(esc(a.name) + ' distribue des patates 🥊'); };
       R.onBotFinish = function (b, t) { R.finishTimes[b.id] = t; toast(esc(b.name) + ' a fini ! ' + fmt(t)); };
       window.__botHitMe = function (b, v) {
         if (!R.rig || R.rig.mods.shield || R.finished) return;
@@ -2387,7 +2406,7 @@
     var steps = 0;
     while (R.acc >= DT && steps < 5) {
       var st = raceTime();
-      R.rig.update(inp, DT, st);
+      if (R.spec) { var sp0 = R.lvl.spawn; R.rig.respawn({ x: sp0.x, y: sp0.y + 400, z: sp0.z }, 0); R.rig.update({}, DT, st); } else R.rig.update(inp, DT, st);
       if (R.botsInit) Bots.step(R, DT, st);
       inp.jump = inp.dive = inp.punch = false;
       if (R.lvl.update) {
@@ -2596,6 +2615,7 @@
   function updateCamera(dt) {
     var R = game.race; if (!R) return;
     var p = R.rig.chestPosition();
+    if (R.spec && R.botsInit) { var sb = Bots.list()[R.specIdx || 0]; if (sb) p = sb.rig.chestPosition(); }
     var target = new THREE.Vector3(p.x, p.y + 0.6, p.z);
     var dist0 = camDist;
     if (R.mode === 'ring' && !isFighter(Net.id)) {

@@ -173,6 +173,8 @@ body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:50;bac
 .skit .bleep{background:#000;color:#000;padding:0 4px}
 #gl{filter:saturate(1.22) contrast(1.06)}
 body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,transparent 55%,rgba(30,0,40,.45) 100%)}
+#specHud{display:none;position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:20;background:rgba(21,23,26,.85);border:3px solid #3fe0ff;border-radius:10px;padding:6px 14px;color:#fff;font:15px Inter,sans-serif;text-align:center;pointer-events:none}
+#specHud small{opacity:.7}
 #testPanel{display:none;position:fixed;right:12px;top:70px;z-index:20;width:190px;background:rgba(21,23,26,.88);border:3px solid #d97757;border-radius:10px;padding:8px;color:#fff;font:12px Inter,sans-serif;max-height:75vh;overflow:auto}
 #testPanel .tg{margin:8px 0 3px;font:13px Impact,sans-serif;color:#ffd23f;letter-spacing:1px}
 #testPanel button{display:block;width:100%;margin:3px 0;padding:5px;font:700 12px Inter,sans-serif;border:2px solid #15171a;border-radius:6px;background:#ff2bd6;color:#fff;cursor:pointer;box-shadow:2px 2px 0 #000}
@@ -181,6 +183,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
 </head>
 <body>
 <canvas id="gl"></canvas>
+<div id="specHud"></div>
 <div id="testPanel"><b>🧪 TEST</b> <small>(Échap pour la souris)</small>
 <div class="tg">POWER-UPS</div><button data-test="turbo">Turbo</button><button data-test="saut">Super saut</button><button data-test="muscle">Hyper musclé</button><button data-test="bouclier">Bouclier</button><button data-test="onde">Onde de choc</button><button data-test="ailes">Ailes</button>
 <div class="tg">CHAOS</div><button data-test="meteorite">Météorite sur moi</button><button data-test="meteormode">Mode météore (clash perdu)</button><button data-test="claude">Claude : action !</button>
@@ -193,6 +196,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
     <h1>CUBE <span>RAGDOLL</span><br>RACE</h1>
     <p class="sub">Course d'obstacles en ragdoll dans la ville, à 4 potes max. Cours, saute, chope et cogne : et si quelqu'un s'acharne sur toi, ça se règle sur le ring.</p>
     <div class="card">
+      <button class="btn" id="bSpec" style="background:linear-gradient(90deg,#15171a,#0a3a5a);margin:0 0 8px">👁 SPECTATEUR — regarde les bots s'affronter</button>
       <button class="btn" id="bTest" style="background:linear-gradient(90deg,#15171a,#3a0a5a);margin:0 0 12px">🧪 TEST — bac à sable + Claude 🤖</button>
       <label for="name">Ton pseudo</label>
       <input type="text" id="name" maxlength="14" placeholder="Pseudo">
