@@ -59,12 +59,12 @@
       var side = Math.sin(u * Math.PI * 2) * 4;
       cam.position.set(p.x - dx / dl * 7 - dz / dl * side, p.y + 7 + 3 * Math.sin(u * Math.PI), p.z - dz / dl * 7 + dx / dl * side);
       cam.lookAt(q.x, q.y + 1, q.z);
-      if (u > 0.8 && !I.fin) { I.fin = true; H.center('🏁 ARRIVÉE'); }
+      if (u > 0.8 && !I.fin) { I.fin = true; H.center('ARRIVÉE'); }
       return true;
     }
     // sérum: everyone gets a shot at the same time, the camera on the local player (or the watched bot)
     if (!I.shown) {
-      I.shown = true; H.center('💉 INJECTION DU SÉRUM'); H.sfx('riser');
+      I.shown = true; H.center('INJECTION DU SÉRUM'); H.sfx('riser');
       rigs().forEach(function (r) { var sy = syringe(); R.ctx.scene.add(sy); I.subs.push({ r: r, s: sy, done: false }); });
     }
     var who = R.spec && window.Bots ? (Bots.list()[R.specIdx || 0] || {}).rig : R.rig;
@@ -83,7 +83,7 @@
       if (push >= 1 && !o.done) {
         o.done = true; H.spawnRing(c, 0x7dff6a); H.spawnPop(c, 0x7dff6a);
         for (var i = 0; i < 26; i++) { var a = Math.random() * 6.28, v = 2 + Math.random() * 4; H.part(c, i % 2 ? 0x7dff6a : 0xff2bd6, 0.35, 0.6, { x: Math.cos(a) * v, y: 2 + Math.random() * 4, z: Math.sin(a) * v }); }
-        if (r === who) { H.sfx('boing'); H.shake(0.4); H.center('⚡ SÉRUM INJECTÉ — CALE-TOI SUR LE BEAT !'); }
+        if (r === who) { H.sfx('boing'); H.shake(0.4); H.center('SÉRUM INJECTÉ — CALE-TOI SUR LE BEAT !'); }
       }
       if (o.done && Math.random() < 0.6) H.part({ x: c.x + (Math.random() - 0.5) * 0.6, y: c.y - 0.5 + Math.random(), z: c.z + (Math.random() - 0.5) * 0.6 }, 0x7dff6a, 0.2, 0.5, { x: 0, y: 2, z: 0 });
     });

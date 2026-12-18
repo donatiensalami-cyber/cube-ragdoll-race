@@ -246,7 +246,7 @@
       box(sg, [fw, fh, 0.12], [0, cy, -0.08], frameCol);
       if (style !== 'led') { box(sg, [0.12, cy + fh / 2, 0.12], [-fw / 2 - 0.1, (cy + fh / 2) / 2, -0.1], 0x333333); box(sg, [0.12, cy + fh / 2, 0.12], [fw / 2 + 0.1, (cy + fh / 2) / 2, -0.1], 0x333333); }
     }
-    var idle = textTex([['CUBE RAGDOLL RACE', '400 64px Anton, Impact, sans-serif'], ['la fête continue…', '600 30px Inter, Arial, sans-serif']], 512, 288, '#15171a', '#f3efe6');
+    var idle = textTex([['FUCKING COOL GAME', '400 64px Anton, Impact, sans-serif'], ['la fête continue…', '600 30px Inter, Arial, sans-serif']], 512, 288, '#15171a', '#f3efe6');
     var mat = new THREE.MeshBasicMaterial({ map: idle, toneMapped: false });
     var plane = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), mat);
     plane.position.set(0, cy, 0.0); sg.add(plane);
@@ -496,7 +496,7 @@
     root.appendChild(top);
     var sc = el('div', 'fin-scores'), tot = o.totals || {};
     sc.innerHTML = '<div style="font-family:Anton,Impact,sans-serif;font-weight:400;font-size:17px;margin-bottom:4px">Classement final</div>' + o.players.slice().sort(function (a, b) { return (tot[b.id] || 0) - (tot[a.id] || 0); }).map(function (p, i) {
-      return '<div><span>' + (i + 1) + '.</span><i style="background:' + hex(p.color) + '"></i>' + esc(p.name) + (p.id === o.winnerId ? ' 👑' : '') + '<b>' + (tot[p.id] || 0) + ' pts</b></div>';
+      return '<div><span>' + (i + 1) + '.</span><i style="background:' + hex(p.color) + '"></i>' + esc(p.name) + (p.id === o.winnerId ? ' ' : '') + '<b>' + (tot[p.id] || 0) + ' pts</b></div>';
     }).join('');
     root.appendChild(sc);
     var bt = el('div', 'fin-btns');

@@ -12,21 +12,21 @@
   // atk.t: melee (reach, arc = min cos to the target), cone (short flame cone), shot (projectile k, speed, range)
   // kb = knockback taken (weakness), speed/jump multipliers, sc = model size, sty = run style (cad, amp, carry)
   var SETS = [
-    { k: 'chev', name: '⚔️ CHEVALIERS', duo: 'Le Prêtre bénit le Paladin (recul ÷2) : au contact il devient inarrêtable.', roles: [
-      { k: 'paladin', n: 'Paladin', e: '🗡', d: 'ATTAQUE · MÊLÉE — espadon à 2 mains, grosse portée, frappes ×1.8', w: 'Faille : lourd, lent, saute bas', atk: { t: 'melee', reach: 2.1, arc: 0.45, pow: 1.8, cd: 0.9 }, speed: 0.86, jump: 0.8, kb: 0.8, sc: 1.2, sty: { cad: 0.8, carry: 1 }, fx: 0xfff2a8 },
-      { k: 'pretre', n: 'Prêtre', e: '✝', d: 'SOUTIEN · DISTANCE — orbes de lumière : maudissent les ennemis, bénissent les alliés touchés · aura de bénédiction', w: 'Faille : fragile (recul ×1.4)', atk: { t: 'shot', k: 'orb', sp: 16, range: 14, pow: 0.7, st: 'maudit', ally: 'beni', cd: 1.1 }, aura: 'beni', kb: 1.4, sc: 1, sty: { cad: 0.95, carry: 1, carryH: 0.15 }, fx: 0xffe066 }] },
-    { k: 'pyro', name: '🔥 PYROS', duo: 'Le Forgeron tient la zone et fait trembler le sol, le Lance-flammes nettoie tout au contact.', roles: [
-      { k: 'flamme', n: 'Lance-flammes', e: '🔥', d: 'ATTAQUE · COURTE PORTÉE — cône de flammes (4 m) qui brûle, cadence rapide', w: 'Faille : inutile de loin', atk: { t: 'cone', range: 4.6, arc: 0.7, pow: 0.55, st: 'brule', cd: 0.45 }, sc: 1, sty: { cad: 1, carry: 1 }, fx: 0xff7a1a },
-      { k: 'forgeron', n: 'Forgeron', e: '🔨', d: 'SOUTIEN · MÊLÉE — marteau géant ×1.5 · frappe en l\'air = onde de feu au sol', w: 'Faille : très lent', atk: { t: 'melee', reach: 1.9, arc: 0.4, pow: 1.5, cd: 1.1 }, pound: 'brule', speed: 0.8, jump: 1.25, kb: 0.7, sc: 1.3, sty: { cad: 0.72, carry: 1, carryH: 0.3 }, fx: 0xff4a00 }] },
-    { k: 'tesla', name: '⚡ TESLA', duo: 'L\'Électro sonne les ennemis de loin, le Dynamo compte double dans la zone et survolte son pote.', roles: [
-      { k: 'electro', n: 'Électro', e: '⚡', d: 'ATTAQUE · DISTANCE — éclair instantané (11 m) qui électrocute (stun)', w: 'Faille : petit et léger (recul ×1.35)', atk: { t: 'shot', k: 'bolt', sp: 55, range: 11, pow: 0.35, st: 'elec', cd: 1.5 }, speed: 1.08, kb: 1.35, sc: 0.9, sty: { cad: 1.25, amp: 1.3 }, fx: 0x7fe8ff },
-      { k: 'dynamo', n: 'Dynamo', e: '🔋', d: 'SOUTIEN · ZONE — compte double · alliés proches survoltés (+25 % vitesse)', w: 'Faille : coups ridicules', atk: { t: 'melee', reach: 1.1, arc: 0.5, pow: 0.5, cd: 1 }, weight: 2, aura: 'volt', speed: 0.92, kb: 0.75, sc: 1.15, sty: { cad: 0.85 }, fx: 0x3fd0ff }] },
-    { k: 'necro', name: '☠ NÉCROS', duo: 'Le Chaman aspire les ennemis… droit dans la faux du Faucheur.', roles: [
-      { k: 'faucheur', n: 'Faucheur', e: '💀', d: 'ATTAQUE · MÊLÉE — faux à 2 mains : balayage à 360° qui maudit', w: 'Faille : flotte, lent à relancer', atk: { t: 'melee', reach: 2.2, arc: -1, pow: 1.3, st: 'maudit', cd: 1.3 }, kb: 1.15, sc: 1.15, sty: { cad: 0.7, carry: 1, carryH: 0.2 }, fx: 0xb04aff },
-      { k: 'chaman', n: 'Chaman', e: '🪬', d: 'SOUTIEN · DISTANCE — lance des crânes maudits · aspire les ennemis proches · compte double', w: 'Faille : lent', atk: { t: 'shot', k: 'skull', sp: 13, range: 12, pow: 0.6, st: 'maudit', cd: 1.6 }, pull: 6.5, weight: 2, speed: 0.9, sc: 1, sty: { cad: 1.05, carry: 1 }, fx: 0x8a3aff }] },
-    { k: 'mecha', name: '🦾 MÉCHAS', duo: 'Le Tremplin catapulte le Bélier en hauteur : de là-haut, le canon fait le ménage.', roles: [
-      { k: 'belier', n: 'Bélier', e: '🦾', d: 'ATTAQUE · DISTANCE — bras-canon : boulet ×2.4 (18 m)', w: 'Faille : rechargement long (2.6 s)', atk: { t: 'shot', k: 'boulet', sp: 30, range: 18, pow: 2.4, cd: 2.6 }, speed: 0.9, kb: 0.7, sc: 1.25, sty: { cad: 0.8, amp: 0.7 }, fx: 0xffd23f },
-      { k: 'tremplin', n: 'Tremplin', e: '🌀', d: 'SOUTIEN · MOBILITÉ — saute très haut · ses alliés qui lui sautent sur la tête sont catapultés', w: 'Faille : poids plume (recul ×1.5)', atk: { t: 'melee', reach: 1.2, arc: 0.5, pow: 0.7, cd: 0.8 }, jump: 1.55, bounce: true, speed: 1.1, kb: 1.5, sc: 0.85, sty: { cad: 1.4, amp: 1.2 }, fx: 0x7dff6a }] }
+    { k: 'chev', name: 'CHEVALIERS', duo: 'Le Prêtre bénit le Paladin (recul ÷2) : au contact il devient inarrêtable.', roles: [
+      { k: 'paladin', n: 'Paladin', e: '', d: 'ATTAQUE · MÊLÉE — espadon à 2 mains, grosse portée, frappes ×1.8', w: 'Faille : lourd, lent, saute bas', atk: { t: 'melee', reach: 2.1, arc: 0.45, pow: 1.8, cd: 0.9 }, speed: 0.86, jump: 0.8, kb: 0.8, sc: 1.2, sty: { cad: 0.8, carry: 1 }, fx: 0xfff2a8 },
+      { k: 'pretre', n: 'Prêtre', e: '', d: 'SOUTIEN · DISTANCE — orbes de lumière : maudissent les ennemis, bénissent les alliés touchés · aura de bénédiction', w: 'Faille : fragile (recul ×1.4)', atk: { t: 'shot', k: 'orb', sp: 16, range: 14, pow: 0.7, st: 'maudit', ally: 'beni', cd: 1.1 }, aura: 'beni', kb: 1.4, sc: 1, sty: { cad: 0.95, carry: 1, carryH: 0.15 }, fx: 0xffe066 }] },
+    { k: 'pyro', name: 'PYROS', duo: 'Le Forgeron tient la zone et fait trembler le sol, le Lance-flammes nettoie tout au contact.', roles: [
+      { k: 'flamme', n: 'Lance-flammes', e: '', d: 'ATTAQUE · COURTE PORTÉE — cône de flammes (4 m) qui brûle, cadence rapide', w: 'Faille : inutile de loin', atk: { t: 'cone', range: 4.6, arc: 0.7, pow: 0.55, st: 'brule', cd: 0.45 }, sc: 1, sty: { cad: 1, carry: 1 }, fx: 0xff7a1a },
+      { k: 'forgeron', n: 'Forgeron', e: '', d: 'SOUTIEN · MÊLÉE — marteau géant ×1.5 · frappe en l\'air = onde de feu au sol', w: 'Faille : très lent', atk: { t: 'melee', reach: 1.9, arc: 0.4, pow: 1.5, cd: 1.1 }, pound: 'brule', speed: 0.8, jump: 1.25, kb: 0.7, sc: 1.3, sty: { cad: 0.72, carry: 1, carryH: 0.3 }, fx: 0xff4a00 }] },
+    { k: 'tesla', name: 'TESLA', duo: 'L\'Électro sonne les ennemis de loin, le Dynamo compte double dans la zone et survolte son pote.', roles: [
+      { k: 'electro', n: 'Électro', e: '', d: 'ATTAQUE · DISTANCE — éclair instantané (11 m) qui électrocute (stun)', w: 'Faille : petit et léger (recul ×1.35)', atk: { t: 'shot', k: 'bolt', sp: 55, range: 11, pow: 0.35, st: 'elec', cd: 1.5 }, speed: 1.08, kb: 1.35, sc: 0.9, sty: { cad: 1.25, amp: 1.3 }, fx: 0x7fe8ff },
+      { k: 'dynamo', n: 'Dynamo', e: '', d: 'SOUTIEN · ZONE — compte double · alliés proches survoltés (+25 % vitesse)', w: 'Faille : coups ridicules', atk: { t: 'melee', reach: 1.1, arc: 0.5, pow: 0.5, cd: 1 }, weight: 2, aura: 'volt', speed: 0.92, kb: 0.75, sc: 1.15, sty: { cad: 0.85 }, fx: 0x3fd0ff }] },
+    { k: 'necro', name: 'NÉCROS', duo: 'Le Chaman aspire les ennemis… droit dans la faux du Faucheur.', roles: [
+      { k: 'faucheur', n: 'Faucheur', e: '', d: 'ATTAQUE · MÊLÉE — faux à 2 mains : balayage à 360° qui maudit', w: 'Faille : flotte, lent à relancer', atk: { t: 'melee', reach: 2.2, arc: -1, pow: 1.3, st: 'maudit', cd: 1.3 }, kb: 1.15, sc: 1.15, sty: { cad: 0.7, carry: 1, carryH: 0.2 }, fx: 0xb04aff },
+      { k: 'chaman', n: 'Chaman', e: '', d: 'SOUTIEN · DISTANCE — lance des crânes maudits · aspire les ennemis proches · compte double', w: 'Faille : lent', atk: { t: 'shot', k: 'skull', sp: 13, range: 12, pow: 0.6, st: 'maudit', cd: 1.6 }, pull: 6.5, weight: 2, speed: 0.9, sc: 1, sty: { cad: 1.05, carry: 1 }, fx: 0x8a3aff }] },
+    { k: 'mecha', name: 'MÉCHAS', duo: 'Le Tremplin catapulte le Bélier en hauteur : de là-haut, le canon fait le ménage.', roles: [
+      { k: 'belier', n: 'Bélier', e: '', d: 'ATTAQUE · DISTANCE — bras-canon : boulet ×2.4 (18 m)', w: 'Faille : rechargement long (2.6 s)', atk: { t: 'shot', k: 'boulet', sp: 30, range: 18, pow: 2.4, cd: 2.6 }, speed: 0.9, kb: 0.7, sc: 1.25, sty: { cad: 0.8, amp: 0.7 }, fx: 0xffd23f },
+      { k: 'tremplin', n: 'Tremplin', e: '', d: 'SOUTIEN · MOBILITÉ — saute très haut · ses alliés qui lui sautent sur la tête sont catapultés', w: 'Faille : poids plume (recul ×1.5)', atk: { t: 'melee', reach: 1.2, arc: 0.5, pow: 0.7, cd: 0.8 }, jump: 1.55, bounce: true, speed: 1.1, kb: 1.5, sc: 0.85, sty: { cad: 1.4, amp: 1.2 }, fx: 0x7dff6a }] }
   ];
   var CFGS = [
     { n: 'LE TRÔNE', z: [[0, 1.2, 0, 3]] },
@@ -245,9 +245,9 @@
   function botOf(id) { var b = botList(); for (var i = 0; i < b.length; i++) if (b[i].id === id) return b[i]; return null; }
   function rigOf(id) { var R = Z.R; if (id === me()) return R.rig; var b = botOf(id); if (b) return b.rig; return R.remotes[id] || null; }
   function isLocal(id) { return id === me() || !!botOf(id); }
-  // each team: [attacker set, support set] (same set normally; mixed in 🎲 random mode)
+  // each team: [attacker set, support set] (same set normally; mixed in random mode)
   function roleOf(id) { var ri = Z.role[id] || 0, cb = Z.combo && Z.combo[Z.team[id] || 0], si = cb ? cb[ri] : Z.order[Math.max(0, Z.round) % SETS.length]; return SETS[si].roles[ri]; }
-  function setName() { if (!Z.combo) return SETS[Z.order[Math.max(0, Z.round) % SETS.length]].name; if (!Z.mix) return SETS[Z.combo[0][0]].name + ' vs ' + SETS[Z.combo[1][0]].name; var t = function (k) { var c = Z.combo[k]; return SETS[c[0]].roles[0].e + '+' + SETS[c[1]].roles[1].e; }; return '🎲 SETS RANDOM (' + t(0) + ' vs ' + t(1) + ')'; }
+  function setName() { if (!Z.combo) return SETS[Z.order[Math.max(0, Z.round) % SETS.length]].name; if (!Z.mix) return SETS[Z.combo[0][0]].name + ' vs ' + SETS[Z.combo[1][0]].name; var t = function (k) { var c = Z.combo[k]; return SETS[c[0]].roles[0].e + '+' + SETS[c[1]].roles[1].e; }; return 'SETS RANDOM (' + t(0) + ' vs ' + t(1) + ')'; }
   function mates(id) { return Z.ids.filter(function (o) { return o !== id && Z.team[o] === Z.team[id]; }); }
   function foes(id) { return Z.ids.filter(function (o) { return Z.team[o] !== Z.team[id]; }); }
   function mate(a, b) { return Z && Z.team[a] != null && Z.team[a] === Z.team[b]; }
@@ -343,7 +343,7 @@
     });
     // everyone local back to base
     Z.ids.forEach(function (id) { if (isLocal(id)) toBase(id); });
-    var s = { name: Z.mix ? '🎲 SETS RANDOM' : setName() };
+    var s = { name: Z.mix ? 'SETS RANDOM' : setName() };
     H.center('MANCHE ' + (Z.round + 1) + ' — ' + s.name);
     H.adPop(s.name); H.sfx('airhorn'); H.sfx('riser');
     setTimeout(function () { if (Z && H.centerText() === 'MANCHE ' + (Z.round + 1) + ' — ' + s.name) H.center(CFGS[Z.cfg].n); }, 1600);
@@ -557,7 +557,7 @@
       var victim = trailing ? (trailing === id ? o : id) : (Math.random() < 0.5 ? id : o);
       clashFx({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 + 0.3, z: (p.z + q.z) / 2 }); H.Net.send({ type: 'zfx', k: 'clash', p: [(p.x + q.x) / 2, (p.y + q.y) / 2 + 0.3, (p.z + q.z) / 2] });
       setStatus(victim, 'elec', 2.6);
-      H.toast('⚡ CLASH ! ' + H.esc(Z.R.names[victim] || '?') + ' est sonné');
+      H.toast('CLASH ! ' + H.esc(Z.R.names[victim] || '?') + ' est sonné');
     });
   }
   function clashFx(c) { H.spawnRing(c, 0xffd23f); H.spawnRing(c, 0x7fe8ff); H.spawnPop(c, 0xffffff); H.sfx('bat'); H.sfx('boom'); H.shake(0.5); H.adPop('CLASH!!'); for (var i = 0; i < 30; i++) { var a = Math.random() * 6.28, v = 3 + Math.random() * 7; H.part(c, i % 2 ? 0x7fe8ff : 0xffd23f, 0.35, 0.5, { x: Math.cos(a) * v, y: (Math.random() - 0.2) * 6, z: Math.sin(a) * v }); } }
@@ -574,7 +574,7 @@
     var was = Z.gauge[t]; Z.gauge[t] = Math.min(100, Z.gauge[t] + v);
     if (was < 100 && Z.gauge[t] >= 100) { readyFx(t); H.Net.send({ type: 'zfx', k: 'ready', t: t }); }
   }
-  function readyFx(t) { if (Z.team[me()] === t) { H.center('⚡ SUPER PRÊT — appuie sur R !'); H.sfx('riser'); setTimeout(function () { if (Z && H.centerText() === '⚡ SUPER PRÊT — appuie sur R !') H.center(''); }, 1800); } else H.toast('⚠ Les ' + TEAM[t].n + ' ont leur SUPER !'); }
+  function readyFx(t) { if (Z.team[me()] === t) { H.center('SUPER PRÊT — appuie sur R !'); H.sfx('riser'); setTimeout(function () { if (Z && H.centerText() === 'SUPER PRÊT — appuie sur R !') H.center(''); }, 1800); } else H.toast('Les ' + TEAM[t].n + ' ont leur SUPER !'); }
   function trySuper(id) {
     id = id || me(); var t = Z.team[id]; if (t == null || Z.gauge[t] < 100 || H.raceTime() < Z.rs) return false;
     var r = rigOf(id); if (!r || r.knocked > 0) return false;
@@ -594,7 +594,7 @@
     return true;
   }
   function superFx(kind, p, f, name) {
-    var S = SUPERS[kind]; H.adPop(S.n + '!!'); H.center('💥 ' + S.n + ' !' + (name ? ' — ' + name : '')); H.shake(0.8); H.sfx('airhorn'); H.sfx('explosion');
+    var S = SUPERS[kind]; H.adPop(S.n + '!!'); H.center('' + S.n + ' !' + (name ? ' — ' + name : '')); H.shake(0.8); H.sfx('airhorn'); H.sfx('explosion');
     setTimeout(function () { if (Z && H.centerText().indexOf(S.n) >= 0) H.center(''); }, 1600);
     var c = { x: p.x, y: p.y, z: p.z }, i, a, v;
     H.spawnRing(c, S.c); H.spawnRing({ x: c.x, y: c.y + 0.5, z: c.z }, 0xffffff); H.spawnPop(c, S.c);
@@ -627,7 +627,7 @@
     Z.ids.forEach(function (id) {
       var r = rigOf(id); if (!r || (r.hasPose && !r.hasPose())) return;
       var c = r.chestPosition(), h = r.headPosition(), f = Z.fxm[id];
-      if (!f) { f = Z.fxm[id] = { halo: new T.Mesh(new T.TorusGeometry(0.22, 0.03, 6, 22), new T.MeshBasicMaterial({ color: 0xffe066 })), skull: emoji('☠', 0.55) }; f.halo.rotation.x = Math.PI / 2; R.ctx.scene.add(f.halo); R.ctx.scene.add(f.skull); }
+      if (!f) { f = Z.fxm[id] = { halo: new T.Mesh(new T.TorusGeometry(0.22, 0.03, 6, 22), new T.MeshBasicMaterial({ color: 0xffe066 })), skull: emoji('MAUDIT', 0.55) }; f.halo.rotation.x = Math.PI / 2; R.ctx.scene.add(f.halo); R.ctx.scene.add(f.skull); }
       var bl = blessed(id), cu = hasSt(id, 'maudit');
       f.halo.visible = bl; if (bl) { f.halo.position.set(h.x, h.y + 0.42, h.z); f.halo.rotation.z = ts * 2; if (Math.random() < dt * 8) H.part({ x: c.x + (Math.random() - 0.5) * 0.6, y: c.y - 0.6, z: c.z + (Math.random() - 0.5) * 0.6 }, 0xffe066, 0.25, 0.8, { x: 0, y: 2.5, z: 0 }); }
       f.skull.visible = cu; if (cu) { f.skull.position.set(h.x, h.y + 0.75 + 0.08 * Math.sin(ts * 5), h.z); if (Math.random() < dt * 14) H.part({ x: c.x + (Math.random() - 0.5) * 0.5, y: c.y, z: c.z + (Math.random() - 0.5) * 0.5 }, Math.random() < 0.5 ? 0x6a1a9a : 0x15121a, 0.4, 0.9, { x: 0, y: 0.8, z: 0 }); }
@@ -676,7 +676,7 @@
             if (lead >= 0 && Math.random() < 0.4) {
               var cand = Z.ids.filter(function (id) { return Z.team[id] === lead && pos(id); });
               var v = cand[(Math.random() * cand.length) | 0];
-              if (v) { var vp = pos(v); boltFx(vp); H.Net.send({ type: 'zfx', k: 'bolt', p: [vp.x, vp.y, vp.z] }); setStatus(v, Math.random() < 0.5 ? 'elec' : 'maudit'); H.toast('🌩 COUP DE POUCE pour les ' + TEAM[1 - lead].n + ' : ' + H.esc(Z.R.names[v] || '?') + ' est foudroyé'); }
+              if (v) { var vp = pos(v); boltFx(vp); H.Net.send({ type: 'zfx', k: 'bolt', p: [vp.x, vp.y, vp.z] }); setStatus(v, Math.random() < 0.5 ? 'elec' : 'maudit'); H.toast('COUP DE POUCE pour les ' + TEAM[1 - lead].n + ' : ' + H.esc(Z.R.names[v] || '?') + ' est foudroyé'); }
             }
           }
         }
@@ -710,10 +710,10 @@
     var rl = roleOf(me()), mt = mates(me())[0], mr = mt ? roleOf(mt) : null, sup = SUPERS[SETS[Z.combo ? Z.combo[Z.team[me()]][0] : 0].k].n;
     var tc = TEAM[Z.team[me()] || 0];
     var S = [
-      ['🎯 LE BUT', 'Tu es chez les <b style="color:' + tc.css + '">' + tc.n + '</b>, en duo.<br>Reste <b>dans les cercles lumineux</b> : ta barre monte.<br>Barre pleine = manche gagnée. <b>3 manches = victoire.</b>'],
-      ['⚔️ TON PERSO : ' + rl.e + ' ' + rl.n, (Z.role[me()] === 1 ? 'Tu es le <b>SOUTIEN</b>.' : 'Tu es l\'<b>ATTAQUANT</b>.') + '<br><b>Clic ou F = attaquer</b>' + (rl.atk.t === 'shot' ? ' (tir automatique sur l\'ennemi devant toi)' : rl.atk.t === 'cone' ? ' (flammes de près)' : ' (corps à corps)') + '.<br><span style="color:#ff8a8a">' + (rl.w || '') + '</span>'],
-      ['🤝 TON POTE' + (mr ? ' : ' + mr.e + ' ' + mr.n : ''), 'Restez <b>proches</b> et dans les cercles :<br>ça remplit la <b>jauge SUPER</b> (sous le score).<br>Jauge pleine → <b>R</b> = ' + sup + ' 💥'],
-      ['⌨️ LES TOUCHES', '<b>ZQSD</b> bouger · <b>Espace</b> sauter<br><b>Clic / F</b> attaquer · <b>R</b> super<br><b>E</b> à côté du pote = vous échangez vos persos']
+      ['LE BUT', 'Tu es chez les <b style="color:' + tc.css + '">' + tc.n + '</b>, en duo.<br>Reste <b>dans les cercles lumineux</b> : ta barre monte.<br>Barre pleine = manche gagnée. <b>3 manches = victoire.</b>'],
+      ['TON PERSO : ' + rl.e + ' ' + rl.n, (Z.role[me()] === 1 ? 'Tu es le <b>SOUTIEN</b>.' : 'Tu es l\'<b>ATTAQUANT</b>.') + '<br><b>Clic ou F = attaquer</b>' + (rl.atk.t === 'shot' ? ' (tir automatique sur l\'ennemi devant toi)' : rl.atk.t === 'cone' ? ' (flammes de près)' : ' (corps à corps)') + '.<br><span style="color:#ff8a8a">' + (rl.w || '') + '</span>'],
+      ['TON POTE' + (mr ? ' : ' + mr.e + ' ' + mr.n : ''), 'Restez <b>proches</b> et dans les cercles :<br>ça remplit la <b>jauge SUPER</b> (sous le score).<br>Jauge pleine → <b>R</b> = ' + sup + ' '],
+      ['LES TOUCHES', '<b>ZQSD</b> bouger · <b>Espace</b> sauter<br><b>Clic / F</b> attaquer · <b>R</b> super<br><b>E</b> à côté du pote = vous échangez vos persos']
     ];
     var i = Math.min(S.length - 1, Math.floor((TUTO - left) / (TUTO - 2) * S.length)), sig = i + rl.k;
     if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = '<div class="zt1">' + S[i][0] + '</div><div class="zt2">' + S[i][1] + '</div><div class="zt3">' + S.map(function (_, k) { return k === i ? '●' : '○'; }).join(' ') + ' · début dans ' + Math.ceil(left) + ' s · <u>Entrée</u> pour passer</div>'; el.style.borderColor = tc.css; }

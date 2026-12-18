@@ -426,7 +426,7 @@
       var sub = '';
       if (x.r) {
         var nm = function (id) { return id && x.r.players[id] ? x.r.players[id].name : ''; };
-        sub = nm(x.c.a) && nm(x.c.b) ? nm(x.c.a) + '  ➜  ' + nm(x.c.b) : nm(x.c.a);
+        sub = nm(x.c.a) && nm(x.c.b) ? nm(x.c.a) + '  ->  ' + nm(x.c.b) : nm(x.c.a);
       }
       var slow = x.c.slow && Math.abs(rt - x.c.imp) < 0.45;
       if (slow && !slowNow) flash = 1;

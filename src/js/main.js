@@ -21,10 +21,10 @@
   var POWERS = {
     turbo: { name: 'Turbo', icon: '»', dur: 4 },
     saut: { name: 'Super saut', icon: '↑', dur: 6 },
-    muscle: { name: 'Hyper musclé', icon: '💪', dur: 8 },
+    muscle: { name: 'Hyper musclé', icon: '', dur: 8 },
     bouclier: { name: 'Bouclier', icon: '◆', dur: 6 },
-    onde: { name: 'Onde de choc', icon: '✸', dur: 0 },
-    meteore: { name: 'Météorite', icon: '☄', dur: 0 }
+    onde: { name: 'Onde de choc', icon: '', dur: 0 },
+    meteore: { name: 'Météorite', icon: '', dur: 0 }
   };
   var POWER_KEYS = Object.keys(POWERS);
   var PICK_RESPAWN = 8; // s
@@ -73,6 +73,7 @@
   var keys = {}, edges = {};
   var camYaw = Math.PI, camPitch = 0.32, camDist = 7;
   function pressEdge(k) { edges[k] = true; }
+  var sideTap = null; // a quick tap left/right just before punching aims the punch to that side
   window.addEventListener('keydown', function (e) {
     if (e.target && e.target.tagName === 'INPUT') return;
     if (!keys[e.code]) {
@@ -81,6 +82,8 @@
       if (e.code === 'KeyG') pressEdge('heavy');
       if (e.code === 'KeyE') pressEdge('power');
       if (e.code === 'KeyR') pressEdge('reset');
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') sideTap = { s: 1, t: performance.now() };
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') sideTap = { s: -1, t: performance.now() };
     }
     keys[e.code] = true;
     if (game.state === 'race' && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.code) >= 0) e.preventDefault();
@@ -178,7 +181,7 @@
   function lookList(k) { return k === 'skin' ? Rig.LOOK.skins.map(function (c, i) { return [i, 'Teinte ' + (i + 1)]; }) : Rig.LOOK[k]; }
   function drawCustom() {
     var L = me.look;
-    $('cOpts').innerHTML = '<button class="btn" data-pre="r" style="margin:0 0 8px;font-size:15px;padding:7px;background:linear-gradient(90deg,#ff2bd6,#3fe0ff)">🎲 Look au hasard</button>' + C_ROWS.map(function (r) {
+    $('cOpts').innerHTML = '<button class="btn" data-pre="r" style="margin:0 0 8px;font-size:15px;padding:7px;background:linear-gradient(90deg,#ff2bd6,#3fe0ff)">Look au hasard</button>' + C_ROWS.map(function (r) {
       var list = lookList(r[0]), cur = list.filter(function (x) { return x[0] === L[r[0]]; })[0];
       var h = '<div class="copt"><b>' + r[1] + '</b><button class="ar" data-k="' + r[0] + '" data-d="-1" aria-label="précédent">◀</button><span class="v">' +
         esc(cur ? cur[1] : '') + '</span><button class="ar" data-k="' + r[0] + '" data-d="1" aria-label="suivant">▶</button></div>';
@@ -236,7 +239,7 @@
     Net.offline(info); toLobby(); setTimeout(function () { hostStartRace(game.levelIdx || 0); }, 50);
   };
   function specLabel() { var R = game.race, bl = window.Bots ? Bots.list() : [], b = bl[R.specIdx || 0]; if (!b) return; var h = $('specHud'); h.style.display = 'block';
-    h.innerHTML = '👁 Tu regardes <b>' + esc(b.name) + '</b> — ' + b.P.e + ' ' + b.P.label + '<br><small>◀ ▶ ou 1-4 : changer de bot</small>'; }
+    h.innerHTML = 'Tu regardes <b>' + esc(b.name) + '</b> — ' + b.P.e + ' ' + b.P.label + '<br><small>◀ ▶ ou 1-4 : changer de bot</small>'; }
   document.addEventListener('keydown', function (e) {
     var R = game.race; if (!game.spec || !R || !R.botsInit) return; var n = Bots.list().length; if (!n) return;
     var i = R.specIdx || 0;
@@ -328,12 +331,12 @@
       var sz = L.size === 'petite' ? 'petite' : 'grande';
       if (sz !== lastSize) { lastSize = sz; head = '<div class="lvhead">' + (sz === 'petite' ? 'Courses courtes' : 'Grandes courses') + '</div>'; }
       return head + '<button data-i="' + i + '" class="' + (i === game.levelIdx ? 'sel' : '') + '"' + (canPick ? '' : ' disabled') + '>' +
-        (i + 1) + '. ' + esc(game.rhythmMode && L.rname ? '☁ ' + L.rname : L.name) + '<small>' + esc(game.rhythmMode && L.rdesc ? L.rdesc : L.description || '') + (b ? ' — record ' + fmt(b) : '') + '</small></button>';
+        (i + 1) + '. ' + esc(game.rhythmMode && L.rname ? '' + L.rname : L.name) + '<small>' + esc(game.rhythmMode && L.rdesc ? L.rdesc : L.description || '') + (b ? ' — record ' + fmt(b) : '') + '</small></button>';
     }).join('');
     $('targetBox').style.display = game.solo ? 'none' : 'block';
     $('levelList').style.display = $('lvLbl').style.display = game.zonesMode ? 'none' : ''; // combat: the arena is random
     [].forEach.call($('modeList').children, function (b) { b.classList.toggle('sel', +b.dataset.m === (game.zonesMode ? 2 : game.rhythmMode ? 1 : 0)); });
-    $('bMix').style.display = game.zonesMode ? 'block' : 'none'; $('bMix').classList.toggle('sel', !!game.zMix); $('bMix').textContent = game.zMix ? '🎲 Persos au hasard : OUI' : '🎲 Persos au hasard : NON';
+    $('bMix').style.display = game.zonesMode ? 'block' : 'none'; $('bMix').classList.toggle('sel', !!game.zMix); $('bMix').textContent = game.zMix ? 'Persos au hasard : OUI' : 'Persos au hasard : NON';
     $('targetList').innerHTML = TARGETS.map(function (T) {
       return '<button data-t="' + T[0] + '" class="' + (T[0] === game.target ? 'sel' : '') + '"' + (canPick ? '' : ' disabled') + '>' + T[1] + '<small>' + T[0] + ' pts</small></button>';
     }).join('');
@@ -343,7 +346,7 @@
       bs.style.display = 'block';
       var enough = game.solo || pl.length >= MIN_ONLINE;
       bs.disabled = !enough;
-      bs.textContent = enough ? (game.zonesMode ? '⚔️ Lancer le combat' : '▶ Lancer la course') : 'En attente d\'un 2e joueur…';
+      bs.textContent = enough ? (game.zonesMode ? 'Lancer le combat' : '▶ Lancer la course') : 'En attente d\'un 2e joueur…';
     } else {
       bs.style.display = 'none';
       if (!$('lobbyMsg').textContent) $('lobbyMsg').textContent = 'L\'hôte choisit le parcours et lance la course.';
@@ -808,7 +811,7 @@
 
 
   // ---------------- start puzzles (random): the whole crew solves it to open the gate ----------------
-  var PADS = [{ n: 'Rouge', s: '●', c: 0xd8432f }, { n: 'Bleu', s: '▲', c: 0x2f6fd8 }, { n: 'Jaune', s: '■', c: 0xe0b52a }, { n: 'Vert', s: '★', c: 0x3a9d55 }];
+  var PADS = [{ n: 'Rouge', s: '●', c: 0xd8432f }, { n: 'Bleu', s: '▲', c: 0x2f6fd8 }, { n: 'Jaune', s: '■', c: 0xe0b52a }, { n: 'Vert', s: '', c: 0x3a9d55 }];
   function choosePuzzle(nPlayers) {
     if (window.__forcePuzzle !== undefined) return window.__forcePuzzle;
     if (Math.random() < 0.5) return null; // half the time: straight into the race
@@ -866,7 +869,7 @@
     c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = 'bold 30px sans-serif';
     if (pz.solved) { c.fillStyle = '#5fe08a'; c.font = 'bold 64px sans-serif'; c.fillText('OUVERT !', 256, 150); pz.tex.needsUpdate = true; return; }
     if (pz.kind === 'qte') {
-      c.font = 'bold 46px sans-serif'; c.fillText('⚡ QTE !', 256, 70);
+      c.font = 'bold 46px sans-serif'; c.fillText('QTE !', 256, 70);
       c.font = '24px sans-serif'; c.fillStyle = '#c9c3b8'; c.fillText('Tapez les flèches à temps', 256, 112); c.fillText('La grille s\'ouvre quand TOUT LE MONDE a réussi', 256, 144);
       var nd = Object.keys(pz.done).length, nt = Math.max(1, pz.need || 1);
       c.fillStyle = '#5fe08a'; c.fillRect(56, 180, 400 * Math.min(1, nd / nt), 30); c.strokeStyle = '#fff'; c.lineWidth = 3; c.strokeRect(56, 180, 400, 30);
@@ -940,7 +943,7 @@
     var el = $('qte'), hud = $('puzHud');
     var racers = R.roster.filter(function (id) { return id === Net.id || Net.players.has(id); });
     pz.need = R.spec ? 0 : racers.length;
-    if (t < 0) { qteKey = null; el.style.display = 'none'; hud.style.display = 'block'; hud.innerHTML = '⚡ QTE au GO : tape les flèches (ou ZQSD/WASD) avant la fin du cercle'; return; }
+    if (t < 0) { qteKey = null; el.style.display = 'none'; hud.style.display = 'block'; hud.innerHTML = 'QTE au GO : tape les flèches (ou ZQSD/WASD) avant la fin du cercle'; return; }
     hud.style.display = 'block';
     pz.boardT = (pz.boardT || 0) - dt; if (pz.boardT <= 0) { pz.boardT = 0.2; drawBoard(pz, t); }
     if (!R.spec && !pz.qDone) {
@@ -953,10 +956,10 @@
       } else if (pz.qT > qteWin(pz)) { pz.q = 0; pz.fail = 0.9; sfx('beep'); }
       var u = Math.min(1, pz.qT / qteWin(pz)), html = '';
       pz.seq.forEach(function (s, i) { html += '<span class="' + (i < pz.q ? 'ok' : i === pz.q ? 'cur' : '') + '"' + (i === pz.q ? ' style="--u:' + (1 - u).toFixed(3) + '"' : '') + '>' + QK[s].s + '</span>'; });
-      el.innerHTML = (pz.fail > 0 ? '<div class="qf">RATÉ ! On reprend…</div>' : '<div class="qh">⚡ QTE — tape les flèches !</div>') + '<div class="qr">' + html + '</div>';
+      el.innerHTML = (pz.fail > 0 ? '<div class="qf">RATÉ ! On reprend…</div>' : '<div class="qh">QTE — tape les flèches !</div>') + '<div class="qr">' + html + '</div>';
       el.style.display = 'block';
       hud.innerHTML = 'QTE — réussis ta série pour ouvrir la grille';
-    } else { el.style.display = 'none'; hud.innerHTML = R.spec ? 'QTE en cours…' : '✔ Réussi ! On attend les autres (' + Object.keys(pz.done).length + '/' + pz.need + ')'; }
+    } else { el.style.display = 'none'; hud.innerHTML = R.spec ? 'QTE en cours…' : 'Réussi ! On attend les autres (' + Object.keys(pz.done).length + '/' + pz.need + ')'; }
     if (!(game.solo || Net.isHost)) return;
     if (raceTime() > 30) { solvePuzzle(true); return; }
     if (racers.every(function (id) { return pz.done[id]; })) solvePuzzle();
@@ -1033,7 +1036,7 @@
     var R = game.race; if (!R || R.mode !== 'race' || !a || !b || a === b) return;
     var h = R.hits[a] = R.hits[a] || {}; h[b] = (h[b] || 0) + 1;
     var r = rivalOf(a);
-    if (r && !R.rivalToasted[a]) { R.rivalToasted[a] = true; toast('Règlement de comptes en vue : ' + esc(R.names[a] || '?') + ' ➜ ' + esc(R.names[b] || '?')); }
+    if (r && !R.rivalToasted[a]) { R.rivalToasted[a] = true; toast('Règlement de comptes en vue : ' + esc(R.names[a] || '?') + ' -> ' + esc(R.names[b] || '?')); }
   }
   function rivalOf(a) {
     var h = game.race.hits[a]; if (!h) return null;
@@ -1310,7 +1313,7 @@
       if (!tgt) { flashNote('Personne devant… la météorite se perd'); return; }
       var mm = { type: 'meteor', to: tgt, at: t + 2.6 };
       Net.send(mm); spawnMeteor(Net.id, mm);
-      flashNote('☄ Météorite sur ' + (R.names[tgt] || '?') + ' !');
+      flashNote('Météorite sur ' + (R.names[tgt] || '?') + ' !');
     } else if (p === 'onde') {
       R.ondeT = 0.5; R.ondeY = R.rig.position().y; Net.send({ type: 'fx', pow: 'onde', charge: 1 });
       flashNote('Onde de choc…');
@@ -1358,7 +1361,7 @@
     if (R.mode === 'ring' || R.mode === 'zones') return; // ring and Duo Choc use their own attack systems
     var bat = R.batT > 0 && R.batT < Rig.SWING_T * 0.75;
     if (rig.punchT <= -0.06 && !bat) { R.punchHit = {}; return; }
-    var f = rig.forward();
+    var f = bat ? rig.forward() : rig.punchDir();
     var fist = rig.fistPosition();
     if (bat) { var hp2 = rig.handsPosition(); fist = { x: hp2.x + f.x * 0.7, y: hp2.y - 0.1, z: hp2.z + f.z * 0.7 }; }
     var reach = bat ? 1.15 : 0.62;
@@ -1419,7 +1422,7 @@
     batte: { name: 'Batte de baseball', icon: 'BAT', uses: 5, cd: 0.9 },
     taser: { name: 'Taser', icon: 'ϟ', uses: 3, cd: 2.5 },
     bombe: { name: 'Bombe téléguidée', icon: 'RC', uses: 1, cd: 0 },
-    grappin: { name: 'Grappin', icon: '⚓', uses: 4, cd: 1.8 }
+    grappin: { name: 'Grappin', icon: '', uses: 4, cd: 1.8 }
   };
   var WPICK_RESPAWN = 10;
   var hookRay = new THREE.Raycaster();
@@ -1859,7 +1862,7 @@
     }
     var w = R.wtf; if (!w) return;
     if (t >= w.until) { endWtf(); return; }
-    if (t < w.at) { $('center').textContent = '⚠ ' + WTF[w.kind].name; return; }
+    if (t < w.at) { $('center').textContent = '' + WTF[w.kind].name; return; }
     if (!w.started) {
       w.started = true; sfx('power'); R.shake = 0.25;
       $('center').textContent = WTF[w.kind].name + ' !'; setTimeout(function () { if ($('center').textContent.indexOf('!') > 0) $('center').textContent = ''; }, 1600);
@@ -1945,7 +1948,7 @@
   // jump or punch right on the beat during a drop: speed boost up to x3.
   // Any off-beat press dirties the current beat (no boost on it); spamming (2+ misses quickly) slows you down.
   window.__rhythmZone = function (t) { return rhythmZone(t); };
-  window.__botWings = function (b) { toast('🪽 ' + esc(b.name) + ' a eu les ailes !'); sfx('wow'); spawnRing(b.rig.chestPosition(), 0xffffff); };
+  window.__botWings = function (b) { toast('' + esc(b.name) + ' a eu les ailes !'); sfx('wow'); spawnRing(b.rig.chestPosition(), 0xffffff); };
   function beatAction() {
     return; // rhythm mode: no beat mechanic any more (speed + boost pads + slipstream instead)
     var R = game.race, t = raceTime(); if (!R || R.mode !== 'race' || !R.rhythm || t < 0.3 || R.finished) return;
@@ -2024,7 +2027,7 @@
       if (rg._draftB > t && Math.random() < dt * 25) part({ x: p.x, y: p.y - 0.2, z: p.z }, 0x3fe0ff, 0.5, 0.3, { x: -v.x * 0.3, y: 0.5, z: -v.z * 0.3 });
     });
     var me = R.rig, el = $('draft');
-    if (el) { var c = me._draftC || 0, on = me._draftB > t; el.style.display = (c > 0.05 || on) && !R.spec ? 'block' : 'none'; el.firstChild.textContent = on ? '💨 TURBO !' : '💨 ASPIRATION'; el.lastChild.firstChild.style.width = (on ? 100 : Math.min(100, c / 1.3 * 100)) + '%'; }
+    if (el) { var c = me._draftC || 0, on = me._draftB > t; el.style.display = (c > 0.05 || on) && !R.spec ? 'block' : 'none'; el.firstChild.textContent = on ? 'TURBO !' : 'ASPIRATION'; el.lastChild.firstChild.style.width = (on ? 100 : Math.min(100, c / 1.3 * 100)) + '%'; }
   }
   function trailFor(id) {
     var R = game.race, tr = R.trails[id]; if (tr) return tr;
@@ -2073,8 +2076,8 @@
     [rock, glow, mark].forEach(function (o) { R.ctx.scene.add(o); });
     R.meteors.push({ to: m.to, at: m.at, t0: raceTime(), rock: rock, glow: glow, mark: mark, lock: null, from: from });
     sfx('power');
-    if (m.to === Net.id) { toast('☄ ' + esc(R.names[from] || '?') + ' t\'envoie une MÉTÉORITE ! Bouge !'); R.shake = 0.2; }
-    else toast('☄ Météorite sur ' + esc(R.names[m.to] || '?') + ' !');
+    if (m.to === Net.id) { toast('' + esc(R.names[from] || '?') + ' t\'envoie une MÉTÉORITE ! Bouge !'); R.shake = 0.2; }
+    else toast('Météorite sur ' + esc(R.names[m.to] || '?') + ' !');
   }
   window.__meteorSelf = function () { spawnMeteor(Net.id, { to: Net.id, at: raceTime() + 2.6 }); };
   function updateMeteors(dt, t) {
@@ -2088,7 +2091,7 @@
         if (M.prev) { var vx = (q.x - M.prev.x) / Math.max(dt, 1e-3), vz = (q.z - M.prev.z) / Math.max(dt, 1e-3); M.vx = (M.vx || 0) * 0.8 + vx * 0.2; M.vz = (M.vz || 0) * 0.8 + vz * 0.2; }
         M.prev = { x: q.x, z: q.z };
         M.lock = { x: q.x + (M.vx || 0) * 0.65, y: q.y - 0.9, z: q.z + (M.vz || 0) * 0.65 };
-      } else if (!M.locked && M.lock) { M.locked = true; M.mark.material.color.setHex(0xffffff); if (M.to === Net.id) flashNote('☄ ÉCARTE-TOI SUR LE CÔTÉ !'); }
+      } else if (!M.locked && M.lock) { M.locked = true; M.mark.material.color.setHex(0xffffff); if (M.to === Net.id) flashNote('ÉCARTE-TOI SUR LE CÔTÉ !'); }
       var L = M.lock; if (!L) { left = -1; L = { x: 0, y: 0, z: 0 }; }
       var k = Math.max(0, Math.min(1, 1 - left / Math.max(0.1, M.at - M.t0)));
       var h = 70 * (1 - k * k), sx = 30 * (1 - k);
@@ -2107,7 +2110,7 @@
         if (d < 3.1 && Math.abs(me.y - L.y) < 4 && !R.rig.mods.shield) {
           var inv = 1 / Math.max(d, 0.4);
           R.rig.applyHit({ x: dx * inv * 9, y: 13, z: dz * inv * 9 }, 2.6);
-          flashNote('☄ ÉCRASÉ PAR UNE MÉTÉORITE !'); sfx('knock');
+          flashNote('ÉCRASÉ PAR UNE MÉTÉORITE !'); sfx('knock');
           rev('hit', { a: M.from, b: Net.id, kind: 'boom' });
         }
       }
@@ -2399,10 +2402,10 @@
     saut: ['et si je sautais TRÈS haut ?', 'test de collision avec le ciel'],
     meteor: ['je teste la gravité', 'METEOR MODE, pour voir', 'est-ce que je peux sortir de la map ?'],
     onde: ['onde de choc, désolé pas désolé', 'tout le monde recule'],
-    rain: ['météorite sur toi, juste pour tester', 'regarde en l\'air 👀'],
+    rain: ['météorite sur toi, juste pour tester', 'regarde en l\'air '],
     wings: ['j\'ai des ailes maintenant', 'mode oiseau activé']
   };
-  function claudeSay(k) { var a = CLAUDE_LINES[k]; toast('<b style="color:#d97757">Claude 🤖</b> : « ' + a[(Math.random() * a.length) | 0] + ' »'); }
+  function claudeSay(k) { var a = CLAUDE_LINES[k]; toast('<b style="color:#d97757">Claude </b> : « ' + a[(Math.random() * a.length) | 0] + ' »'); }
   function testChaos(dt) {
     var R = game.race, t = raceTime(), b = Bots.list()[0]; if (!b || t < 3) return;
     if (b.modsUntil && t > b.modsUntil) { b.rig.mods.speed = b.baseSpeed || 1; b.rig.mods.jump = 1; b.modsUntil = 0; }
@@ -2438,10 +2441,10 @@
     if (R && game.test && R.botsInit) testChaos(frameDt);
     if (R && game.solo && R.mode === 'race' && !R.botsInit && window.Bots && R.lvl && (R.lvl.route || R.lvl.checkpoints)) { // solo: 3 bot rivals
       R.botsInit = true; R.spec = !!game.spec; R.specIdx = 0;
-      (function (list) { list.forEach(function (b) { b.baseSpeed = (R.rhythm ? 1.22 : 0.85) * (b.P.spd || 1); b.rig.mods.speed = b.baseSpeed; }); })(Bots.spawn(R, R.spec ? 4 : 3, game.test ? { seed: R.seed || 1, names: ['Claude 🤖'], colors: [0xd97757] } : { seed: R.seed || 1 })); Bots.list().forEach(function (b) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; });
+      (function (list) { list.forEach(function (b) { b.baseSpeed = (R.rhythm ? 1.22 : 0.85) * (b.P.spd || 1); b.rig.mods.speed = b.baseSpeed; }); })(Bots.spawn(R, R.spec ? 4 : 3, game.test ? { seed: R.seed || 1, names: ['Claude '], colors: [0xd97757] } : { seed: R.seed || 1 })); Bots.list().forEach(function (b) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; });
       toast(Bots.list().map(function (b) { return b.P.e + ' ' + esc(b.name.replace(/ \S+$/, '')) + ' : ' + b.P.label; }).join(' · '));
       if (R.spec) { R.rig.setVisible(false); specLabel(); }
-      window.__botHitBot = function (a, r2) { sfx('hit'); spawnPop(r2.chestPosition(), 0xffffff); if (Math.random() < 0.3) toast(esc(a.name) + ' distribue des patates 🥊'); };
+      window.__botHitBot = function (a, r2) { sfx('hit'); spawnPop(r2.chestPosition(), 0xffffff); if (Math.random() < 0.3) toast(esc(a.name) + ' distribue des patates '); };
       R.onBotFinish = function (b, t) { R.finishTimes[b.id] = t; toast(esc(b.name) + ' a fini ! ' + fmt(t)); };
       window.__botHitMe = function (b, v) {
         if (!R.rig || R.rig.mods.shield || R.finished) return;
@@ -2481,6 +2484,7 @@
       else if (edges.power) startAttack('special');
       edges.punch = false; edges.power = false;
     }
+    if (edges.punch && sideTap && performance.now() - sideTap.t < 350) { R.rig.punchSide = sideTap.s; sideTap = null; }
     var inp = { moveX: mx, moveZ: mz, jump: !!edges.jump, jumpHeld: !!keys.Space, punch: !!edges.punch, grab: !!(keys.KeyG || mouseGrab) };
     if (game.race) game.race.inpJumpHeld = inp.jumpHeld;
     if (R.mode === 'ring') inp.grab = false;
@@ -2569,7 +2573,7 @@
     updateWeapons(frameDt, t, preStart);
     if (R.mode === 'ring' && isFighter(Net.id)) stepFight(frameDt);
     // rig events -> sfx
-    R.rig.events.forEach(function (e) { sfx(e); }); R.rig.events.length = 0;
+    R.rig.events.forEach(function (e) { if (e === 'walljump') { sfx('whoosh'); sfx('jump'); var wp = R.rig.chestPosition(); spawnRing(wp, 0x3fe0ff); spawnText({ x: wp.x, y: wp.y + 0.8, z: wp.z }, 'WALL JUMP', '#3fe0ff'); } else if (e === 'roll') { sfx('whoosh'); var rp = R.rig.position(); for (var ri = 0; ri < 10; ri++) part({ x: rp.x, y: rp.y - 0.8, z: rp.z }, 0xd8d0c0, 0.35, 0.5, { x: (Math.random() - 0.5) * 4, y: 1 + Math.random() * 2, z: (Math.random() - 0.5) * 4 }); } else sfx(e); }); R.rig.events.length = 0;
 
     // sync meshes
     var ts = performance.now() / 1000;
@@ -2679,7 +2683,7 @@
       $('rank').innerHTML = myRank + '<small>' + (myRank === 1 ? 'er' : 'e') + '/' + standings.length + '</small>';
       $('board').innerHTML = standings.map(function (s, i) {
         var p = Net.players.get(s.id);
-        return '<div style="color:' + hex(p ? p.color : 0xffffff) + ';text-shadow:0 2px 0 rgba(0,0,0,.6)">' + (i + 1) + '. ' + esc(R.names[s.id] || '?') + (s.ft != null ? ' ✔' : '') + '</div>';
+        return '<div style="color:' + hex(p ? p.color : 0xffffff) + ';text-shadow:0 2px 0 rgba(0,0,0,.6)">' + (i + 1) + '. ' + esc(R.names[s.id] || '?') + (s.ft != null ? ' ' : '') + '</div>';
       }).join('');
     } else {
       var best = load('best', {})[R.L.id];

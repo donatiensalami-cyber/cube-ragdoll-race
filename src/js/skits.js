@@ -103,9 +103,9 @@
         var A = S.cast[0], B = S.cast[1], a, b = P(0.6, 0, Math.PI);
         if (t < 1.6) { a = FP.walkPose(-3 + t * 2.2, 0.3, Math.PI / 2, t * 1.8); b.j.lArmR = [-1.3, 0, 0]; b.j.uArmR = [-0.5, 0, -0.2]; cap('', '« Tranquille… »'); }
         else if (t < 2.2) { a = P(0.5, 0.3, Math.PI / 2); a.pitch = 0.3; b = P(0.75, 0, Math.PI); b.roll = 0.3; if (!S.hit) { S.hit = true; sfx('knock'); S.shake = 0.25; } cap('BAM.', ''); }
-        else if (t < 3.8) { a = P(0.1, 0.4, Math.PI / 2); b = P(1.0, 0, -Math.PI / 2 - 0.2); b.j.uArmL = [-2.2, 0, 0.4]; b.j.uArmR = [-2.2, 0, -0.4]; b.j.lArmL = [-1.2, 0, 0]; b.j.lArmR = [-1.2, 0, 0]; b.pitch = 0.15; cap('😡', B.name + ' : « Wesh ?! »'); }
+        else if (t < 3.8) { a = P(0.1, 0.4, Math.PI / 2); b = P(1.0, 0, -Math.PI / 2 - 0.2); b.j.uArmL = [-2.2, 0, 0.4]; b.j.uArmR = [-2.2, 0, -0.4]; b.j.lArmL = [-1.2, 0, 0]; b.j.lArmR = [-1.2, 0, 0]; b.pitch = 0.15; cap('', B.name + ' : « Wesh ?! »'); }
         else { a = P(0.1, 0.4, Math.PI / 2); var bow = 0.5 + 0.15 * Math.sin(t * 6); a.pitch = bow; a.j.uArmL = [-1.2, 0.5, 0.6]; a.j.uArmR = [-1.2, -0.5, -0.6]; a.j.lArmL = [-1.0, 0, 0]; a.j.lArmR = [-1.0, 0, 0];
-          b = P(1.0, 0, -Math.PI / 2 - 0.2); b.j.uArmL[2] = 0.5; b.j.uArmR[2] = -0.5; cap('NON WALLAH PARDON 🙏', A.name + ' : « Non wallah pardon, pardon… »'); }
+          b = P(1.0, 0, -Math.PI / 2 - 0.2); b.j.uArmL[2] = 0.5; b.j.uArmR[2] = -0.5; cap('NON WALLAH PARDON ', A.name + ' : « Non wallah pardon, pardon… »'); }
         S.solveTo(0, a); S.solveTo(1, b); S.camTo(-0.5, 1.5, 5, 0.3, 1.1, 0);
       } },
     { name: 'bills', dur: 7.6, setup: function () { S.bills = bills(S.scene); },
@@ -117,7 +117,7 @@
           a.j.head = [-0.35, 0.25 * Math.sin(t * 2), 0];
           S.bills.forEach(function (m) { m.visible = true; m.position.y -= 0.03 + m.userData.s * 0.01; m.rotation.x += 0.05; m.rotation.z += 0.03 * m.userData.s; if (m.position.y < 0) m.position.y = 7; });
           if (!S.beeped && t > 5.0) { S.beeped = true; sfx('beep', { vol: 1.3, rate: 1.6 }); }
-          cap('MES BILLS 💸', A.name + ' : « …and I be thinking about these <span class="bleep">███████</span> bills »');
+          cap('MES BILLS ', A.name + ' : « …and I be thinking about these <span class="bleep">███████</span> bills »');
           S.camTo(0, 2.2, 5.6, 0, 1.6, 0.4);
         }
         S.solveTo(0, a); S.solveTo(1, b);
@@ -152,7 +152,7 @@
           a.j.uArmL = [-0.8 + 0.7 * h, 0, 0.1]; a.j.uArmR = [-0.8 + 0.7 * (1 - h), 0, -0.1]; a.j.head = [0.4, 0, 0]; }
         if (t > 1.2 && Math.floor(t * 7 / Math.PI) !== S.k) { S.k = Math.floor(t * 7 / Math.PI); sfx('land', { vol: 0.6 }); }
         b.j.uArmR = [-1.9, 0.3, -0.3]; b.j.lArmR = [-2.0, 0, 0]; b.roll = 0.1 * Math.sin(t * 6); // B laughs behind his hand
-        cap(t < 1.2 ? '' : 'IL A LE SEUM 😤', t < 1.2 ? '« 2e à 0,3 seconde… »' : B.name + ' : « Mskn il a trop le seum 😭 »');
+        cap(t < 1.2 ? '' : 'IL A LE SEUM ', t < 1.2 ? '« 2e à 0,3 seconde… »' : B.name + ' : « Mskn il a trop le seum »');
         S.solveTo(0, a); S.solveTo(1, b); S.camTo(0.8, 1.3, 3.8, 0.5, 0.8, 0);
       } },
     { name: 'pls', dur: 6.0,
@@ -160,7 +160,7 @@
         var A = S.cast[0], B = S.cast[1], a = P(-0.8, 0, Math.PI / 2), b;
         if (t < 1.4) { b = P(0.6, 0, -Math.PI / 2); a.j.uArmR = [-1.4 * FP.ease(Math.min(1, t / 1.2)), 0, -0.1]; cap('', '*pichenette*'); }
         else { b = P(1.3, 0, 0); b.y = 0.22; b.roll = Math.PI / 2; b.j.thighL = [-1.4, 0, 0]; b.j.shinL = [1.6, 0, 0]; b.j.uArmL = [-1.6, 0, 0]; b.j.lArmL = [-1.8, 0, 0]; b.j.head = [0, 0, 0.3];
-          if (!S.hit) { S.hit = true; sfx('knock'); S.shake = 0.3; } cap('EN PLS 💀', A.name + ' : « Frérot t\'es en PLS pour une pichenette ? »'); }
+          if (!S.hit) { S.hit = true; sfx('knock'); S.shake = 0.3; } cap('EN PLS ', A.name + ' : « Frérot t\'es en PLS pour une pichenette ? »'); }
         S.solveTo(0, a); S.solveTo(1, b); S.camTo(0.3, 1.6, 4.4, 0.4, 0.7, 0);
       } },
     { name: 'askip', dur: 6.4,
@@ -168,7 +168,7 @@
         var A = S.cast[0], B = S.cast[1], a = P(-0.35, 0, Math.PI / 2 - 0.2), b = P(0.35, 0, -Math.PI / 2);
         a.pitch = 0.2; a.j.uArmR = [-1.5, 0.6, -0.2]; a.j.lArmR = [-1.6, 0, 0]; a.j.head = [0.1, -0.2, 0];
         if (t > 3) { b.j.uArmL = [-2.3, 0, 0.3]; b.j.uArmR = [-2.3, 0, -0.3]; b.j.lArmL = [-1.8, 0, 0]; b.j.lArmR = [-1.8, 0, 0]; b.pitch = -0.2; b.j.head = [-0.3, 0, 0]; }
-        cap(t < 3 ? 'ASKIP… 🤫' : 'NAN T\'ES SÉRIEUX ?!', t < 3 ? A.name + ' : « Askip le 1er il a pris le raccourci… »' : B.name + ' : « Askip ?? C\'est validé par qui ?? »');
+        cap(t < 3 ? 'ASKIP… ' : 'NAN T\'ES SÉRIEUX ?!', t < 3 ? A.name + ' : « Askip le 1er il a pris le raccourci… »' : B.name + ' : « Askip ?? C\'est validé par qui ?? »');
         S.solveTo(0, a); S.solveTo(1, b); S.camTo(0, 1.5, 2.8, 0, 1.4, 0);
       } },
     { name: 'ratio', dur: 6.0,
@@ -186,7 +186,7 @@
         var a = P(-0.7, 0, 0), b = P(0.7, 0, 0);
         [a, b].forEach(function (p, i) { if (i === 1 && t < 2.5) return; p.j.uArmL = [sq[0], 0, 0.15]; p.j.lArmL = [sq[1], 0, 0]; p.j.uArmR = [sq[1], 0, -0.15]; p.j.lArmR = [sq[0], 0, 0]; p.yaw = (st % 2 ? 0.3 : -0.3); });
         if (st !== S.k) { S.k = st; sfx('click'); }
-        cap(t < 2.5 ? 'C\'EST CARRÉ 🟩' : 'CARRÉ DANS L\'AXE', t < 2.5 ? A.name + ' : « Le run ? C\'est carré. »' : B.name + ' : « Carré carré. »');
+        cap(t < 2.5 ? 'C\'EST CARRÉ ' : 'CARRÉ DANS L\'AXE', t < 2.5 ? A.name + ' : « Le run ? C\'est carré. »' : B.name + ' : « Carré carré. »');
         S.solveTo(0, a); S.solveTo(1, b); S.camTo(0, 1.5, 4.4, 0, 1.2, 0);
       } }
   ];

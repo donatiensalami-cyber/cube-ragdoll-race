@@ -419,7 +419,7 @@
       bodies: bodies, meshes: vis.meshes, totalMass: totalMass,
       yaw: 0, grounded: false, knocked: 0, onIce: false,
       mods: { speed: 1, jump: 1, shield: false, power: 1 },
-      punchT: 0, punchArm: 'R', cyc: 0, airT: 0, coyote: 0, jumpBuf: 0, jumpHoldT: 0, groundBody: null, groundDist: 9,
+      ROLL_T: 0.5, rollT: 0, punchT: 0, punchArm: 'R', cyc: 0, airT: 0, coyote: 0, jumpBuf: 0, jumpHoldT: 0, groundBody: null, groundDist: 9,
       landT: 0, events: [], swingT: -1, twoHand: null, faceYaw: null,
       grab: null,       // { target: fn -> {x,y,z} } while I hold someone
       grabbedBy: null,  // fn -> {x,y,z} while someone holds me
@@ -472,7 +472,8 @@
     rig.windT = 0;
     rig.punch = function (wind) {
       if (rig.punchT > -0.08 || rig.windT > 0 || rig.knocked > 0) return false;
-      rig.punchArm = rig.punchArm === 'L' ? 'R' : 'L';
+      rig.punchArm = rig.punchSide > 0 ? 'L' : rig.punchSide < 0 ? 'R' : (rig.punchArm === 'L' ? 'R' : 'L'); // side punch: the arm on that side
+      rig.punchOff = (rig.punchSide || 0) * 1.05; rig.punchSide = 0;
       rig.windT = wind == null ? 0.17 : wind;
       rig.events.push('windup');
       if (rig.windT <= 0) strike();
@@ -481,8 +482,8 @@
     function strike() {
       rig.windT = 0;
       rig.punchT = 0.22;
-      var f = rig.forward();
-      var lunge = rig.grounded ? 1.6 : 0.8;
+      var f = rig.punchDir();
+      var lunge = rig.grounded ? (rig.punchOff ? 0.6 : 1.6) : 0.8; // a side shove barely moves you off your line
       rig.addVel(new CANNON.Vec3(f.x * lunge, 0, f.z * lunge));
       var la = bodies[rig.punchArm === 'L' ? P.lArmL : P.lArmR], ua = bodies[rig.punchArm === 'L' ? P.uArmL : P.uArmR];
       la.velocity.vadd(new CANNON.Vec3(f.x * 14, 5, f.z * 14), la.velocity);
@@ -501,6 +502,7 @@
     rig.chestPosition = function () { return bodies[P.torso].position; };
     rig.velocity = function () { return bodies[P.torso].velocity; };
     rig.forward = function () { return { x: Math.sin(rig.yaw), y: 0, z: Math.cos(rig.yaw) }; };
+    rig.punchDir = function () { var a = rig.yaw + (rig.punchT > -0.3 ? rig.punchOff || 0 : 0); return { x: Math.sin(a), y: 0, z: Math.cos(a) }; };
     rig.partPosition = function (i) { return bodies[i].position; };
 
     rig.respawn = function (pos, yaw) {
@@ -570,6 +572,7 @@
 
     rig.climb = null; rig.climbCd = 0; rig.ladders = []; rig.upperT = 0; rig.flinchT = 0; rig.blockPose = false;
     var cRes = new CANNON.RaycastResult(), cFrom = new CANNON.Vec3(), cTo = new CANNON.Vec3();
+    rig._cast = function (a, b, c, d, e, f) { return cast(a, b, c, d, e, f); };
     function cast(x0, y0, z0, x1, y1, z1) {
       cFrom.set(x0, y0, z0); cTo.set(x1, y1, z1); cRes.reset();
       world.raycastClosest(cFrom, cTo, { collisionFilterMask: 1, skipBackfaces: true }, cRes);
@@ -610,7 +613,14 @@
       var gvy = rig.groundBody && rig.groundBody.type === CANNON.Body.KINEMATIC ? rig.groundBody.velocity.y : 0;
       rig.grounded = rig.groundDist < HOVER_H + 0.32 && rig.airT <= 0 && v.y - gvy < 2.0;
       if (rig.grounded) rig.coyote = 0.1; else rig.coyote -= dt;
-      if (!wasGrounded && rig.grounded) { rig.events.push('land'); rig.landT = 0.14; }
+      if (!rig.grounded) rig.minVy = Math.min(rig.minVy || 0, v.y);
+      if (!wasGrounded && rig.grounded) {
+        rig.events.push('land'); rig.landT = 0.14;
+        var hsl = Math.sqrt(v.x * v.x + v.z * v.z);
+        if (!(rig.knocked > 0) && ((rig.minVy || 0) < -8.5 || ((rig.minVy || 0) < -5.5 && hsl > 5))) { rig.rollT = rig.ROLL_T; rig.events.push('roll'); var fr = rig.forward(); rig.addVel(new CANNON.Vec3(fr.x * 1.5, 0, fr.z * 1.5)); }
+        rig.minVy = 0; rig.wjN = 0;
+      }
+      rig.rollT = Math.max(0, (rig.rollT || 0) - dt); rig.wjCd = (rig.wjCd || 0) - dt;
       rig.airT -= dt; rig.punchT -= dt; rig.landT -= dt; rig.upperT -= dt; rig.flinchT -= dt;
       if (rig.windT > 0) { if (rig.knocked > 0) rig.windT = 0; else { rig.windT -= dt; if (rig.windT <= 0) strike(); } }
       // press buffered 0.2 s; holding Space also re-jumps the instant you land (bunny hop)
@@ -695,7 +705,12 @@
       }
 
       // ----- locomotion -----
-      var speed = 8.5 * rig.mods.speed * (rig.grabbedBy ? 0.45 : rig.grab ? 0.6 : 1);
+      // gradual acceleration: you start at a jog and build up to full speed over ~1.6 s of running
+      var hs0 = Math.sqrt(v.x * v.x + v.z * v.z);
+      if (mlen > 0.1 && rig.grounded) rig.ramp = Math.min(1, (rig.ramp || 0) + dt / 1.6);
+      else if (mlen <= 0.1) rig.ramp = Math.max(0, (rig.ramp || 0) - dt * 2.5);
+      if (hs0 < 1.5 && rig.grounded) rig.ramp = Math.min(rig.ramp || 0, 0.25 + hs0 * 0.2);
+      var speed = 8.5 * rig.mods.speed * (0.5 + 0.5 * (rig.ramp || 0)) * (rig.grabbedBy ? 0.45 : rig.grab ? 0.6 : 1);
       var gv = gb && gb.type === CANNON.Body.KINEMATIC ? gb.velocity : null;
       var tvx = mx * speed + (gv && rig.grounded ? gv.x : 0);
       var tvz = mz * speed + (gv && rig.grounded ? gv.z : 0);
@@ -723,7 +738,7 @@
       var ay = 0;
       if (rig.grounded) {
         // runs a bit crouched, bounces twice per cycle (once per step), dips on landing
-        var target = HOVER_H - 0.11 * sprint + 0.035 * sprint * Math.cos(ph * 2) - (rig.landT > 0 ? 0.14 * rig.landT / 0.14 : 0);
+        var target = HOVER_H - 0.11 * sprint + 0.035 * sprint * Math.cos(ph * 2) - (rig.landT > 0 ? 0.14 * rig.landT / 0.14 : 0) - (rig.rollT > 0 ? 0.28 : 0);
         if (!freq) target -= 0.012 * (1 + Math.sin(t * 2.4)); // breathing
         var rel = v.y - (gv ? gv.y : 0);
         ay = G + 600 * (target - rig.groundDist) - 45 * rel;
@@ -748,6 +763,21 @@
         rig.airT = 0.15; rig.coyote = 0; rig.jumpBuf = 0; rig.grounded = false; rig.jumpHoldT = 0.2;
         bodies[P.torso].angularVelocity.x -= 1.5; // little forward tuck
         rig.events.push('jump');
+      }
+      // wall jump: in the air next to a wall, jump = kick off it (up and away), up to 3 in a row before touching the ground
+      if (rig.jumpBuf > 0 && !rig.grounded && rig.coyote <= 0 && !rig.climb && rig.wjCd <= 0 && (rig.wjN || 0) < 3 && !(rig.knocked > 0)) {
+        var pw = bodies[P.pelvis].position, fw = rig.forward(), dirs = [[fw.x, fw.z], [fw.z, -fw.x], [-fw.z, fw.x], [-fw.x, -fw.z]], wh = null;
+        for (var wi = 0; wi < 4 && !wh; wi++) { var hh = cast(pw.x, pw.y + 0.3, pw.z, pw.x + dirs[wi][0] * 0.8, pw.y + 0.3, pw.z + dirs[wi][1] * 0.8); if (hh && Math.abs(hh.hitNormalWorld.y) < 0.4) wh = hh; }
+        if (wh) {
+          var nx = wh.hitNormalWorld.x, nz = wh.hitNormalWorld.z, nl = Math.sqrt(nx * nx + nz * nz) || 1; nx /= nl; nz /= nl;
+          var vn = v.x * nx + v.z * nz, tx = (v.x - vn * nx) * 0.85, tz = (v.z - vn * nz) * 0.85;
+          var outV = 5.5, upV = 8 * Math.sqrt(rig.mods.jump);
+          rig.addVel(new CANNON.Vec3(tx + nx * outV - v.x, upV - v.y, tz + nz * outV - v.z));
+          rig.yaw = Math.atan2(tx + nx * outV, tz + nz * outV); rig.faceLock = 0.35;
+          rig.wjCd = 0.28; rig.wjN = (rig.wjN || 0) + 1; rig.jumpBuf = 0; rig.jumpHoldT = 0.15; rig.minVy = 0;
+          bodies[P.torso].angularVelocity.y += (wi === 1 ? 8 : -8);
+          rig.events.push('walljump');
+        }
       }
       // holding jump extends it (variable height): extra lift during the first 0.22 s
       if (!rig.grounded && rig.jumpHoldT > 0) {
@@ -841,7 +871,7 @@
         drive(wl ? P.lArmL : P.lArmR, qw.mult(qX(CANNON, -1.2)), 800, 28);
         drive(wl ? P.uArmR : P.uArmL, qy.mult(qX(CANNON, -0.9)), 300, 20); drive(wl ? P.lArmR : P.lArmL, qy.mult(qX(CANNON, -2.3)), 250, 18);
       } else if (rig.punchT > 0) {
-        var qp = qy.mult(qX(CANNON, -Math.PI / 2));
+        var qp = (rig.punchOff ? qYaw(CANNON, rig.yaw + rig.punchOff) : qy).mult(qX(CANNON, -Math.PI / 2));
         var qg = qy.mult(qX(CANNON, -1.1)), qgl = qy.mult(qX(CANNON, -2.4));
         var jabL = rig.punchArm === 'L';
         drive(jabL ? P.uArmL : P.uArmR, qp, 1100, 32); drive(jabL ? P.lArmL : P.lArmR, qp, 1100, 32);
@@ -1002,6 +1032,12 @@
       for (var i = 0; i < bodies.length; i++) {
         vis.meshes[i].position.copy(bodies[i].position);
         vis.meshes[i].quaternion.copy(bodies[i].quaternion);
+      }
+      if (rig.rollT > 0) { // forward roll: spin the whole body once around the pelvis (physics keeps the run going)
+        var u = 1 - rig.rollT / rig.ROLL_T, ang = (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2) * Math.PI * 2;
+        var fr = rig.forward(), ax = new THREE.Vector3(fr.z, 0, -fr.x), rq = new THREE.Quaternion().setFromAxisAngle(ax, ang);
+        var pv = bodies[P.pelvis].position, piv = new THREE.Vector3(pv.x, pv.y + 0.15, pv.z), tmp = new THREE.Vector3();
+        for (var j = 0; j < vis.meshes.length; j++) { var mm = vis.meshes[j]; tmp.copy(mm.position).sub(piv).multiplyScalar(0.8).applyQuaternion(rq).add(piv); mm.position.copy(tmp); mm.quaternion.premultiply(rq); }
       }
       vis.shield.visible = !!rig.mods.shield;
       vis.setHp(rig.hpFrac);

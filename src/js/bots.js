@@ -12,12 +12,12 @@
 
   // personalities, re-rolled every round (Math.random): each one changes how the bot reads the course
   var PERSOS = [
-    { k: 'fonceur', e: '🚀', label: 'Fonceur', mk: function (r) { return { skill: 1, spd: 0.97 + r() * 0.04, waitMax: 0.6, sloppy: 0.18 + r() * 0.1 }; } },
-    { k: 'bagarreur', e: '🥊', label: 'Bagarreur', mk: function (r) { return { skill: 0.95, spd: 1.06, hunt: 4 + r() * 3, huntMax: 2.5, punchCd: 0.7 + r() * 0.5 }; } },
-    { k: 'prudent', e: '🐢', label: 'Prudent', mk: function (r) { return { skill: 1, spd: 1.09, waitMax: 8, hes: 0.25 + r() * 0.4 }; } },
-    { k: 'chaotique', e: '🌀', label: 'Chaotique', mk: function (r) { return { skill: 1, spd: 1.07, chaos: 0.4 + r() * 0.4, punchCd: 1.2 }; } },
-    { k: 'sauteur', e: '🐸', label: 'Sauteur', mk: function (r) { return { skill: 1, spd: 1.05, hop: 0.5 + r() * 0.5 }; } },
-    { k: 'flemmard', e: '😴', label: 'Flemmard', mk: function (r) { return { skill: 1, spd: 1.14, idleEvery: 7 + r() * 5, idleDur: 0.8 + r() * 1.2 }; } }
+    { k: 'fonceur', e: '', label: 'Fonceur', mk: function (r) { return { skill: 1, spd: 0.97 + r() * 0.04, waitMax: 0.6, sloppy: 0.18 + r() * 0.1 }; } },
+    { k: 'bagarreur', e: '', label: 'Bagarreur', mk: function (r) { return { skill: 0.95, spd: 1.06, hunt: 4 + r() * 3, huntMax: 2.5, punchCd: 0.7 + r() * 0.5 }; } },
+    { k: 'prudent', e: '', label: 'Prudent', mk: function (r) { return { skill: 1, spd: 1.09, waitMax: 8, hes: 0.25 + r() * 0.4 }; } },
+    { k: 'chaotique', e: '', label: 'Chaotique', mk: function (r) { return { skill: 1, spd: 1.07, chaos: 0.4 + r() * 0.4, punchCd: 1.2 }; } },
+    { k: 'sauteur', e: '', label: 'Sauteur', mk: function (r) { return { skill: 1, spd: 1.05, hop: 0.5 + r() * 0.5 }; } },
+    { k: 'flemmard', e: '', label: 'Flemmard', mk: function (r) { return { skill: 1, spd: 1.14, idleEvery: 7 + r() * 5, idleDur: 0.8 + r() * 1.2 }; } }
   ];
   function spawn(R, n, opts) {
     dispose(); opts = opts || {};

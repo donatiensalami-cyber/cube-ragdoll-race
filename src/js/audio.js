@@ -780,7 +780,7 @@
   var ui = null;
   function syncUI() {
     if (!ui) return;
-    ui.querySelector('.a2-btn').textContent = settings.mute || settings.music + settings.sfx === 0 ? '🔇' : '🔊';
+    ui.querySelector('.a2-btn').textContent = settings.mute || settings.music + settings.sfx === 0 ? 'MUET' : 'SON';
     ui.querySelector('.a2-btn').setAttribute('aria-pressed', settings.mute ? 'true' : 'false');
     ui.querySelector('#a2Music').value = Math.round(settings.music * 100);
     ui.querySelector('#a2Sfx').value = Math.round(settings.sfx * 100);
@@ -799,7 +799,7 @@
     ui = document.createElement('div'); ui.id = 'a2ui';
     ui.innerHTML = '<div class="a2-pop" role="dialog" aria-label="Volume"><label for="a2Music">Musique</label><input type="range" id="a2Music" min="0" max="100">' +
       '<label for="a2Sfx">Effets sonores</label><input type="range" id="a2Sfx" min="0" max="100"><button class="a2-mute" type="button">Couper le son</button></div>' +
-      '<button class="a2-btn" type="button" title="Volume" aria-label="Volume">🔊</button>';
+      '<button class="a2-btn" type="button" title="Volume" aria-label="Volume"></button>';
     (parent || document.body).appendChild(ui);
     var btn = ui.querySelector('.a2-btn');
     btn.addEventListener('click', function (e) { e.stopPropagation(); A.unlock(); ui.classList.toggle('open'); });
