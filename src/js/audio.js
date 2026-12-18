@@ -180,7 +180,8 @@
     // intensity tone: lowpass + highshelf before the volume
     C.tone = ac.createBiquadFilter(); C.tone.type = 'lowpass'; C.tone.frequency.value = 12000; C.tone.Q.value = 0.5;
     C.shelf = ac.createBiquadFilter(); C.shelf.type = 'highshelf'; C.shelf.frequency.value = 6000; C.shelf.gain.value = -1.5;
-    C.tone.connect(C.shelf); C.shelf.connect(C.musicGain);
+    C.bass = ac.createBiquadFilter(); C.bass.type = 'lowshelf'; C.bass.frequency.value = 110; C.bass.gain.value = 0;
+    C.tone.connect(C.shelf); C.shelf.connect(C.bass); C.bass.connect(C.musicGain);
     C.duck = ac.createGain(); C.duck.gain.value = 1; C.duck.connect(C.tone);
     C.musicIn = C.duck;
     C.rev = ac.createConvolver(); C.rev.buffer = makeIR(ac, 2.6, 2.6);
@@ -698,6 +699,7 @@
       g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(on ? 0 : 1, now + (fade == null ? 0.8 : fade));
     },
     musicOut: function () { var c = ensure(); return c ? c.musicExt : null; },
+    setBass: function (db) { try { if (C && C.bass) C.bass.gain.setTargetAtTime(db, C.bass.context.currentTime, 0.15); } catch (e) { } },
     sfx: function (name, opts) {
       var c = ensure(); if (!c || c.ac.state !== 'running') { if (c) try { c.ac.resume(); } catch (e) { } return false; }
       try { return sfxPlay(c, name, opts || {}); } catch (e) { return false; }

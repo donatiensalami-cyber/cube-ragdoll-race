@@ -152,6 +152,35 @@
       if (th.prop) for (var j = 0; j < 2; j++) { var sd = j ? 1 : -1; th.prop(k, sd * (W / 2 + 4 + k.rng() * 9), th.gy, z + k.rng() * 6, sd, top); }
     }
   };
+  // ---------------- rhythm mode: no obstacles, a 'groove' stretch made of themed decor that dances on the drop ----------------
+  F.groove = function (len) {
+    var k = this.k, W = this.W, th = this.th, top = this.y, T = k.T;
+    this.straight(len, { pad: len * 0.4, padSpeed: 11 });
+    this.frame(); // frame at the piece end: decor is placed backwards (local z < 0)
+    var list = k.beatDeco = k.beatDeco || [], neon = th.neon || 0xff2bd6, cols = [neon, 0xff2bd6, 0x3fe0ff, 0xffd23f, 0x7dff6a];
+    var self = this;
+    function mesh(geo, col, x, y, z, kind, ph) {
+      var m = new T.Mesh(geo, new T.MeshLambertMaterial({ color: col, emissive: col, emissiveIntensity: 0.35 }));
+      m.position.set(x, y, z); m.castShadow = true; k.root.add(m);
+      list.push({ m: m, kind: kind, ph: ph, y0: y, s0: m.scale.clone() }); return m;
+    }
+    for (var z = -len + 3; z < -1; z += 4) {
+      [-1, 1].forEach(function (sd, si) {
+        var ph = ((z / 4) | 0) * 0.25 + si * 0.5, x = sd * (W / 2 + 1.6);
+        // equalizer column (rises on the beat)
+        var eq = mesh(new T.BoxGeometry(0.9, 1, 0.9), cols[(((z / 4) | 0) + si) % cols.length], x, top + 0.5, z, 'eq', ph);
+        eq.geometry.translate(0, 0.5, 0); eq.position.y = top;
+        // themed floating shape above (bounces)
+        if (((z / 4) | 0) % 2 === 0) mesh([new T.IcosahedronGeometry(0.5, 0), new T.TorusGeometry(0.45, 0.15, 8, 16), new T.OctahedronGeometry(0.55, 0)][((z / 8) | 0) % 3], cols[(si + 2) % cols.length], sd * (W / 2 + 4.5), top + 3.2, z, 'float', ph);
+      });
+    }
+    // speaker stacks at the start of the stretch
+    [-1, 1].forEach(function (sd) {
+      var sp = mesh(new T.BoxGeometry(1.6, 2.2, 1.4), 0x15171a, sd * (W / 2 + 3.2), top + 1.1, -len + 1.5, 'speaker', 0);
+      var cone = new T.Mesh(new T.CylinderGeometry(0.55, 0.55, 0.12, 20), new T.MeshLambertMaterial({ color: 0x444444, emissive: neon, emissiveIntensity: 0.2 }));
+      cone.rotation.x = Math.PI / 2; cone.position.set(0, -0.2, 0.72 * (sd > 0 ? 1 : 1)); sp.add(cone);
+    });
+  };
   // ---------------- pieces ----------------
   F.straight = function (len, o) {
     o = o || {};
@@ -222,7 +251,7 @@
   // telegraph light: flashes `lead` beats before beat `at` of a 2-beat cycle shifted by p
   function warn(k, boxes, at, p, every) { k.beatLights('warn', boxes, 0xff2a2a, every || 2, (((at - 0.5 - p) % 2) + 4) % 2); }
   OBS.pistons = function (f, n) { // wall pistons, alternate sides, slam out on the beat
-    var k = f.k, W = f.W, top = f.y, sp = 5.5, len = n * sp + 3, Wp = W * 0.6, col = f.th.obs;
+    var k = f.k, W = f.W, top = f.y, sp = 4.8, len = n * sp + 3, Wp = W * 0.7, col = f.th.obs;
     f.slab(0, len, top); f.walls(0, len, top, 2.8);
     for (var i = 0; i < n; i++) {
       var z = 3 + i * sp, s = i % 2 ? 1 : -1, p = i % 2, bx = s * (W / 2 + Wp / 2 + 0.05);
@@ -233,36 +262,36 @@
     return len;
   };
   OBS.hammers = function (f, n) { // pendulums across the lane, one pass per beat, staggered half a beat
-    var k = f.k, W = f.W, top = f.y, sp = 6, len = n * sp + 2, col = f.th.obs, C = k.C;
+    var k = f.k, W = f.W, top = f.y, sp = 5.2, len = n * sp + 2, col = f.th.obs, C = k.C;
     f.slab(0, len, top); f.walls(0, len, top, 2.8);
     for (var i = 0; i < n; i++) {
       var z = 3 + i * sp, base = [0, top + 7.2, z];
       [-1, 1].forEach(function (s) { k.deco([0.5, 7.6, 0.5], [s * (W / 2 + 0.7), top + 3.8, z], f.th.archTint, { tex: 'metal' }); });
       k.deco([W + 2, 0.5, 0.6], [0, top + 7.5, z], f.th.archTint, { tex: 'metal' });
-      var m = k.kin([{ size: [0.25, 5.4, 0.25], off: [0, -2.7, 0], color: 0x3a3e42, tex: 'metal' }, { size: [1.6, 1.6, 1.6], off: [0, -5.6, 0], color: col, tex: 'stripes' }], base);
+      var m = k.kin([{ size: [0.25, 5.4, 0.25], off: [0, -2.7, 0], color: 0x3a3e42, tex: 'metal' }, { size: [2.1, 1.8, 1.8], off: [0, -5.6, 0], color: col, tex: 'stripes' }], base);
       m.fn = LK.fSwing(C, base, [0, 0, 1], 1.0, k.bt(2), i * Math.PI / 2);
     }
     return len;
   };
   OBS.risers = function (f, n) { // bars pop out of the floor on the beat: hop them in rhythm
-    var k = f.k, W = f.W, top = f.y, sp = 4.6, len = n * sp + 3, col = f.th.obs;
+    var k = f.k, W = f.W, top = f.y, sp = 4.0, len = n * sp + 3, col = f.th.obs;
     f.slab(0, len, top); f.walls(0, len, top, 2.8);
     for (var i = 0; i < n; i++) {
       var z = 3 + i * sp, p = i % 2, by = top - 0.35;
       var m = k.kin([{ size: [W, 0.55, 0.45], color: col, tex: 'stripes' }], [0, by, z]);
-      m.fn = k.fBeat([0, by, z], [0, 0.85, 0], [[0, 1], [0.8, 1], [0.95, 0], [1.8, 0], [1.95, 1], [2, 1]], 2, p);
+      m.fn = k.fBeat([0, by, z], [0, 1.05, 0], [[0, 1], [0.8, 1], [0.95, 0], [1.8, 0], [1.95, 1], [2, 1]], 2, p);
       k.deco([W - 0.4, 0.02, 0.6], [0, top + 0.012, z], 0x1a1a1e);
       warn(k, [{ s: [0.3, 0.3, 0.5], p: [-W / 2 - 0.2, top + 3.0, z] }, { s: [0.3, 0.3, 0.5], p: [W / 2 + 0.2, top + 3.0, z] }], 1.95, p);
     }
     return len;
   };
   OBS.stompers = function (f, n) { // blocks slam down in a wave across 3 lanes (shadow + light warn you)
-    var k = f.k, W = f.W, top = f.y, sp = 4.4, len = n * sp + 3, col = f.th.obs, lanes = [-1, 1, 0, 1, -1, 0];
+    var k = f.k, W = f.W, top = f.y, sp = 3.8, len = n * sp + 3, col = f.th.obs, lanes = [-1, 1, 0, 1, -1, 0];
     f.slab(0, len, top); f.walls(0, len, top, 2.8);
     for (var i = 0; i < n; i++) {
       var z = 3 + i * sp, x = lanes[i % lanes.length] * W / 3, p = (i % 4) * 0.5, b = [x, top + 1.0, z], s3 = W / 3 - 0.2;
       var m = k.kin([{ size: [s3, 2, 3.0], color: col, tex: 'metal' }, { size: [s3 + 0.1, 0.2, 3.1], off: [0, -1.05, 0], color: 0xff3a2a, emissive: 0.5 }], b);
-      m.fn = k.fBeat(b, [0, 5, 0], [[0, 1], [0.72, 1], [0.84, 0], [1.3, 0], [1.9, 1], [2, 1]], 2, p);
+      m.fn = k.fBeat(b, [0, 5, 0], [[0, 1], [0.72, 1], [0.84, 0], [1.5, 0], [1.9, 1], [2, 1]], 2, p);
       k.deco([s3, 0.02, 3.0], [x, top + 0.012, z], 0x111114);
       warn(k, [{ s: [s3 - 0.4, 0.03, 0.4], p: [x, top + 0.03, z - 1.7] }], 0.84, p);
     }
@@ -273,7 +302,7 @@
     f.slab(0, 3, top); f.walls(0, 3 + G, top, 2.8);
     [[4.7, 0], [9.3, 1]].forEach(function (q) {
       var b = [-W / 4, top - 0.25, 3 + q[0] - 0.5];
-      var m = k.kin([{ size: [W / 2 - 0.6, 0.5, 3.4], color: col, tex: 'planks' }, { size: [W / 2 - 0.4, 0.08, 0.2], off: [0, 0.26, -1.6], color: 0xffd23f, emissive: 0.4 }], b);
+      var m = k.kin([{ size: [W / 2 - 1.2, 0.5, 2.8], color: col, tex: 'planks' }, { size: [W / 2 - 0.4, 0.08, 0.2], off: [0, 0.26, -1.6], color: 0xffd23f, emissive: 0.4 }], b);
       m.fn = k.fBeat(b, [W / 2, 0, 0], [[0, 0], [0.8, 0], [1.0, 1], [1.8, 1], [2, 0]], 2, q[1]);
     });
     k.sign(0, top + 4.6, 1.5, 'SAUTE DE PLATEFORME EN PLATEFORME', { w: 4, post: false, bg: '#c8231e' });
@@ -283,11 +312,11 @@
   OBS.sweeper = function (f, n) { // rotating bars, a quarter turn per beat
     var k = f.k, W = f.W, top = f.y, sp = W + 2, len = n * sp + 2;
     f.slab(0, len, top); f.walls(0, len, top, 2.8);
-    for (var i = 0; i < n; i++) k.beatSweeper(0, 1 + sp / 2 + i * sp, top, W / 2 - 0.7, i % 2 ? -1 : 1, i * 0.5, f.th.obs);
+    for (var i = 0; i < n; i++) k.beatSweeper(0, 1 + sp / 2 + i * sp, top, W / 2 - 0.4, i % 2 ? -1 : 1, i * 0.5, f.th.obs);
     return len;
   };
   OBS.chicane = function (f, n) { // static slalom gates at speed: read the line
-    var k = f.k, W = f.W, top = f.y, sp = 6.5, len = n * sp + 3, gw = 3.4;
+    var k = f.k, W = f.W, top = f.y, sp = 5.5, len = n * sp + 3, gw = 2.7;
     f.slab(0, len, top); f.walls(0, len, top, 2.8);
     for (var i = 0; i < n; i++) {
       var z = 3 + i * sp, s = i % 2 ? 1 : -1, ww = W - gw;
@@ -297,7 +326,7 @@
     return len;
   };
   OBS.doors = function (f, n) { // a wall with one opening that jumps left/right on the beat
-    var k = f.k, W = f.W, top = f.y, sp = 7, len = n * sp + 3, gw = 3.4, col = f.th.obs;
+    var k = f.k, W = f.W, top = f.y, sp = 6.2, len = n * sp + 3, gw = 2.9, col = f.th.obs;
     f.slab(0, len, top); f.walls(0, len, top, 2.8);
     for (var i = 0; i < n; i++) {
       var z = 3 + i * sp, p = i % 2, ww = W - gw, b = [-W / 2 + ww / 2 - (W - ww) / 2 + gw / 2, top + 1.3, z];
@@ -309,7 +338,72 @@
     }
     return len;
   };
-  var LABEL = { pistons: 'PISTONS', hammers: 'MARTEAUX', risers: 'BARRES : SAUTE EN RYTHME', stompers: 'ÉCRASEURS', sliders: 'LE GOUFFRE', sweeper: 'BALAYEUSES', chicane: 'CHICANE', doors: 'PORTES' };
+  var COMBO = { pistons: 'risers', risers: 'hammers', hammers: 'chicane', stompers: 'doors', doors: 'pistons', chicane: 'stompers', sweeper: 'risers', sliders: null };
+  // ---- party pieces (classic mode): open, readable, a bit silly ----
+  OBS.disc = function (f) { // a turntable over the void with a spinning bar on it: hop the bar, don't get flung
+    var k = f.k, W = f.W, top = f.y, R = W / 2 - 0.1, zc = 3 + R + 0.5, len = 3 + 2 * R + 1 + 3, col = f.th.obs;
+    f.slab(0, 3, top); f.walls(0, 3, top, 2.8);
+    var m = k.kin([{ cyl: true, r: R, len: 0.5, seg: 28, rot: [Math.PI / 2, 0, 0], off: [0, -0.25, 0], color: 0xf2ece0, tex: 'stripes' },
+      { size: [2 * R - 0.6, 0.75, 0.6], off: [0, 0.38, 0], color: col, tex: 'stripes' },
+      { cyl: true, r: 0.6, len: 1.2, seg: 14, rot: [Math.PI / 2, 0, 0], off: [0, 0.6, 0], color: 0xffd23f, emissive: 0.3 }], [0, top, zc]);
+    m.body._ride = true;
+    m.fn = LK.fSpin(k.C, [0, top, zc], [0, 1, 0], TAU / k.bt(6), 0);
+    k.deco([0.6, 0.6, 0.6], [0, f.th.gy + 0.3, zc], 0x2a2a2e, { tex: 'metal', kind: 'far' });
+    k.sign(0, top + 4.6, 1.5, 'LE MANÈGE', { w: 3, post: false, bg: '#c8231e' });
+    f.slab(len - 3, len, top); f.walls(len - 3, len, top, 2.8);
+    return len;
+  };
+  OBS.seesaw = function (f, n) { // planks over the void that rock side to side: stay in the middle
+    var k = f.k, W = f.W, top = f.y, pl = 6, gap = 0.7, len = 3 + n * (pl + gap) + 3, col = f.th.obs;
+    f.slab(0, 3, top); f.walls(0, 3, top, 2.8);
+    for (var i = 0; i < n; i++) {
+      var z = 3 + gap / 2 + i * (pl + gap) + pl / 2, b = [0, top - 0.25, z];
+      var m = k.kin([{ size: [W - 2.2, 0.5, pl], color: i % 2 ? col : 0xf2ece0, tex: 'planks' },
+        { size: [0.5, 0.08, pl], off: [0, 0.27, 0], color: 0xffd23f, emissive: 0.4 },
+        { size: [0.6, 1.4, 0.6], off: [0, -0.9, 0], color: 0x2a2a2e, tex: 'metal', nobody: true }], b);
+      m.body._ride = true;
+      m.fn = LK.fSwing(k.C, b, [0, 0, 1], 0.32, k.bt(4), i * Math.PI);
+    }
+    k.sign(0, top + 4.6, 1.5, 'BASCULES : RESTE AU MILIEU', { w: 4, post: false, bg: '#c8231e' });
+    f.slab(len - 3, len, top); f.walls(len - 3, len, top, 2.8);
+    return len;
+  };
+  OBS.trampo = function (f, n) { // islands with trampolines: bounce across the void, zig-zag
+    var k = f.k, W = f.W, top = f.y, sp = 7, len = 3 + n * sp + 4;
+    f.slab(0, 3, top); f.walls(0, 3, top, 2.8);
+    k.boostPad(0, 1.8, top, W - 2, 2, 6.4, { vy: 11, color: 0x2ad0ff });
+    for (var i = 0; i < n; i++) {
+      var z = 3 + sp * (i + 1) - 1.8, x = (i % 2 ? 1 : -1) * W / 12;
+      k.solid([3.6, 0.6, 3.6], [x, top - 0.3, z], 0x2ad0ff, { tex: 'stripes' });
+      k.deco([0.8, top - f.th.gy, 0.8], [x, (top + f.th.gy) / 2 - 0.3, z], 0x2a2a2e, { tex: 'metal', kind: 'far' });
+      k.boostPad(x, z, top, 3, 3, 6.4, { vy: 11, color: 0x2ad0ff });
+    }
+    k.sign(0, top + 4.6, 1.5, 'TRAMPOLINES', { w: 3, post: false, bg: '#2a8ab8' });
+    f.slab(len - 4, len, top); f.walls(len - 4, len, top, 2.8);
+    return len;
+  };
+  OBS.balls = function (f, n) { // giant balls roll down the lane at you, 3 lanes, staggered on the beat
+    var k = f.k, W = f.W, top = f.y, len = 30, r = 1.25, P = k.bt(4), C = k.C;
+    f.slab(0, len, top); f.walls(0, len, top, 2.8);
+    var cols = [0xff3a6a, 0xffd23f, 0x2ad0ff, 0x7dd640];
+    for (var i = 0; i < n; i++) {
+      var lx = [-1, 0, 1, 0][i % 4] * W / 3, ph = i / n;
+      var m = k.kin([{ sph: true, r: r, color: cols[i % 4], tex: 'stripes' }], [lx, top - 2, len - 1]);
+      (function (lx, ph) {
+        m.fn = LK.fPath(C, function (t) {
+          var u = ((t / P + ph) % 1 + 1) % 1, y, z;
+          if (u < 0.12) { z = len - 1.5; y = top - r - 0.6 + (u / 0.12) * (2 * r + 0.6); }
+          else if (u < 0.9) { z = len - 1.5 - (u - 0.12) / 0.78 * (len - 3); y = top + r; }
+          else { z = 1.5; y = top + r - (u - 0.9) / 0.1 * (2 * r + 0.6); }
+          return [lx, y, z, -(len - 1.5 - z) / r, 0, 0];
+        });
+      })(lx, ph);
+    }
+    [1.5, len - 1.5].forEach(function (z) { k.deco([W - 0.4, 0.03, 2.8], [0, top + 0.02, z], 0x111114); });
+    k.sign(0, top + 4.6, 1.5, 'BOULES EN APPROCHE', { w: 4, post: false, bg: '#c8231e' });
+    return len;
+  };
+  var LABEL = { pistons: 'PISTONS', hammers: 'MARTEAUX', risers: 'BARRES : SAUTE EN RYTHME', stompers: 'ÉCRASEURS', sliders: 'LE GOUFFRE', sweeper: 'BALAYEUSES', chicane: 'CHICANE', doors: 'PORTES', disc: 'LE MANÈGE', seesaw: 'BASCULES', trampo: 'TRAMPOLINES', balls: 'BOULES' };
   // telegraph header + obstacle + reward/checkpoint
   F.block = function (type, n, o) {
     o = o || {};
@@ -323,6 +417,10 @@
     this.frame();
     var len = OBS[type](this, n);
     this.foot(len); this.adv(len);
+    if (o.combo && OBS[o.combo]) { // a second, different obstacle right after: read both before committing
+      this.frame(); this.foot(3); this.slab(0, 3, top); this.walls(0, 3, top, 2.8); this.adv(3);
+      this.frame(); var len2 = OBS[o.combo](this, 2); this.foot(len2); this.adv(len2);
+    }
     // reward: checkpoint + boost (+ power-up)
     this.frame(); this.foot(10);
     this.slab(0, 10, top); this.walls(0, 10, top);
@@ -364,17 +462,18 @@
   // ---------------- course recipes ----------------
   // S len | C deg R | U len dy (ramp) | J gap (launch) | B type n (obstacle block) | P len (boost straight)
   var RECIPES = {
-    parc: [['S', 16], ['C', 90, 15], ['B', 'pistons', 4], ['C', -90, 14], ['U', 14, 3], ['P', 10], ['U', 16, -3], ['B', 'risers', 5], ['C', -90, 16], ['J', 6], ['B', 'hammers', 3], ['C', 90, 14], ['S', 20], ['B', 'chicane', 4], ['C', 90, 15], ['B', 'sliders'], ['C', -90, 14], ['U', 12, 2.5], ['U', 14, -2.5], ['B', 'pistons', 5], ['C', -90, 16], ['P', 18]],
-    chantier: [['S', 16], ['C', -90, 15], ['B', 'stompers', 5], ['C', 90, 14], ['J', 6], ['B', 'risers', 5], ['C', 90, 15], ['U', 16, 4], ['B', 'doors', 4], ['U', 18, -4], ['C', -90, 15], ['B', 'hammers', 4], ['C', -90, 14], ['P', 16], ['B', 'stompers', 6], ['C', 90, 16], ['J', 6], ['B', 'sliders'], ['C', 90, 14], ['P', 18]],
-    docks: [['S', 16], ['C', 90, 16], ['B', 'doors', 4], ['C', -90, 15], ['P', 14], ['B', 'sweeper', 2], ['C', -90, 15], ['J', 6], ['B', 'pistons', 5], ['C', 90, 14], ['U', 14, 3], ['U', 16, -3], ['B', 'sliders'], ['C', 90, 16], ['B', 'doors', 5], ['C', -90, 14], ['S', 16], ['B', 'sweeper', 3], ['C', -90, 15], ['P', 18]],
-    toits: [['S', 16], ['C', -90, 15], ['B', 'sliders'], ['C', 90, 15], ['J', 6], ['B', 'hammers', 4], ['C', 90, 14], ['P', 14], ['B', 'risers', 6], ['C', -90, 15], ['J', 6], ['B', 'sliders'], ['C', -90, 14], ['U', 14, 3], ['U', 16, -3], ['B', 'hammers', 5], ['C', 90, 16], ['J', 6], ['P', 18]],
-    rue: [['S', 16], ['C', 90, 15], ['B', 'chicane', 5], ['C', -90, 15], ['B', 'doors', 4], ['C', -90, 14], ['J', 6], ['B', 'stompers', 5], ['C', 90, 15], ['P', 16], ['B', 'pistons', 6], ['C', 90, 14], ['U', 16, 3], ['U', 16, -3], ['B', 'sweeper', 3], ['C', -90, 16], ['B', 'doors', 5], ['C', -90, 15], ['P', 18]],
-    laverie: [['S', 14], ['C', 90, 13], ['B', 'risers', 4], ['C', -90, 13], ['J', 6], ['B', 'pistons', 4], ['C', -90, 13], ['B', 'stompers', 4], ['C', 90, 13], ['P', 14]],
-    parking: [['S', 14], ['C', -90, 13], ['B', 'doors', 3], ['C', 90, 13], ['U', 14, 3], ['U', 14, -3], ['B', 'sweeper', 2], ['C', 90, 13], ['J', 6], ['B', 'chicane', 4], ['C', -90, 13], ['P', 14]],
-    plage: [['S', 14], ['C', 90, 13], ['B', 'hammers', 3], ['C', -90, 13], ['B', 'sliders'], ['C', -90, 13], ['J', 6], ['B', 'risers', 4], ['C', 90, 13], ['P', 14]]
+    parc: [['S', 16], ['C', 90, 15], ['B', 'disc'], ['B', 'pistons', 4], ['C', -90, 14], ['U', 14, 3], ['P', 10], ['U', 16, -3], ['B', 'risers', 5], ['C', -90, 16], ['J', 6], ['B', 'hammers', 3], ['C', 90, 14], ['S', 20], ['B', 'balls', 3], ['C', 90, 15], ['B', 'seesaw', 2], ['C', -90, 14], ['U', 12, 2.5], ['U', 14, -2.5], ['B', 'pistons', 5], ['C', -90, 16], ['P', 18]],
+    chantier: [['S', 16], ['C', -90, 15], ['B', 'balls', 4], ['B', 'stompers', 5], ['C', 90, 14], ['J', 6], ['B', 'risers', 5], ['C', 90, 15], ['U', 16, 4], ['B', 'doors', 4], ['U', 18, -4], ['C', -90, 15], ['B', 'hammers', 4], ['C', -90, 14], ['P', 16], ['B', 'trampo', 3], ['C', 90, 16], ['J', 6], ['B', 'disc'], ['C', 90, 14], ['P', 18]],
+    docks: [['S', 16], ['C', 90, 16], ['B', 'seesaw', 3], ['C', -90, 15], ['P', 14], ['B', 'sweeper', 2], ['C', -90, 15], ['J', 6], ['B', 'pistons', 5], ['C', 90, 14], ['U', 14, 3], ['U', 16, -3], ['B', 'trampo', 4], ['C', 90, 16], ['B', 'doors', 5], ['C', -90, 14], ['S', 16], ['B', 'sweeper', 3], ['C', -90, 15], ['P', 18]],
+    toits: [['S', 16], ['C', -90, 15], ['B', 'trampo', 3], ['C', 90, 15], ['J', 6], ['B', 'hammers', 4], ['C', 90, 14], ['P', 14], ['B', 'risers', 6], ['C', -90, 15], ['J', 6], ['B', 'disc'], ['C', -90, 14], ['U', 14, 3], ['U', 16, -3], ['B', 'hammers', 5], ['C', 90, 16], ['J', 6], ['P', 18]],
+    rue: [['S', 16], ['C', 90, 15], ['B', 'balls', 4], ['C', -90, 15], ['B', 'doors', 4], ['C', -90, 14], ['J', 6], ['B', 'stompers', 5], ['C', 90, 15], ['P', 16], ['B', 'pistons', 6], ['C', 90, 14], ['U', 16, 3], ['U', 16, -3], ['B', 'seesaw', 2], ['C', -90, 16], ['B', 'disc'], ['C', -90, 15], ['P', 18]],
+    laverie: [['S', 14], ['C', 90, 13], ['B', 'disc'], ['C', -90, 13], ['J', 6], ['B', 'pistons', 4], ['C', -90, 13], ['B', 'balls', 3], ['C', 90, 13], ['P', 14]],
+    parking: [['S', 14], ['C', -90, 13], ['B', 'doors', 3], ['C', 90, 13], ['U', 14, 3], ['U', 14, -3], ['B', 'seesaw', 2], ['C', 90, 13], ['J', 6], ['B', 'trampo', 3], ['C', -90, 13], ['P', 14]],
+    plage: [['S', 14], ['C', 90, 13], ['B', 'balls', 3], ['C', -90, 13], ['B', 'disc'], ['C', -90, 13], ['J', 6], ['B', 'seesaw', 2], ['C', 90, 13], ['P', 14]]
   };
   function build(id, bpm) {
-    return function (ctx) {
+    return function (ctx, bopts) {
+      bopts = bopts || {};
       var L = LOOK[id], k = new Kit(ctx, { bpm: bpm, length: 400 });
       var st = THEMES[L.env](k);
       var th = {}; for (var a in L) th[a] = L[a];
@@ -383,18 +482,18 @@
       c.x = 0; c.top = 0; c.startPen({ tex: th.floorTex, tint: th.floorTint, wallTex: th.wallTex, wallTint: th.wallTint });
       var f = new Flow(k, th); f.z = c.z;
       RECIPES[id].forEach(function (r) {
-        var SC = 1.15; // base run speed went up: longer straights, wider curves
+        var SC = bopts.rhythm ? 1.15 : 1.0; // rhythm mode runs faster: longer straights, wider curves
         if (r[0] === 'S') f.straight(Math.round(r[1] * SC));
         else if (r[0] === 'P') f.straight(Math.round(r[1] * SC), { pad: r[1] * SC / 2, padSpeed: 11 });
         else if (r[0] === 'C') f.curve(r[1], r[2] * SC);
         else if (r[0] === 'U') f.ramp(r[1], r[2]);
         else if (r[0] === 'J') f.jump(r[1]);
-        else if (r[0] === 'B') f.block(r[1], r[2] || 1);
+        else if (r[0] === 'B') { if (bopts.rhythm) f.groove(26 * (r[2] || 1)); else f.block(r[1], (r[2] || 1) + (/^(sliders|sweeper|disc|seesaw|trampo|balls)$/.test(r[1]) ? 0 : 1), { combo: COMBO[r[1]] }); }
       });
       var fin = f.finish();
       k.length = f.dist;
       var killY = Math.min(st.killY, th.gy + 0.5);
-      var inst = k.instance(c.spawn, fin, killY, { startGate: c.startGate, puzzleArea: c.puzzleArea }); inst.kit = k; return inst;
+      var inst = k.instance(c.spawn, fin, killY, { startGate: c.startGate, puzzleArea: c.puzzleArea }); inst.kit = k; inst.beatDeco = k.beatDeco || []; return inst;
     };
   }
   var DEFS = [

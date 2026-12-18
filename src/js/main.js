@@ -114,7 +114,7 @@
   function randomLook(rnd, idx) {
     function r(a) { return a[(rnd() * a.length) | 0]; }
     var Lk = Rig.LOOK, L = {};
-    ['top', 'bot', 'shoe', 'hair', 'hat', 'acc', 'beard', 'eyes', 'arms', 'legs', 'torso'].forEach(function (k) { L[k] = r(Lk[k])[0]; });
+    ['top', 'bot', 'shoe', 'hair', 'hat', 'acc', 'beard', 'eyes', 'arms', 'legs', 'torso', 'chest'].forEach(function (k) { L[k] = r(Lk[k])[0]; });
     L.skin = (rnd() * Lk.skins.length) | 0;
     L.hairC = r(Lk.hairColors); L.botC = r(Lk.colors); L.shoeC = r(Lk.colors); L.hatC = r(Lk.colors);
     // everyone in the partie gets a different main colour (5 is coprime with 16)
@@ -157,12 +157,12 @@
   var C_ROWS = [
     ['skin', 'Peau', null, 'skins'], ['hair', 'Cheveux', 'hairC', 'hairColors'], ['beard', 'Barbe', null], ['eyes', 'Regard', null],
     ['hat', 'Sur la tête', 'hatC', 'colors'], ['top', 'Haut', 'topC', 'colors'], ['bot', 'Bas', 'botC', 'colors'], ['shoe', 'Chaussures', 'shoeC', 'colors'],
-    ['acc', 'Accessoire', null], ['torso', 'Silhouette', null], ['arms', 'Bras', null], ['legs', 'Jambes', null]
+    ['acc', 'Accessoire', null], ['torso', 'Silhouette', null], ['chest', 'Poitrine', null], ['arms', 'Bras', null], ['legs', 'Jambes', null]
   ];
   function lookList(k) { return k === 'skin' ? Rig.LOOK.skins.map(function (c, i) { return [i, 'Teinte ' + (i + 1)]; }) : Rig.LOOK[k]; }
   function drawCustom() {
     var L = me.look;
-    $('cOpts').innerHTML = '<div style="display:flex;gap:6px;margin-bottom:8px"><button class="btn" data-pre="f" style="margin:0;font-size:15px;padding:7px;background:#ff2bd6">🎀 Style féminin</button><button class="btn" data-pre="m" style="margin:0;font-size:15px;padding:7px;background:#3a7bd5">Style masculin</button></div>' + C_ROWS.map(function (r) {
+    $('cOpts').innerHTML = '<button class="btn" data-pre="r" style="margin:0 0 8px;font-size:15px;padding:7px;background:linear-gradient(90deg,#ff2bd6,#3fe0ff)">🎲 Look au hasard</button>' + C_ROWS.map(function (r) {
       var list = lookList(r[0]), cur = list.filter(function (x) { return x[0] === L[r[0]]; })[0];
       var h = '<div class="copt"><b>' + r[1] + '</b><button class="ar" data-k="' + r[0] + '" data-d="-1" aria-label="précédent">◀</button><span class="v">' +
         esc(cur ? cur[1] : '') + '</span><button class="ar" data-k="' + r[0] + '" data-d="1" aria-label="suivant">▶</button></div>';
@@ -175,12 +175,11 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-pre]'); if (!b) return;
     var h = (Math.random() * 4294967296) >>> 0, keep = { skin: me.look.skin, topC: me.look.topC, botC: me.look.botC, shoeC: me.look.shoeC, hairC: me.look.hairC, hatC: me.look.hatC };
-    var L = Rig.defaultLook(me.color, 'p' + h);
-    if (b.dataset.pre === 'f') L = Rig.feminize(L, h);
-    else { L.beard = ['aucune', 'legere', 'barbe', 'moustache', 'bouc'][h % 5]; if (['crop', 'robe'].indexOf(L.top) >= 0) L.top = 'tshirt'; if (['jupe', 'legging'].indexOf(L.bot) >= 0) L.bot = 'jean'; L.eyes = 'normal'; if (['queue', 'couettes', 'carre'].indexOf(L.hair) >= 0) L.hair = 'court'; if (['rouge', 'noeud', 'boucles_oreilles'].indexOf(L.acc) >= 0) L.acc = 'chaine'; if (L.torso === 'taille') L.torso = 'normal'; L.arms = 'normal'; }
+    var L = Rig.defaultLook(me.color, 'p' + h); // everything mixed freely, no gender
     for (var k in keep) L[k] = keep[k];
     me.look = Rig.normLook(L, me.color, Net.id); lookChanged();
   });
+  window.__me = me; window.__lookChanged = function () { lookChanged(); };
   function lookChanged() { me.lookRandom = false; save('lookRandom', false); save('look', me.look); drawCustom(); menuScene.setMe(); }
   $('cOpts').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
@@ -300,6 +299,7 @@
         (i + 1) + '. ' + esc(L.name) + '<small>' + esc(L.description || '') + (b ? ' — record ' + fmt(b) : '') + '</small></button>';
     }).join('');
     $('targetBox').style.display = game.solo ? 'none' : 'block';
+    [].forEach.call($('modeList').children, function (b) { b.classList.toggle('sel', (+b.dataset.m === 1) === !!game.rhythmMode); });
     $('targetList').innerHTML = TARGETS.map(function (T) {
       return '<button data-t="' + T[0] + '" class="' + (T[0] === game.target ? 'sel' : '') + '"' + (canPick ? '' : ' disabled') + '>' + T[1] + '<small>' + T[0] + ' pts</small></button>';
     }).join('');
@@ -315,6 +315,7 @@
     }
   }
   function hostName() { var n = ''; Net.players.forEach(function (p) { if (p.isHost) n = p.name; }); return n; }
+  $('modeList').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || !(game.solo || Net.isHost)) return; game.rhythmMode = b.dataset.m === '1'; renderLobby(); });
   $('targetList').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled) return;
     game.target = +b.getAttribute('data-t'); save('target', game.target);
@@ -538,7 +539,7 @@
     var msg = {
       type: 'start', partieSeed: game.partieSeed, lookRnd: game.lookRnd, level: levelIdx, seed: (Math.random() * 1e9) | 0,
       startAt: Net.now() + 4200,
-      roster: pl.map(function (p) { return p.id; }), looks: game.looks, puzzle: choosePuzzle(pl.length), target: game.target, fresh: !!game.partieOver
+      roster: pl.map(function (p) { return p.id; }), looks: game.looks, rhythm: !!game.rhythmMode, puzzle: choosePuzzle(pl.length), target: game.target, fresh: !!game.partieOver
     };
     if (game.partieOver) { game.totals = {}; game.partieOver = null; }
     Net.send(msg);
@@ -614,7 +615,7 @@
     if (!ring) game.levelIdx = m.level;
     var ctx = makeWorld(m.seed);
     ctx.THREE = THREE; ctx.CANNON = CANNON;
-    var lvl = ring ? window.Arenas.ring.build(ctx) : L.build(ctx);
+    var lvl = ring ? window.Arenas.ring.build(ctx) : L.build(ctx, { rhythm: !!m.rhythm });
     // cannon 0.6.2 defaults collisionFilterMask to 1: make every level body hit everything
     ctx.world.bodies.forEach(function (b) { b.collisionFilterGroup = 1; b.collisionFilterMask = -1; });
     if (!ctx.scene.background) ctx.scene.background = new THREE.Color(0x87d8ff);
@@ -652,7 +653,9 @@
     var rig = Rig.createLocal(ctx, { color: me.color, name: me.name, seedKey: Net.id + me.name, spawn: mySpawn, yaw: myYaw, look: resolveLook(Net.id, slot) });
 
     rig.ladders = lvl.ladders || [];
+    if (window.Audio2 && Audio2.setBass) Audio2.setBass(0);
     var R = game.race = {
+      rhythm: !!m.rhythm && !ring,
       camBlockers: camBlockers, L: L, lvl: lvl, ctx: ctx, rig: rig, sun: sun, startAt: m.startAt, roster: m.roster,
       participants: m.roster.slice(), remotes: {}, names: {}, finishTimes: {}, running: true,
       cpIdx: -1, respawn: mySpawn, slotX: spawnX(slot) , finished: false, myTime: null,
@@ -746,7 +749,7 @@
 
   function endRaceWorld() {
     var R = game.race; if (!R) return;
-    camera.fov = 65; camera.updateProjectionMatrix(); $('speedfx').style.opacity = 0;
+    camera.fov = 65; camera.updateProjectionMatrix(); $('speedfx').style.opacity = 0; if (window.Audio2 && Audio2.setBass) Audio2.setBass(0);
     $('puzHud').style.display = 'none';
     try { if (R.lvl && R.lvl.dispose) R.lvl.dispose(); } catch (e) { }
     try { R.rig.dispose(); } catch (e) { }
@@ -1250,7 +1253,7 @@
     var on = function (k) { return a[k] != null && a[k] > t; };
     var bb = R.beatBoostT > 0 ? 1 + 0.12 * R.beatCombo : 1;
     if (R.beatPenT > 0) bb *= 0.82;
-    R.rig.mods.speed = (on('turbo') ? 1.55 : 1) * (wtfOn('cafe') ? 1.5 : 1) * bb * (R.wingsT > 0 ? 2 : 1);
+    R.rig.mods.speed = (R.rhythm || R.mode !== 'race' ? 1 : 0.85) * (on('turbo') ? 1.55 : 1) * (wtfOn('cafe') ? 1.5 : 1) * bb * (R.wingsT > 0 ? 2 : 1);
     R.rig.mods.jump = on('saut') ? 2.1 : 1;
     R.rig.mods.shield = on('bouclier');
     if (!on('muscle')) R.megaHits = 0;
@@ -1849,7 +1852,7 @@
   // jump or punch right on the beat during a drop: speed boost up to x3.
   // Any off-beat press dirties the current beat (no boost on it); spamming (2+ misses quickly) slows you down.
   function beatAction() {
-    var R = game.race, t = raceTime(); if (!R || R.mode !== 'race' || t < 0.3 || R.finished) return;
+    var R = game.race, t = raceTime(); if (!R || R.mode !== 'race' || !R.rhythm || t < 0.3 || R.finished) return;
     if (rhythmZone(t).n !== 'drop') return;
     var b = t * R.bpm / 60, err = Math.abs(b - Math.round(b)) * 60 / R.bpm, beatN = Math.round(b);
     var el = $('beatTxt');
@@ -2200,7 +2203,20 @@
     var R = game.race; if (!R) return;
     R.beatBoostT -= dt; R.boostCd -= dt; R.speedFlash = Math.max(0, R.speedFlash - dt);
     R.beatPenT -= dt; R.beatMiss = Math.max(0, R.beatMiss - dt * 0.8);
-    var race = R.mode === 'race', z = race ? rhythmZone(t) : null, on = race && z.n === 'drop';
+    var race = R.mode === 'race' && R.rhythm, z = race ? rhythmZone(t) : null, on = race && z.n === 'drop';
+    if (race) { // rhythm mode: bass boost + the world dances on the drop
+      if (on !== R.wasOn) { R.wasOn = on; if (window.Audio2 && Audio2.setBass) Audio2.setBass(on ? 10 : 0); }
+      var bb0 = Math.max(0, t) * R.bpm / 60, kick = Math.pow(1 - (bb0 - Math.floor(bb0)), 3), amt = on ? 1 : z.n === 'build' ? 0.3 : 0.08;
+      R.danceK = (R.danceK || 0) + ((on ? 1 : 0) - (R.danceK || 0)) * Math.min(1, dt * 3);
+      (R.lvl.beatDeco || []).forEach(function (d) {
+        var e = kick * amt, w = Math.sin(bb0 * Math.PI + d.ph * 6.283);
+        if (d.kind === 'eq') d.m.scale.y = 0.6 + amt * (2.6 * Math.abs(Math.sin(bb0 * Math.PI * 0.5 + d.ph * 6.283)) + 2.4 * e);
+        else if (d.kind === 'float') { d.m.position.y = d.y0 + amt * (0.9 * w + 1.2 * e); d.m.rotation.y += dt * (1 + 3 * amt); d.m.rotation.x += dt * 2 * amt; var sc = 1 + 0.5 * e; d.m.scale.set(sc, sc, sc); }
+        else if (d.kind === 'speaker') { var sp = 1 + 0.12 * e; d.m.scale.set(sp, sp, sp); }
+        if (d.m.material.emissiveIntensity != null) d.m.material.emissiveIntensity = 0.25 + 1.2 * e;
+      });
+      R.dropFov = R.danceK * (14 + 6 * kick);
+    } else R.dropFov = 0;
     if (race && z.n !== R.lastZoneN) { if (z.n === 'drop') { sfx('airhorn'); sfx('dropstab'); if (window.adPop) adPop('DROP!'); } else if (z.n === 'build') sfx('riser'); R.lastZoneN = z.n; }
     if (race && z.n !== R.zoneWas && t > 0) {
       var zt = z.n === 'drop' ? 'DROP ! SAUTE SUR LE BEAT' : z.n === 'build' ? 'LE DROP ARRIVE…' : '';
@@ -2234,7 +2250,7 @@
       }
       cv.style.opacity = (0.25 + 0.6 * k).toFixed(2);
     } else cv.style.opacity = 0;
-    var fov = 65 + 14 * Math.min(1, Math.max(0, (hs - 6.5) / 6)) + 6 * R.speedFlash;
+    var fov = 65 + 14 * Math.min(1, Math.max(0, (hs - 6.5) / 6)) + 6 * R.speedFlash + (R.dropFov || 0);
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix();
   }
   function respawnAt(R, pos) {
@@ -2265,7 +2281,7 @@
   function claudeSay(k) { var a = CLAUDE_LINES[k]; toast('<b style="color:#d97757">Claude 🤖</b> : « ' + a[(Math.random() * a.length) | 0] + ' »'); }
   function testChaos(dt) {
     var R = game.race, t = raceTime(), b = Bots.list()[0]; if (!b || t < 3) return;
-    if (b.modsUntil && t > b.modsUntil) { b.rig.mods.speed = 1; b.rig.mods.jump = 1; b.modsUntil = 0; }
+    if (b.modsUntil && t > b.modsUntil) { b.rig.mods.speed = b.baseSpeed || 1; b.rig.mods.jump = 1; b.modsUntil = 0; }
     if (b.flyUntil && t < b.flyUntil) { var fv = b.rig.velocity(); if (fv.y < 1) b.rig.addVel(new CANNON.Vec3(0, 18 * dt, 0)); }
     R.chaosT = (R.chaosT || 4) - dt; if (R.chaosT > 0) return;
     R.chaosT = 4 + Math.random() * 3;
@@ -2273,7 +2289,7 @@
     var c = b.rig.chestPosition(), me = R.rig.chestPosition(), d = Math.hypot(me.x - c.x, me.z - c.z);
     if (k === 'onde' && d > 9) k = 'turbo';
     claudeSay(k);
-    if (k === 'turbo') { b.rig.mods.speed = 1.9; b.modsUntil = t + 5; R.auras[b.id] = { k: 'turbo', until: t + 5 }; }
+    if (k === 'turbo') { b.rig.mods.speed = 1.9 * (b.baseSpeed || 1); b.modsUntil = t + 5; R.auras[b.id] = { k: 'turbo', until: t + 5 }; }
     else if (k === 'muscle') { R.auras[b.id] = { k: 'muscle', until: t + 7 }; b.punchCd = 0; }
     else if (k === 'saut') { b.rig.mods.jump = 2.2; b.modsUntil = t + 5; R.auras[b.id] = { k: 'saut', until: t + 5 }; b.rig.addVel(new CANNON.Vec3(0, 14, 0)); }
     else if (k === 'meteor') { var ra = Math.random() * 6.283; b.rig.applyHit(new CANNON.Vec3(Math.sin(ra) * 14, 32, Math.cos(ra) * 14), 3); R.auras[b.id] = { k: 'launch', until: t + 3 }; spawnDome(c); sfx('boom'); }
@@ -2298,7 +2314,7 @@
     if (R && game.test && R.botsInit) testChaos(frameDt);
     if (R && game.solo && R.mode === 'race' && !R.botsInit && window.Bots && R.lvl && (R.lvl.route || R.lvl.checkpoints)) { // solo: 3 bot rivals
       R.botsInit = true;
-      Bots.spawn(R, 3, game.test ? { seed: R.seed || 1, names: ['Claude 🤖'], colors: [0xd97757] } : { seed: R.seed || 1 }).forEach(function (b) { R.names[b.id] = b.name; });
+      (function (list) { list.forEach(function (b) { b.baseSpeed = R.rhythm ? 1 : 0.85; b.rig.mods.speed = b.baseSpeed; }); })(Bots.spawn(R, 3, game.test ? { seed: R.seed || 1, names: ['Claude 🤖'], colors: [0xd97757] } : { seed: R.seed || 1 })); Bots.list().forEach(function (b) { R.names[b.id] = b.name; });
       R.onBotFinish = function (b, t) { R.finishTimes[b.id] = t; toast(esc(b.name) + ' a fini ! ' + fmt(t)); };
       window.__botHitMe = function (b, v) {
         if (!R.rig || R.rig.mods.shield || R.finished) return;
