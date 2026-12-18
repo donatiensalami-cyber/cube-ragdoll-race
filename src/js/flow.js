@@ -174,6 +174,24 @@
         if (((z / 4) | 0) % 2 === 0) mesh([new T.IcosahedronGeometry(0.5, 0), new T.TorusGeometry(0.45, 0.15, 8, 16), new T.OctahedronGeometry(0.55, 0)][((z / 8) | 0) % 3], cols[(si + 2) % cols.length], sd * (W / 2 + 4.5), top + 3.2, z, 'float', ph);
       });
     }
+    // parkour shortcut (rooftop-runner style): ramp up to a raised catwalk with a gap to leap and boost pads on top,
+    // then a ramp back down; vault crates on the floor. Faster but riskier than the floor.
+    var sd = this.pk = -(this.pk || 1), cx = sd * (W / 2 - 1.35), H = 2.2, cw = 2.4, RED = 0xff2a2a;
+    if (len >= 22) {
+      var z0 = -len + 3, z1 = z0 + 5, z4 = -3, z3 = z4 - 5, gapA = (z1 + z3) / 2 - 1, gapB = gapA + 2.2;
+      k.ramp(cx, z0, top, z1, top + H, cw, 0xf2f2f2, {});
+      [[z1, gapA], [gapB, z3]].forEach(function (q) {
+        if (q[1] - q[0] < 1) return;
+        k.solid([cw, 0.4, q[1] - q[0]], [cx, top + H - 0.2, (q[0] + q[1]) / 2], 0xf2f2f2, {});
+        k.deco([0.12, 0.06, q[1] - q[0]], [cx - sd * (cw / 2 - 0.06), top + H + 0.03, (q[0] + q[1]) / 2], RED);
+        k.deco([0.4, H - 0.4, 0.4], [cx, top + (H - 0.4) / 2, (q[0] + q[1]) / 2], 0xb8b8c0, { tex: 'metal' });
+        if (q[1] - q[0] > 4) k.boostPad(cx, (q[0] + q[1]) / 2, top + H, cw - 0.4, 2.4, 13);
+      });
+      k.deco([cw, 0.05, 0.3], [cx, top + H + 0.03, gapA - 0.2], RED); // take-off line before the leap
+      k.ramp(cx, z3, top + H, z4, top, cw, 0xf2f2f2, {});
+      // vault crates on the floor (other side)
+      for (var vz = z0 + 6; vz < z4 - 3; vz += 9) k.solid([1.8, 0.7, 1.2], [-sd * (W / 4) + ((vz | 0) % 2 ? 0.8 : -0.8), top + 0.35, vz], 0xe8e8ec, {});
+    }
     // speaker stacks at the start of the stretch
     [-1, 1].forEach(function (sd) {
       var sp = mesh(new T.BoxGeometry(1.6, 2.2, 1.4), 0x15171a, sd * (W / 2 + 3.2), top + 1.1, -len + 1.5, 'speaker', 0);

@@ -35,37 +35,48 @@
   var ST = { brule: { d: 3, n: 'BRÛLÉ', c: '#ff7a1a' }, elec: { d: 1.4, n: 'ÉLECTRIFIÉ', c: '#7fe8ff' }, beni: { d: 3, n: 'BÉNI', c: '#ffe066' }, maudit: { d: 5, n: 'MAUDIT', c: '#b04aff' } };
 
   // ---------------- arena ----------------
+  var ARENAS = [
+    { n: 'PLATEAU TÉLÉ 90s', bg: 0x1a1030, fa: '#f2ece0', fb: '#d8d0c4', base: 0x2a2640, tower: 0x5a4a8a, ramp: 0xffd23f, wall: 0xff2bd6, crate: 0x3fe0ff, deco: [0xff2bd6, 0x3fe0ff, 0xffd23f], kind: 'cube', hemi: [0xffeedd, 0x403060] },
+    { n: 'NÉON TOKYO', bg: 0x05060f, fa: '#1a1c2a', fb: '#12131e', base: 0x0a0b14, tower: 0x1a1c2a, ramp: 0xff2bd6, wall: 0x3fe0ff, crate: 0xff2bd6, deco: [0xff2bd6, 0x3fe0ff, 0x8a5cff], kind: 'tower', hemi: [0x8080ff, 0x200030] },
+    { n: 'TEMPLE MAYA', bg: 0x7ac8e8, fa: '#b8a888', fb: '#a89878', base: 0x6a5a40, tower: 0x8a7a5a, ramp: 0x5a8a3a, wall: 0x6a8a4a, crate: 0x9a8a6a, deco: [0x3a7a2a, 0x5a9a3a, 0x2a5a1a], kind: 'jungle', hemi: [0xffffee, 0x405020] },
+    { n: 'FOSSE DE LAVE', bg: 0x2a0a05, fa: '#3a3030', fb: '#2a2222', base: 0x1a1414, tower: 0x4a3a3a, ramp: 0xff5a00, wall: 0x6a2a1a, crate: 0x5a4a4a, deco: [0xff5a00, 0xff2a00, 0xffd23f], kind: 'lava', hemi: [0xffa070, 0x401000] },
+    { n: 'BANQUISE', bg: 0xbfe6ff, fa: '#f4fbff', fb: '#dcefff', base: 0x9ac8e8, tower: 0xbfe0f8, ramp: 0x7ac0ff, wall: 0x5aa0e8, crate: 0xe8f6ff, deco: [0xffffff, 0xbfe6ff, 0x9ad8ff], kind: 'ice', hemi: [0xffffff, 0x6080a0] }
+  ];
   function build(ctx) {
-    var sc = ctx.scene, add = ctx.addBox;
-    sc.background = new T.Color(0x1a1030); sc.fog = new T.Fog(0x1a1030, 60, 140);
-    sc.add(new T.HemisphereLight(0xffeedd, 0x403060, 0.75));
-    var sun = new T.DirectionalLight(0xffffff, 0.85); sun.position.set(14, 40, 10); sc.add(sun); sc.add(sun.target);
-    add({ size: [42, 1, 32], pos: [0, -0.5, 0], color: 0x2a2640 });
-    // checker floor skin + team halves
+    var sc = ctx.scene, add = ctx.addBox, A = ARENAS[(ctx.rng() * ARENAS.length) | 0];
+    sc.background = new T.Color(A.bg); sc.fog = new T.Fog(A.bg, 60, 150);
+    sc.add(new T.HemisphereLight(A.hemi[0], A.hemi[1], 0.8));
+    var sun = new T.DirectionalLight(0xffffff, A.kind === 'tower' ? 0.45 : 0.85); sun.position.set(14, 40, 10); sc.add(sun); sc.add(sun.target);
+    add({ size: [42, 1, 32], pos: [0, -0.5, 0], color: A.base });
     var cv = document.createElement('canvas'); cv.width = cv.height = 256; var g = cv.getContext('2d');
-    for (var i = 0; i < 8; i++) for (var j = 0; j < 8; j++) { g.fillStyle = (i + j) % 2 ? '#f2ece0' : '#d8d0c4'; g.fillRect(i * 32, j * 32, 32, 32); }
+    for (var i = 0; i < 8; i++) for (var j = 0; j < 8; j++) { g.fillStyle = (i + j) % 2 ? A.fa : A.fb; g.fillRect(i * 32, j * 32, 32, 32); }
+    if (A.kind === 'tower') { g.strokeStyle = '#3fe0ff'; g.lineWidth = 2; for (var q2 = 0; q2 <= 256; q2 += 64) { g.beginPath(); g.moveTo(q2, 0); g.lineTo(q2, 256); g.moveTo(0, q2); g.lineTo(256, q2); g.stroke(); } }
     var tex = new T.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(10, 8);
     var fl = new T.Mesh(new T.PlaneGeometry(42, 32), new T.MeshLambertMaterial({ map: tex })); fl.rotation.x = -Math.PI / 2; fl.position.y = 0.01; fl.receiveShadow = true; sc.add(fl);
     [-1, 1].forEach(function (s, ti) {
       var b = new T.Mesh(new T.PlaneGeometry(6, 10), new T.MeshBasicMaterial({ color: TEAM[ti].c, transparent: true, opacity: 0.55 })); b.rotation.x = -Math.PI / 2; b.position.set(s * BASE_X, 0.02, 0); sc.add(b);
-      add({ size: [0.6, 5, 10], pos: [s * 20.7, 2.5, 0], color: TEAM[ti].c }); // back wall behind each base
+      add({ size: [0.6, 5, 10], pos: [s * 20.7, 2.5, 0], color: TEAM[ti].c });
       for (var k = -1; k <= 1; k += 2) { var pil = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 9, 8), new T.MeshLambertMaterial({ color: TEAM[ti].c, emissive: TEAM[ti].c, emissiveIntensity: 0.4 })); pil.position.set(s * 20.7, 4.5, k * 5.4); sc.add(pil); }
     });
-    // central tower + ramps
-    add({ size: [7, 1.2, 7], pos: [0, 0.6, 0], color: 0x5a4a8a });
-    [-1, 1].forEach(function (s) {
-      var L = 4.4, a = Math.atan2(1.2, L);
-      add({ size: [L + 0.2, 0.3, 3.2], pos: [s * (3.5 + L / 2), 0.55, 0], rot: [0, 0, -s * a], color: 0xffd23f });
-    });
-    // cover walls + jump crates
-    [[-9, 0], [9, 0]].forEach(function (p) { add({ size: [1, 1.6, 4.5], pos: [p[0], 0.8, p[1]], color: 0xff2bd6 }); });
-    [[-5, 12], [5, -12], [-5, -12], [5, 12]].forEach(function (p) { add({ size: [1.6, 0.9, 1.6], pos: [p[0], 0.45, p[1]], color: 0x3fe0ff }); });
-    // edge rim (low lip, still falls off) + floating decor
+    add({ size: [7, 1.2, 7], pos: [0, 0.6, 0], color: A.tower });
+    [-1, 1].forEach(function (s) { var L = 4.4, a = Math.atan2(1.2, L); add({ size: [L + 0.2, 0.3, 3.2], pos: [s * (3.5 + L / 2), 0.55, 0], rot: [0, 0, -s * a], color: A.ramp }); });
+    [[-9, 0], [9, 0]].forEach(function (p) { add({ size: [1, 1.6, 4.5], pos: [p[0], 0.8, p[1]], color: A.wall }); });
+    [[-5, 12], [5, -12], [-5, -12], [5, 12]].forEach(function (p) { add({ size: [1.6, 0.9, 1.6], pos: [p[0], 0.45, p[1]], color: A.crate }); });
+    // theme decor around the arena
+    var rnd = ctx.rng;
     for (var q = 0; q < 40; q++) {
-      var a2 = q / 40 * Math.PI * 2, r = 38 + (q % 5) * 4, m = new T.Mesh(new T.BoxGeometry(2, 2, 2), new T.MeshBasicMaterial({ color: [0xff2bd6, 0x3fe0ff, 0xffd23f][q % 3] }));
-      m.position.set(Math.cos(a2) * r, -6 + (q % 7) * 3, Math.sin(a2) * r); m.rotation.set(q, q * 2, 0); sc.add(m);
+      var a2 = q / 40 * Math.PI * 2, r = 36 + rnd() * 18, x = Math.cos(a2) * r, z = Math.sin(a2) * r, col = A.deco[q % 3], m;
+      if (A.kind === 'cube') { m = new T.Mesh(new T.BoxGeometry(2, 2, 2), new T.MeshBasicMaterial({ color: col })); m.position.set(x, -6 + (q % 7) * 3, z); m.rotation.set(q, q * 2, 0); }
+      else if (A.kind === 'tower') { var h = 15 + rnd() * 40; m = new T.Mesh(new T.BoxGeometry(5, h, 5), new T.MeshLambertMaterial({ color: 0x0c0d18, emissive: col, emissiveIntensity: 0.12 })); m.position.set(x, h / 2 - 20, z); var st = new T.Mesh(new T.BoxGeometry(5.1, 0.4, 5.1), new T.MeshBasicMaterial({ color: col })); st.position.y = h / 2 - 2; m.add(st); }
+      else if (A.kind === 'jungle') { m = new T.Group(); var tr = new T.Mesh(new T.CylinderGeometry(0.6, 0.9, 20, 6), new T.MeshLambertMaterial({ color: 0x5a3a1a })); tr.position.y = 0; m.add(tr); var lf = new T.Mesh(new T.IcosahedronGeometry(5 + rnd() * 3, 0), new T.MeshLambertMaterial({ color: col })); lf.position.y = 11; m.add(lf); m.position.set(x, -12, z); }
+      else if (A.kind === 'lava') { m = new T.Mesh(new T.ConeGeometry(3 + rnd() * 3, 10 + rnd() * 14, 6), new T.MeshLambertMaterial({ color: 0x2a1a1a, emissive: 0x401000 })); m.position.set(x, -10, z); }
+      else { m = new T.Mesh(new T.ConeGeometry(2 + rnd() * 2, 6 + rnd() * 10, 5), new T.MeshLambertMaterial({ color: col })); m.position.set(x, -8, z); m.rotation.z = (rnd() - 0.5) * 0.4; }
+      sc.add(m);
     }
-    return { id: 'zones', spawn: { x: -BASE_X, y: 0.1, z: 0, yaw: Math.PI / 2 }, killY: -10, ladders: [], checkpoints: [], powerups: [], sun: sun, update: function () { }, center: { x: 0, y: 0, z: 0 } };
+    if (A.kind === 'lava') { var lv = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshBasicMaterial({ color: 0xff4a00 })); lv.rotation.x = -Math.PI / 2; lv.position.y = -9; sc.add(lv); sc.add(new T.PointLight(0xff5a00, 1.2, 60)); }
+    if (A.kind === 'ice') { [[-5, 6], [5, -6]].forEach(function (p) { add({ size: [4, 0.06, 4], pos: [p[0], 0.03, p[1]], color: 0xbfe6ff, material: ctx.materials.ice }); }); var sea = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshLambertMaterial({ color: 0x1a5a8a })); sea.rotation.x = -Math.PI / 2; sea.position.y = -9; sc.add(sea); }
+    if (A.kind === 'jungle') { var gr = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshLambertMaterial({ color: 0x2a5a1a })); gr.rotation.x = -Math.PI / 2; gr.position.y = -14; sc.add(gr); }
+    return { id: 'zones', name: A.n, spawn: { x: -BASE_X, y: 0.1, z: 0, yaw: Math.PI / 2 }, killY: -8.5, ladders: [], checkpoints: [], powerups: [], sun: sun, update: function () { }, center: { x: 0, y: 0, z: 0 } };
   }
 
   // ---------------- gear (armour + weapon per role) ----------------
@@ -222,7 +233,7 @@
     if (H.solo()) {
       var spec = H.spec(), bl = Bots.spawn(R, spec ? 4 : 3, { seed: R.seed || 1 });
       R.botsInit = true; R.spec = spec; R.specIdx = 0;
-      if (spec) { Z.ids = []; delete Z.team[me()]; R.rig.setVisible(false); var sh = document.getElementById('specHud'); if (sh) sh.style.top = '112px'; }
+      if (spec) { var tu = document.getElementById('tuto'); if (tu) tu.classList.remove('on'); Z.ids = []; delete Z.team[me()]; R.rig.setVisible(false); var sh = document.getElementById('specHud'); if (sh) sh.style.top = '112px'; }
       bl.forEach(function (b, i) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; Z.ids.push(b.id); Z.team[b.id] = spec ? i % 2 : (i === 0 ? 0 : 1); });
       if (spec) setTimeout(function () { if (Z) H.specLabel(); }, 0);
       window.__botHitMe = function () { };
@@ -232,6 +243,7 @@
     hud.innerHTML = '<div class="zt"><span class="zn" style="color:' + TEAM[0].css + '">ROUGES <b id="zw0"></b><div class="zg"><i id="zg0"></i></div></span><div class="zbar"><i id="zb0" style="background:' + TEAM[0].css + '"></i><i id="zb1" style="background:' + TEAM[1].css + '"></i></div><span class="zn" style="color:' + TEAM[1].css + '"><b id="zw1"></b> BLEUS<div class="zg"><i id="zg1"></i></div></span></div><div id="zset"></div>';
     document.body.appendChild(hud);
     var card = document.createElement('div'); card.id = 'zrole'; document.body.appendChild(card);
+    if (R.lvl && R.lvl.name) H.toast('Arène : ' + R.lvl.name);
     if (Z.host) newRound();
   }
   function newRound() {
