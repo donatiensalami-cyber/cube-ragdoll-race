@@ -1847,7 +1847,9 @@
     tetes: { name: 'GROSSES TÊTES', dur: 14 },
     cafe: { name: 'TOUT LE MONDE A BU 4 CAFÉS', dur: 7 },
     poulets: { name: 'PLUIE DE POULETS', dur: 10 },
-    vent: { name: 'TEMPÊTE', dur: 7 }
+    vent: { name: 'TEMPÊTE', dur: 7 },
+    ballons: { name: 'PLUIE DE BALLONS GÉANTS', dur: 9 },
+    caisses: { name: 'AVALANCHE DE CAISSES', dur: 9 }
   };
   function wtfOn(k) { var R = game.race; return !!(R && R.wtf && R.wtf.kind === k && raceTime() < R.wtf.until && raceTime() >= R.wtf.at); }
   function startWtf(kind, at) {
@@ -1872,7 +1874,7 @@
     var R = game.race;
     if ((Net.isHost || game.solo) && !R.finished && t > R.nextWtf && !R.wtf) {
       var keysW = Object.keys(WTF), kind = keysW[(Math.random() * keysW.length) | 0];
-      R.nextWtf = t + 30 + Math.random() * 20;
+      R.nextWtf = t + (R.lvl && R.lvl.funName ? 16 + Math.random() * 10 : 30 + Math.random() * 20);
       var at = t + 2.5;
       if (!game.solo) Net.send({ type: 'wtf', kind: kind, at: at });
       startWtf(kind, at);
@@ -1885,6 +1887,10 @@
       $('center').textContent = WTF[w.kind].name + ' !'; setTimeout(function () { if ($('center').textContent.indexOf('!') > 0) $('center').textContent = ''; }, 1600);
       if (w.kind === 'lune') R.ctx.world.gravity.set(0, -7, 0);
       if (w.kind === 'tetes') setHeads(2.1);
+      if ((w.kind === 'ballons' || w.kind === 'caisses') && R.lvl && R.lvl.kit) {
+        var pp = R.rig.position(), KK = R.lvl.kit, FC = [0xff4f9a, 0xffd23f, 0x2ad0ff, 0x8a5cff, 0x3aea7a];
+        for (var bi = 0; bi < 12; bi++) { var rr = KK.prop(w.kind === 'ballons' ? 'beach' : 'crate', pp.x + (Math.random() - 0.5) * 10, pp.y + 8 + Math.random() * 10, pp.z + (Math.random() - 0.5) * 16, { s: w.kind === 'ballons' ? 2.2 : 1.3, color: FC[bi % 5] }); if (rr) rr.body.velocity.set(0, -4, 0); }
+      }
       if (w.kind === 'poulets') {
         var p = R.rig.position();
         for (var i = 0; i < 22; i++) {

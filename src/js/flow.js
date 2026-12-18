@@ -210,7 +210,7 @@
     if (!o.bare) this.props(len, top);
     if (!o.bare && len >= 18) this.arch(len / 2, top);
     if (o.pad) this.k.boostPad(0, o.pad, top, 4, 3.2, o.padSpeed || 10.5);
-    if (this.th.fun && !o.bare) chevrons(this.k, 2.5, top, 3);
+    if (this.th.fun && !o.bare) { chevrons(this.k, 2.5, top, 3); if (len >= 14 && this.k.rng() < 0.45) rain(this, len, top); }
     if (!o.bare && len >= 14 && this.k.rng() < 0.45) { var gs = this.k.rng() < 0.5 ? -1 : 1; this.k.slowZone(gs * this.W / 4, len * 0.72, top, this.W / 2, 4); }
     if (!o.bare && len >= 8 && this.k.rng() < 0.95) { // physics junk to bump into / punch around
       var KS = this.dream ? ['balls', 'pins', 'balls'] : ['stack', 'barrels', 'pins', 'cones', 'balls', 'tires', 'wall', 'dominos'];
@@ -531,7 +531,30 @@
     wpAt(f, 0, 1, top, 4); wpAt(f, -X, 6, top, 4); wpAt(f, -X, 5 + L / 2, top, 4); wpAt(f, -X, 5 + L - 1, top, 4);
     return len;
   };
-  var LABEL = { lift: 'L\'ASCENSEUR', blocks: 'BLOCS SURPRISE', bumpers: 'LE FLIPPER', tiles: 'DALLES PIÉGÉES', split: 'DEUX CHEMINS', pistons: 'PISTONS', hammers: 'MARTEAUX', risers: 'BARRES : SAUTE EN RYTHME', stompers: 'ÉCRASEURS', sliders: 'LE GOUFFRE', sweeper: 'BALAYEUSES', chicane: 'CHICANE', doors: 'PORTES', disc: 'LE MANÈGE', seesaw: 'BASCULES', trampo: 'TRAMPOLINES', balls: 'BOULES' };
+  function axes(k) { var o = k.tp(0, 0), a = k.tp(1, 0), b = k.tp(0, 1); return { o: o, ex: [a[0] - o[0], a[1] - o[1]], ez: [b[0] - o[0], b[1] - o[1]] }; }
+  function W2(A, lx, lz) { return [A.o[0] + A.ex[0] * lx + A.ez[0] * lz, A.o[1] + A.ex[1] * lx + A.ez[1] * lz]; }
+  OBS.cannons = function (f, n) { // side cannons lob heavy balls across the lane on the beat
+    var k = f.k, W = f.W, top = f.y, sp = 5, len = n * sp + 4, A = axes(k), P = k.bt(4), C = k.C;
+    f.slab(0, len, top); f.walls(0, len, top, 2.8);
+    for (var i = 0; i < n; i++) {
+      var z = 3 + i * sp, sd = i % 2 ? 1 : -1, base = [sd * (W / 2 + 0.9), top + 1.3, z];
+      var m = k.kin([{ cyl: true, r: 0.6, len: 1.8, seg: 14, rot: [0, Math.PI / 2, 0], color: 0x2a2a34 }, { cyl: true, r: 0.7, len: 0.3, seg: 14, rot: [0, Math.PI / 2, 0], off: [-sd * 0.8, 0, 0], color: FUNC[i % FUNC.length], emissive: 0.4, nobody: true }], base);
+      var mouth = W2(A, sd * (W / 2 - 0.4), z), dir = [-sd * A.ex[0], -sd * A.ex[1]], pool = [0, 1].map(function (j) { var w = W2(A, sd * (W / 2 - 1.2 - j), z + 0.8); return k.prop('ball', w[0], top + 0.2, w[1], { s: 1.5, color: FUNC[(i + j + 2) % FUNC.length] }); });
+      m.fn = (function (base, mouth, dir, pool, ph) { var last = -1, q = 0; return function (t, b) { b.position.set(base[0], base[1], base[2]);
+        var cyc = Math.floor(t / P + ph); if (cyc !== last) { if (last >= 0) { var bl = pool[q++ % 2].body; bl.position.set(mouth[0], top + 1.4, mouth[1]); bl.velocity.set(dir[0] * 15, 2.5, dir[1] * 15); bl.angularVelocity.set(0, 0, 0); bl.wakeUp(); } last = cyc; } }; })(base, mouth, dir, pool, i / n);
+    }
+    return len;
+  };
+  function rain(f, len, top) { // a cloud tips beach balls and crates onto the lane, forever
+    var k = f.k, W = f.W, A = axes(k), C = k.C, pool = [];
+    for (var i = 0; i < 4; i++) { var w = W2(A, (k.rng() - 0.5) * (W - 3), 2 + k.rng() * (len - 4)); pool.push({ r: k.prop(i % 2 ? 'beach' : 'crate', w[0], top + 10 + i * 3, w[1], { s: i % 2 ? 1.8 : 1.1, color: FUNC[i] }), next: 0 }); }
+    var cw = W2(A, 0, len / 2), cl = k.kin([{ size: [W + 2, 1.4, len * 0.7], color: 0xffffff, tex: 'fgDots' }], [0, top + 16, len / 2]);
+    cl.fn = function (t, b) { b.position.set(0, top + 16 + Math.sin(t) * 0.3, len / 2);
+      for (var i = 0; i < pool.length; i++) { var o = pool[i], bd = o.r.body; if (t > o.next || bd.position.y < top - 8) { o.next = t + 3 + ((i * 1.7 + t) % 2.5); var w = W2(A, (Math.random() - 0.5) * (W - 3), 2 + Math.random() * (len - 4)); bd.position.set(w[0], top + 15, w[1]); bd.velocity.set(0, -2, 0); bd.angularVelocity.set(Math.random() * 4, 0, Math.random() * 4); bd.wakeUp(); } } };
+    k.sign(0, top + 4.4, 1, 'IL PLEUT DES TRUCS', { w: 3.4, post: false, bg: '#ff4f9a' });
+  }
+  var COMBO_F = { bumpers: 'cannons', blocks: 'hammers', lift: 'cannons', hammers: 'bumpers', balls: 'cannons', stompers: 'bumpers', pistons: 'cannons', doors: 'sweeper', sweeper: 'cannons', disc: 'hammers', cannons: 'sweeper' };
+  var LABEL = { cannons: 'LES CANONS', lift: 'L\'ASCENSEUR', blocks: 'BLOCS SURPRISE', bumpers: 'LE FLIPPER', tiles: 'DALLES PIÉGÉES', split: 'DEUX CHEMINS', pistons: 'PISTONS', hammers: 'MARTEAUX', risers: 'BARRES : SAUTE EN RYTHME', stompers: 'ÉCRASEURS', sliders: 'LE GOUFFRE', sweeper: 'BALAYEUSES', chicane: 'CHICANE', doors: 'PORTES', disc: 'LE MANÈGE', seesaw: 'BASCULES', trampo: 'TRAMPOLINES', balls: 'BOULES' };
   // telegraph header + obstacle + reward/checkpoint
   F.block = function (type, n, o) {
     o = o || {};
@@ -720,11 +743,11 @@
       sky: [0x2aa0ff, 0x8ad8ff, 0xfff8e0], city: [0xffe0a0, 0xa0e8ff, 0xffb8c8] })
   };
   var RECIPES_F = {
-    parc: [['S', 14], ['B', 'bumpers', 2], ['C', 90, 15], ['B', 'lift', 4], ['B', 'blocks', 6], ['C', -90, 14], ['B', 'split'], ['J', 6], ['B', 'hammers', 3], ['C', -90, 15], ['B', 'tiles', 4], ['B', 'disc'], ['C', 90, 14], ['B', 'bumpers', 3], ['U', 14, 2.4], ['B', 'blocks', 7], ['B', 'lift', 5], ['S', 10]],
-    chantier: [['S', 14], ['B', 'stompers', 4], ['C', -90, 15], ['B', 'lift', 5], ['B', 'balls', 4], ['C', 90, 14], ['B', 'split'], ['B', 'blocks', 6], ['C', 90, 15], ['B', 'tiles', 5], ['J', 6], ['B', 'pistons', 4], ['C', -90, 15], ['B', 'lift', 6], ['B', 'sweeper', 2], ['S', 10]],
-    docks: [['S', 14], ['B', 'tiles', 4], ['C', 90, 16], ['B', 'seesaw', 3], ['B', 'bumpers', 2], ['C', -90, 15], ['B', 'split'], ['B', 'blocks', 6], ['C', -90, 15], ['B', 'sliders'], ['B', 'lift', 4], ['C', 90, 14], ['B', 'sweeper', 3], ['B', 'tiles', 6], ['S', 10]],
-    toits: [['S', 14], ['B', 'blocks', 6], ['C', -90, 15], ['B', 'doors', 3], ['B', 'lift', 4], ['C', 90, 15], ['B', 'trampo', 3], ['B', 'split'], ['C', 90, 14], ['B', 'blocks', 8], ['J', 7], ['B', 'hammers', 3], ['C', -90, 15], ['B', 'tiles', 5], ['B', 'lift', 6], ['S', 10]],
-    rue: [['S', 14], ['B', 'split'], ['C', 90, 15], ['B', 'balls', 3], ['B', 'blocks', 5], ['C', -90, 15], ['B', 'bumpers', 2], ['B', 'lift', 4], ['C', -90, 14], ['B', 'tiles', 4], ['J', 6], ['B', 'split'], ['C', 90, 15], ['B', 'stompers', 4], ['B', 'lift', 5], ['S', 10]],
+    parc: [['S', 14], ['B', 'bumpers', 2], ['C', 90, 15], ['B', 'lift', 4], ['B', 'blocks', 6], ['C', -90, 14], ['B', 'split'], ['J', 6], ['B', 'hammers', 3], ['C', -90, 15], ['B', 'tiles', 4], ['B', 'disc'], ['C', 90, 14], ['B', 'cannons', 4], ['U', 14, 2.4], ['B', 'blocks', 7], ['B', 'lift', 5], ['S', 10]],
+    chantier: [['S', 14], ['B', 'stompers', 4], ['C', -90, 15], ['B', 'lift', 5], ['B', 'balls', 4], ['C', 90, 14], ['B', 'split'], ['B', 'blocks', 6], ['C', 90, 15], ['B', 'tiles', 5], ['J', 6], ['B', 'cannons', 4], ['C', -90, 15], ['B', 'lift', 6], ['B', 'sweeper', 2], ['S', 10]],
+    docks: [['S', 14], ['B', 'tiles', 4], ['C', 90, 16], ['B', 'seesaw', 3], ['B', 'bumpers', 2], ['C', -90, 15], ['B', 'split'], ['B', 'blocks', 6], ['C', -90, 15], ['B', 'sliders'], ['B', 'lift', 4], ['C', 90, 14], ['B', 'cannons', 4], ['B', 'tiles', 6], ['S', 10]],
+    toits: [['S', 14], ['B', 'blocks', 6], ['C', -90, 15], ['B', 'doors', 3], ['B', 'lift', 4], ['C', 90, 15], ['B', 'cannons', 3], ['B', 'split'], ['C', 90, 14], ['B', 'blocks', 8], ['J', 7], ['B', 'hammers', 3], ['C', -90, 15], ['B', 'tiles', 5], ['B', 'lift', 6], ['S', 10]],
+    rue: [['S', 14], ['B', 'split'], ['C', 90, 15], ['B', 'cannons', 3], ['B', 'blocks', 5], ['C', -90, 15], ['B', 'bumpers', 2], ['B', 'lift', 4], ['C', -90, 14], ['B', 'tiles', 4], ['J', 6], ['B', 'split'], ['C', 90, 15], ['B', 'stompers', 4], ['B', 'lift', 5], ['S', 10]],
     laverie: [['S', 12], ['B', 'bumpers', 2], ['C', 90, 13], ['B', 'tiles', 3], ['B', 'lift', 4], ['C', -90, 13], ['B', 'blocks', 5], ['S', 8]],
     parking: [['S', 12], ['B', 'split'], ['C', -90, 13], ['B', 'blocks', 5], ['B', 'lift', 4], ['C', 90, 13], ['B', 'bumpers', 2], ['S', 8]],
     plage: [['S', 12], ['B', 'trampo', 3], ['C', 90, 13], ['B', 'tiles', 4], ['B', 'blocks', 5], ['C', -90, 13], ['B', 'lift', 4], ['S', 8]]
@@ -773,7 +796,7 @@
         else if (r[0] === 'V') f.climb(r[1]);
         else if (r[0] === 'O') f.simple(r[1], r[2]);
         else if (r[0] === 'G') f.groove(26 * (r[1] || 1));
-        else if (r[0] === 'B') { if (bopts.rhythm) f.groove(26 * (r[2] || 1)); else f.block(r[1], (r[2] || 1) + (/^(sliders|sweeper|disc|seesaw|trampo|balls|lift|blocks|tiles|bumpers|split)$/.test(r[1]) ? 0 : 1), { combo: U ? null : COMBO[r[1]] }); }
+        else if (r[0] === 'B') { if (bopts.rhythm) f.groove(26 * (r[2] || 1)); else f.block(r[1], (r[2] || 1) + (/^(sliders|sweeper|disc|seesaw|trampo|balls|lift|blocks|tiles|bumpers|split|cannons)$/.test(r[1]) ? 0 : 1), { combo: U ? COMBO_F[r[1]] : COMBO[r[1]] }); }
       });
       var fin = f.finish();
       k.length = f.dist;
