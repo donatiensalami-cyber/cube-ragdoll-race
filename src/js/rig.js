@@ -997,6 +997,9 @@
       vis.syncDecor(t || 0, cam);
     };
     rig.setVisible = function (v) { vis.meshes.forEach(function (m) { m.visible = v; }); if (vis.tag) vis.tag.visible = v; };
+    var gearNow = [];
+    function setGear(items) { (gearNow || []).forEach(function (g) { if (g.parent) g.parent.remove(g); }); gearNow = []; (items || []).forEach(function (it) { var m = vis.meshes[P[it.part]]; if (m) { m.add(it.obj); gearNow.push(it.obj); } }); }
+    rig.setGear = setGear;
 
     rig.getState = function () {
       var out = new Array(bodies.length * 7);
@@ -1094,6 +1097,9 @@
     r.fists = function () { return [tip(P.lArmL), tip(P.lArmR)]; };
     r.hasPose = function () { return hasPose; };
     r.setVisible = function (v) { vis.meshes.forEach(function (m) { m.visible = v; }); if (vis.tag) vis.tag.visible = v; };
+    var gearNow = [];
+    function setGear(items) { (gearNow || []).forEach(function (g) { if (g.parent) g.parent.remove(g); }); gearNow = []; (items || []).forEach(function (it) { var m = vis.meshes[P[it.part]]; if (m) { m.add(it.obj); gearNow.push(it.obj); } }); }
+    r.setGear = setGear;
     r.look = vis.look; r.setBulk = vis.setBulk;
     r.dispose = function () { proxies.forEach(function (b) { world.removeBody(b); }); vis.dispose(); };
     return r;

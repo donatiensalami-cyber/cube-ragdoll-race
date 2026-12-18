@@ -47,6 +47,7 @@
   var b0Rb;
   function step(R, dt, t) {
     if (!list.length) return;
+    if (R.mode === 'zones' && window.Zones) { Zones.botStep(R, list, dt, t); return; }
     var lvl = R.lvl, cps = lvl.route || lvl.checkpoints, world = R.ctx.world, pads = (lvl.kit && lvl.kit.pads) || [];
     var meRig = R.rig && !R.spec ? R.rig : null;
     if (!(b0Rb = step.rbT) || t - b0Rb > 0.5) { step.rbT = t;
@@ -54,7 +55,35 @@
       if (R.myProgress != null && !R.spec) top = Math.max(top, R.myProgress);
       list.forEach(function (o) { if (o.finished != null) return; var gap = top - progress(o, lvl); o.rb = gap < 3 ? 0.95 : Math.min(1.15, 1 + gap / 400); });
     }
-    list.forEach(function (o) { if (!o.modsUntil && o.baseSpeed) o.rig.mods.speed = o.baseSpeed * (o.rb || 1); });
+    // rhythm mode: bots play the beat too (with mistakes): on-beat hops give a speed combo, a clean drop gives wings
+    var RZ = window.__rhythmZone;
+    if (R.rhythm && RZ && t > 0.3) {
+      var zn = RZ(t).n, bn = Math.floor(t * R.bpm / 60 + 0.12);
+      list.forEach(function (o) {
+        if (o.finished != null) return;
+        if (o.acc == null) o.acc = 0.55 + Math.random() * 0.35;
+        if (zn !== 'drop') { o.dropHits = 0; o.dropMiss = 0; o.winged = false; o.combo = 0; o.lastBn = bn; return; }
+        if (o.lastBn == null) o.lastBn = bn;
+        if (bn > o.lastBn) {
+          o.lastBn = bn;
+          if (Math.random() < 0.8) { // tries this beat
+            if (Math.random() < o.acc) {
+              o.combo = (o.combo || 0) + 1; o.dropHits = (o.dropHits || 0) + 1; o.beatT = t + 1.6; o.beatJump = true;
+              var f = o.rig.forward(), kick = 1.2 * Math.pow(Math.min(o.combo, 8), 0.75); o.rig.addVel(new CANNON.Vec3(f.x * kick, 0, f.z * kick));
+              if (o.dropHits >= 16 && (o.dropMiss || 0) <= 3 && !o.winged) {
+                o.winged = true; o.wingsT = 10; R.auras[o.id] = { k: 'wings', until: t + 10 }; o.rig.addVel(new CANNON.Vec3(f.x * 10, 7, f.z * 10));
+                if (window.__botWings) window.__botWings(o);
+              }
+            } else { o.combo = 0; o.dropMiss = (o.dropMiss || 0) + 1; o.penT = t + 0.9; o.beatT = 0; }
+          }
+        }
+      });
+    }
+    list.forEach(function (o) {
+      var rh = (o.beatT > t ? 1 + 0.12 * Math.min(o.combo || 0, 6) : 1) * (o.penT > t ? 0.82 : 1) * (o.wingsT > 0 ? 2 : 1);
+      if (!o.modsUntil && o.baseSpeed) o.rig.mods.speed = o.baseSpeed * (o.rb || 1) * rh;
+      if (o.wingsT > 0) { o.wingsT -= dt; var wv = o.rig.velocity(); if (wv.y < 0) o.rig.addVel(new CANNON.Vec3(0, Math.min(17 * dt, -wv.y), 0)); }
+    });
     list.forEach(function (b) {
       var rig = b.rig, p = rig.position(), P = b.P;
       if (b.finished != null) { rig.update({ moveX: 0, moveZ: 0, jump: false, jumpHeld: false }, dt, t); return; }
@@ -84,6 +113,7 @@
         if (P.idleEvery) { b.idleT += dt; if (b.idleT > P.idleEvery) b.idleT = -P.idleDur; if (b.idleT < 0 && b.idleT > -P.idleDur && rig.grounded) { inp.moveX = 0; inp.moveZ = 0; inp.jump = false; } }
       }
       if (t < b.delay) { inp.moveX = 0; inp.moveZ = 0; }
+      if (b.beatJump) { b.beatJump = false; if (rig.grounded && !inp.jump) inp.jump = true; }
       if (b.holdJump > 0) b.holdJump -= dt;
       if (b.boostCd > 0) b.boostCd -= dt;
       if (rig.knocked > 0) { inp.moveX = 0; inp.moveZ = 0; inp.jumpHeld = false; b.holdJump = 0; }
@@ -131,6 +161,7 @@
   }
   // after world.step: gates, finish, falls
   function post(R, t) {
+    if (R.mode === 'zones' && window.Zones) { Zones.botPost(R, list, t); return; }
     var lvl = R.lvl, cps = lvl.route || lvl.checkpoints;
     list.forEach(function (b) {
       if (b.finished != null) return;

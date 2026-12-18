@@ -233,6 +233,22 @@
     if (dy < 0) k.boostPad(0, len - 2.5, top + dy * (len - 2.5) / len, 4, 2.6, 10); // downhill: extra kick
     this.adv(len); this.y += dy;
   };
+  // verticality: floating steps up over the void, then the track carries on higher (bring it down later with a ramp)
+  F.climb = function (n) {
+    var k = this.k, W = this.W, th = this.th, top = this.y, st = 0.85, sp = 3.1, len = 3 + n * sp + 6, cols = [th.obs, 0xffd23f, 0x3fe0ff, 0xff2bd6];
+    this.frame(); this.foot(len);
+    this.slab(0, 3, top); this.walls(0, 3, top, 2.8);
+    for (var i = 0; i < n; i++) {
+      var y = top + (i + 1) * st, z = 3 + i * sp + sp / 2 + 0.3, x = (i % 2 ? 1 : -1) * W / 8;
+      k.solid([W - 2.4, 0.6, 2.3], [x, y - 0.3, z], cols[i % cols.length], { tex: 'stripes' });
+      k.deco([0.5, y - th.gy, 0.5], [x, (y + th.gy) / 2, z], th.baseTint, { tex: 'metal', kind: 'far' });
+    }
+    var hy = top + n * st;
+    k.sign(0, top + 4.6, 1.5, 'GRIMPE ! +' + Math.round(n * st) + ' m', { w: 3.4, post: false, bg: '#2a8ab8' });
+    this.slab(len - 6, len, hy); this.walls(len - 6, len, hy);
+    k.checkpoint(0, len - 3, hy, W);
+    this.adv(len); this.y = hy;
+  };
   // launch jump: boost + kicker pad throws you over a gap
   F.jump = function (gap) {
     var k = this.k, W = this.W, th = this.th, top = this.y;
@@ -256,7 +272,7 @@
     for (var i = 0; i < n; i++) {
       var z = 3 + i * sp, s = i % 2 ? 1 : -1, p = i % 2, bx = s * (W / 2 + Wp / 2 + 0.05);
       var m = k.kin([{ size: [Wp, 1.6, 1.5], color: col, tex: 'metal' }, { size: [0.2, 1.4, 1.6], off: [-s * Wp / 2, 0, 0], color: 0xff3a2a, emissive: 0.5 }], [bx, top + 0.8, z]);
-      m.fn = k.fBeat([bx, top + 0.8, z], [-s * (Wp + 0.05), 0, 0], [[0, 0], [0.65, 0], [0.8, 1], [1.4, 1], [1.75, 0], [2, 0]], 2, p);
+      m.fn = k.fBeat([bx, top + 0.8, z], [-s * (Wp + 0.05), 0, 0], [[0, 0], [0.55, 0], [0.85, 1], [1.4, 1], [1.75, 0], [2, 0]], 2, p);
       warn(k, [{ s: [0.5, 0.5, 1.6], p: [s * (W / 2 + 0.2), top + 3.0, z] }], 0.8, p);
     }
     return len;
@@ -269,7 +285,7 @@
       [-1, 1].forEach(function (s) { k.deco([0.5, 7.6, 0.5], [s * (W / 2 + 0.7), top + 3.8, z], f.th.archTint, { tex: 'metal' }); });
       k.deco([W + 2, 0.5, 0.6], [0, top + 7.5, z], f.th.archTint, { tex: 'metal' });
       var m = k.kin([{ size: [0.25, 5.4, 0.25], off: [0, -2.7, 0], color: 0x3a3e42, tex: 'metal' }, { size: [2.1, 1.8, 1.8], off: [0, -5.6, 0], color: col, tex: 'stripes' }], base);
-      m.fn = LK.fSwing(C, base, [0, 0, 1], 1.0, k.bt(2), i * Math.PI / 2);
+      m.fn = (function (f) { return function (t, b) { f(t, b); b.angularVelocity.scale(0.3, b.angularVelocity); }; })(LK.fSwing(C, base, [0, 0, 1], 0.85, k.bt(2), i * Math.PI / 2)); // softer contact
     }
     return len;
   };
@@ -462,14 +478,14 @@
   // ---------------- course recipes ----------------
   // S len | C deg R | U len dy (ramp) | J gap (launch) | B type n (obstacle block) | P len (boost straight)
   var RECIPES = {
-    parc: [['S', 16], ['C', 90, 15], ['B', 'disc'], ['B', 'pistons', 4], ['C', -90, 14], ['U', 14, 3], ['P', 10], ['U', 16, -3], ['B', 'risers', 5], ['C', -90, 16], ['J', 6], ['B', 'hammers', 3], ['C', 90, 14], ['S', 20], ['B', 'balls', 3], ['C', 90, 15], ['B', 'seesaw', 2], ['C', -90, 14], ['U', 12, 2.5], ['U', 14, -2.5], ['B', 'pistons', 5], ['C', -90, 16], ['P', 18]],
-    chantier: [['S', 16], ['C', -90, 15], ['B', 'balls', 4], ['B', 'stompers', 5], ['C', 90, 14], ['J', 6], ['B', 'risers', 5], ['C', 90, 15], ['U', 16, 4], ['B', 'doors', 4], ['U', 18, -4], ['C', -90, 15], ['B', 'hammers', 4], ['C', -90, 14], ['P', 16], ['B', 'trampo', 3], ['C', 90, 16], ['J', 6], ['B', 'disc'], ['C', 90, 14], ['P', 18]],
-    docks: [['S', 16], ['C', 90, 16], ['B', 'seesaw', 3], ['C', -90, 15], ['P', 14], ['B', 'sweeper', 2], ['C', -90, 15], ['J', 6], ['B', 'pistons', 5], ['C', 90, 14], ['U', 14, 3], ['U', 16, -3], ['B', 'trampo', 4], ['C', 90, 16], ['B', 'doors', 5], ['C', -90, 14], ['S', 16], ['B', 'sweeper', 3], ['C', -90, 15], ['P', 18]],
-    toits: [['S', 16], ['C', -90, 15], ['B', 'trampo', 3], ['C', 90, 15], ['J', 6], ['B', 'hammers', 4], ['C', 90, 14], ['P', 14], ['B', 'risers', 6], ['C', -90, 15], ['J', 6], ['B', 'disc'], ['C', -90, 14], ['U', 14, 3], ['U', 16, -3], ['B', 'hammers', 5], ['C', 90, 16], ['J', 6], ['P', 18]],
-    rue: [['S', 16], ['C', 90, 15], ['B', 'balls', 4], ['C', -90, 15], ['B', 'doors', 4], ['C', -90, 14], ['J', 6], ['B', 'stompers', 5], ['C', 90, 15], ['P', 16], ['B', 'pistons', 6], ['C', 90, 14], ['U', 16, 3], ['U', 16, -3], ['B', 'seesaw', 2], ['C', -90, 16], ['B', 'disc'], ['C', -90, 15], ['P', 18]],
-    laverie: [['S', 14], ['C', 90, 13], ['B', 'disc'], ['C', -90, 13], ['J', 6], ['B', 'pistons', 4], ['C', -90, 13], ['B', 'balls', 3], ['C', 90, 13], ['P', 14]],
-    parking: [['S', 14], ['C', -90, 13], ['B', 'doors', 3], ['C', 90, 13], ['U', 14, 3], ['U', 14, -3], ['B', 'seesaw', 2], ['C', 90, 13], ['J', 6], ['B', 'trampo', 3], ['C', -90, 13], ['P', 14]],
-    plage: [['S', 14], ['C', 90, 13], ['B', 'balls', 3], ['C', -90, 13], ['B', 'disc'], ['C', -90, 13], ['J', 6], ['B', 'seesaw', 2], ['C', 90, 13], ['P', 14]]
+    parc: [['S', 16], ['C', 90, 15], ['B', 'disc'], ['B', 'pistons', 4], ['C', -90, 14], ['V', 5], ['P', 10], ['U', 18, -4.2], ['B', 'risers', 5], ['C', -90, 16], ['J', 6], ['B', 'hammers', 3], ['C', 90, 14], ['S', 20], ['B', 'balls', 3], ['C', 90, 15], ['B', 'seesaw', 2], ['C', -90, 14], ['U', 12, 2.5], ['U', 14, -2.5], ['B', 'pistons', 5], ['C', -90, 16], ['P', 18]],
+    chantier: [['S', 16], ['C', -90, 15], ['B', 'balls', 4], ['B', 'stompers', 5], ['C', 90, 14], ['J', 6], ['B', 'risers', 5], ['C', 90, 15], ['V', 6], ['B', 'doors', 4], ['U', 20, -5.1], ['C', -90, 15], ['B', 'hammers', 4], ['C', -90, 14], ['P', 16], ['B', 'trampo', 3], ['C', 90, 16], ['J', 6], ['B', 'disc'], ['C', 90, 14], ['P', 18]],
+    docks: [['S', 16], ['C', 90, 16], ['B', 'seesaw', 3], ['C', -90, 15], ['P', 14], ['B', 'sweeper', 2], ['C', -90, 15], ['J', 6], ['B', 'pistons', 5], ['C', 90, 14], ['V', 5], ['U', 18, -4.2], ['B', 'trampo', 4], ['C', 90, 16], ['B', 'doors', 5], ['C', -90, 14], ['S', 16], ['B', 'sweeper', 3], ['C', -90, 15], ['P', 18]],
+    toits: [['S', 16], ['C', -90, 15], ['B', 'trampo', 3], ['C', 90, 15], ['J', 6], ['B', 'hammers', 4], ['C', 90, 14], ['P', 14], ['B', 'risers', 6], ['C', -90, 15], ['J', 6], ['B', 'disc'], ['C', -90, 14], ['V', 6], ['U', 20, -5.1], ['B', 'hammers', 5], ['C', 90, 16], ['J', 6], ['P', 18]],
+    rue: [['S', 16], ['C', 90, 15], ['B', 'balls', 4], ['C', -90, 15], ['B', 'doors', 4], ['C', -90, 14], ['J', 6], ['B', 'stompers', 5], ['C', 90, 15], ['P', 16], ['B', 'pistons', 6], ['C', 90, 14], ['V', 5], ['U', 18, -4.2], ['B', 'seesaw', 2], ['C', -90, 16], ['B', 'disc'], ['C', -90, 15], ['P', 18]],
+    laverie: [['S', 14], ['C', 90, 13], ['B', 'disc'], ['V', 4], ['C', -90, 13], ['J', 6], ['B', 'pistons', 4], ['C', -90, 13], ['B', 'balls', 3], ['C', 90, 13], ['P', 14]],
+    parking: [['S', 14], ['C', -90, 13], ['B', 'doors', 3], ['C', 90, 13], ['V', 4], ['U', 16, -3.4], ['B', 'seesaw', 2], ['C', 90, 13], ['J', 6], ['B', 'trampo', 3], ['C', -90, 13], ['P', 14]],
+    plage: [['S', 14], ['V', 4], ['C', 90, 13], ['B', 'balls', 3], ['C', -90, 13], ['B', 'disc'], ['C', -90, 13], ['J', 6], ['B', 'seesaw', 2], ['C', 90, 13], ['P', 14]]
   };
   function build(id, bpm) {
     return function (ctx, bopts) {
@@ -488,6 +504,7 @@
         else if (r[0] === 'C') f.curve(r[1], r[2] * SC);
         else if (r[0] === 'U') f.ramp(r[1], r[2]);
         else if (r[0] === 'J') f.jump(r[1]);
+        else if (r[0] === 'V') f.climb(r[1]);
         else if (r[0] === 'B') { if (bopts.rhythm) f.groove(26 * (r[2] || 1)); else f.block(r[1], (r[2] || 1) + (/^(sliders|sweeper|disc|seesaw|trampo|balls)$/.test(r[1]) ? 0 : 1), { combo: COMBO[r[1]] }); }
       });
       var fin = f.finish();

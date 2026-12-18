@@ -315,7 +315,7 @@
         (i + 1) + '. ' + esc(L.name) + '<small>' + esc(L.description || '') + (b ? ' — record ' + fmt(b) : '') + '</small></button>';
     }).join('');
     $('targetBox').style.display = game.solo ? 'none' : 'block';
-    [].forEach.call($('modeList').children, function (b) { b.classList.toggle('sel', (+b.dataset.m === 1) === !!game.rhythmMode); });
+    [].forEach.call($('modeList').children, function (b) { b.classList.toggle('sel', +b.dataset.m === (game.zonesMode ? 2 : game.rhythmMode ? 1 : 0)); });
     $('targetList').innerHTML = TARGETS.map(function (T) {
       return '<button data-t="' + T[0] + '" class="' + (T[0] === game.target ? 'sel' : '') + '"' + (canPick ? '' : ' disabled') + '>' + T[1] + '<small>' + T[0] + ' pts</small></button>';
     }).join('');
@@ -331,7 +331,7 @@
     }
   }
   function hostName() { var n = ''; Net.players.forEach(function (p) { if (p.isHost) n = p.name; }); return n; }
-  $('modeList').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || !(game.solo || Net.isHost)) return; game.rhythmMode = b.dataset.m === '1'; renderLobby(); });
+  $('modeList').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || !(game.solo || Net.isHost)) return; game.rhythmMode = b.dataset.m === '1'; game.zonesMode = b.dataset.m === '2'; renderLobby(); });
   $('targetList').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled) return;
     game.target = +b.getAttribute('data-t'); save('target', game.target);
@@ -453,7 +453,9 @@
         }
         break;
       case 'end': if (R) showResults(m.order, m.times, m.duel); break;
+      case 'zstate': case 'zst': case 'zrole': case 'zswing': case 'zfx': if (R && R.mode === 'zones' && window.Zones) Zones.onMsg(from, m); break;
       case 'hit':
+        if (R && R.rig && R.mode === 'zones' && window.Zones) { Zones.recvHit(from, m); break; }
         if (R && R.rig) {
           if (R.mode === 'ring' && (!isFighter(Net.id) || !isFighter(from) || R.koDone || raceTime() < 0)) break;
           if (R.mode === 'ring') { receiveFightHit(from, m); break; }
@@ -557,6 +559,7 @@
       startAt: Net.now() + 4200,
       roster: pl.map(function (p) { return p.id; }), looks: game.looks, rhythm: !!game.rhythmMode, puzzle: choosePuzzle(pl.length), target: game.target, fresh: !!game.partieOver
     };
+    if (game.zonesMode && !game.spec && !game.test) { msg.mode = 'zones'; msg.rhythm = false; msg.puzzle = null; msg.zorder = [0, 1, 2, 3, 4].sort(function () { return Math.random() - 0.5; }); }
     if (game.partieOver) { game.totals = {}; game.partieOver = null; }
     Net.send(msg);
     startRace(msg);
@@ -622,16 +625,16 @@
     if (m.lookRnd) Object.keys(m.lookRnd).forEach(function (id) { if (id !== Net.id) game.lookRnd[id] = !!m.lookRnd[id]; });
     if (m.fresh) { game.totals = {}; game.partieOver = null; }
     if (window.Finale && Finale.active()) Finale.stop();
-    if (window.Replay && m.mode !== 'ring' && (m.fresh || !game.replayOn)) { Replay.begin(String(m.seed)); game.replayOn = true; }
+    if (window.Replay && m.mode !== 'ring' && m.mode !== 'zones' && (m.fresh || !game.replayOn)) { Replay.begin(String(m.seed)); game.replayOn = true; }
     if (m.looks) Object.keys(m.looks).forEach(function (id) { if (id !== Net.id) game.looks[id] = Rig.normLook(m.looks[id], 0xcccccc, id); });
     if (!inRoster) { if (game.state === 'lobby') $('lobbyMsg').textContent = 'Course en cours… tu joueras la prochaine !'; return; }
     endRaceWorld();
-    var ring = m.mode === 'ring';
-    var L = ring ? { id: 'ring', name: (window.Arenas.ring.name || 'Le Ring') } : (window.Levels[m.level] || window.Levels[0]);
-    if (!ring) game.levelIdx = m.level;
+    var ring = m.mode === 'ring', zones = m.mode === 'zones';
+    var L = ring ? { id: 'ring', name: (window.Arenas.ring.name || 'Le Ring') } : zones ? { id: 'ring', name: 'Duo Choc', size: 'petite' } : (window.Levels[m.level] || window.Levels[0]);
+    if (!ring && !zones) game.levelIdx = m.level;
     var ctx = makeWorld(m.seed);
     ctx.THREE = THREE; ctx.CANNON = CANNON;
-    var lvl = ring ? window.Arenas.ring.build(ctx) : L.build(ctx, { rhythm: !!m.rhythm });
+    var lvl = ring ? window.Arenas.ring.build(ctx) : zones ? window.Zones.build(ctx) : L.build(ctx, { rhythm: !!m.rhythm });
     // cannon 0.6.2 defaults collisionFilterMask to 1: make every level body hit everything
     ctx.world.bodies.forEach(function (b) { b.collisionFilterGroup = 1; b.collisionFilterMask = -1; });
     if (!ctx.scene.background) ctx.scene.background = new THREE.Color(0x87d8ff);
@@ -671,14 +674,14 @@
     rig.ladders = lvl.ladders || [];
     if (window.Audio2 && Audio2.setBass) Audio2.setBass(0);
     var R = game.race = {
-      rhythm: !!m.rhythm && !ring,
+      rhythm: !!m.rhythm && !ring && !zones,
       camBlockers: camBlockers, L: L, lvl: lvl, ctx: ctx, rig: rig, sun: sun, startAt: m.startAt, roster: m.roster,
       participants: m.roster.slice(), remotes: {}, names: {}, finishTimes: {}, running: true,
       cpIdx: -1, respawn: mySpawn, slotX: spawnX(slot) , finished: false, myTime: null,
       acc: 0, lastFrame: performance.now(), sendAcc: 0, shake: 0, countdownShown: null,
       power: null, active: {}, megaHits: 0, pickups: [], fx: [], coop: [], coopState: {}, coopPrev: {}, myOn: {}, leverHeld: {}, betrays: {}, wtf: null, nextWtf: 28 + Math.random() * 12, chickens: [], weapon: null, wcd: 0, wpicks: [], rcs: {}, ropes: [], rc: null, hook: null, yank: null, batT: 0, firstFinishAt: null, ended: false,
       punchHit: {}, lastShield: false, hits: {}, rivalToasted: {},
-      mode: ring ? 'ring' : 'race', duel: ring ? { a: m.a, b: m.b } : null, hp: {}, rage: {}, fs: { atk: null, cd: 0, combo: 0, comboT: 0, rage: 0, stunT: 0, blocking: false }, race: m.race || null,
+      mode: ring ? 'ring' : zones ? 'zones' : 'race', duel: ring ? { a: m.a, b: m.b } : null, hp: {}, rage: {}, fs: { atk: null, cd: 0, combo: 0, comboT: 0, rage: 0, stunT: 0, blocking: false }, race: m.race || null,
       grabId: null, grabT: 0, grabbedBy: null, koDone: false, koSent: false, spawnYaw: myYaw, puz: null, respawnYaw: myYaw, bpm: levelBpm(L), beatCombo: 0, beatBoostT: 0, lastBeatHit: -9, wingsT: 0, rings: [], dropPerfect: false, dropHits: 0, auras: {}, meteors: [], parts: [], trails: {}, ondeT: 0, ondeY: 0, beatPenT: 0, beatMiss: 0, dirtyBeat: -9, zoneWas: '', boostCd: 0, speedFlash: 0
     };
     if (m.puzzle && !ring) { try { buildPuzzle(R, m.puzzle); } catch (e) { console.error(e); R.puz = null; } }
@@ -717,7 +720,7 @@
     camYaw = myYaw + Math.PI; camPitch = ring && !isFighter(Net.id) ? 0.38 : 0.32;
     R.seed = m.seed;
     if (window.Audio2) Audio2.play(ring ? 'ring' : L.id, { goIn: (m.startAt - Net.now()) / 1000, skip: L.size === 'petite' ? 8 : 0 });
-    if (window.Replay && !ring) {
+    if (window.Replay && !ring && !zones) {
       try {
         Replay.startRace({ levelIdx: m.level, seed: m.seed, startAt: m.startAt, mode: 'race', players: m.roster.map(function (id) { var p = Net.players.get(id) || {}; return { id: id, name: p.name, color: p.color, look: resolveLook(id, m.roster.indexOf(id)) }; }) });
         R.replay = true;
@@ -738,6 +741,7 @@
       $('duelSub').textContent = isFighter(Net.id) ? 'Il t\'a cherché, règle-lui son compte !' : 'Tout le monde regarde…';
       updateDuelHud();
     }
+    if (zones) { Zones.begin(R, m, ZH); $('helpbar').textContent = 'Tiens les zones avec ton pote · Clic/F frapper · E RELAIS (échange de rôles) à côté de ton pote · Espace sauter'; }
     // controls reminder during everyone's first race
     if (!ring && !game.tutoShown) { game.tutoShown = true; R.tutoUntil = performance.now() + 18000; $('tuto').classList.add('on'); }
     else $('tuto').classList.remove('on');
@@ -765,6 +769,7 @@
 
   function endRaceWorld() {
     var R = game.race; if (!R) return;
+    if (window.Zones) Zones.dispose();
     camera.fov = 65; camera.updateProjectionMatrix(); $('speedfx').style.opacity = 0; if (window.Audio2 && Audio2.setBass) Audio2.setBass(0);
     $('puzHud').style.display = 'none';
     try { if (R.lvl && R.lvl.dispose) R.lvl.dispose(); } catch (e) { }
@@ -914,6 +919,7 @@
   // ---------------- race end (host-authoritative) ----------------
   function hostCheckEnd() {
     var R = game.race; if (!R || R.ended || !(Net.isHost || game.solo)) return;
+    if (R.mode === 'zones') return;
     if (game.solo && R.botsInit && R.mode === 'race') { // solo vs bots: ends when you finish (bots get up to 10 s more)
       var tt = raceTime(), bl = Bots.list(), mine = R.finishTimes[Net.id];
       var botsDone = bl.every(function (b) { return b.finished != null; });
@@ -1213,6 +1219,13 @@
     } else { $('center').textContent = 'CLASH GAGNÉ !'; sfx('finish'); if (window.adPop) adPop('K.O.!'); }
     setTimeout(function () { if ($('center').textContent === 'CLASH GAGNÉ !' || $('center').textContent === 'PERDU…') $('center').textContent = ''; }, 1500);
   }
+  var ZH = { // hooks given to the Duo Choc module
+    Net: Net, esc: esc, sfx: sfx, toast: toast, flashNote: flashNote, part: part, spawnPop: spawnPop, spawnRing: spawnRing, spawnText: spawnText, raceTime: raceTime,
+    adPop: function (t) { if (window.adPop) adPop(t); }, solo: function () { return !!game.solo; }, shake: function (v) { if (game.race) game.race.shake = Math.max(game.race.shake, v); },
+    center: function (t) { $('center').textContent = t; }, centerText: function () { return $('center').textContent; },
+    respawnMe: function (p, yaw) { var R = game.race; R.respawnYaw = yaw; respawnAt(R, p); },
+    finish: function (order, times) { Net.send({ type: 'end', order: order, times: times }); showResults(order, times); }
+  };
   window.__clashLose = function () { var R = game.race; R.clash = { with: 'x', auth: false }; endClash(Net.id); };
   function doLaunch() {
     var R = game.race, c = R.rig.chestPosition(), d = R.launchDir || { x: 0, z: 1 };
@@ -1294,14 +1307,16 @@
       var nh = 0; try { nh = R.lvl.hitEnemies(em.x, em.y, em.z, em.r, em.vx, em.vz, em.power) || 0; } catch (e) { }
       if (nh) { R.punchHit._enemy = true; Net.send(em); sfx('hit'); spawnPop(fist, 0xffffff); spawnText(fist, 'PAF !', '#ffffff'); }
     }
+    var zon = R.mode === 'zones' && window.Zones;
     if (R.botsInit) Bots.list().forEach(function (b) {
-      if (R.punchHit[b.id]) return;
+      if (R.punchHit[b.id] || (zon && Zones.mate(Net.id, b.id))) return;
       var pts = [b.rig.chestPosition(), b.rig.headPosition(), b.rig.position()];
       for (var i = 0; i < pts.length; i++) {
         var o = pts[i], dx = o.x - fist.x, dy = o.y - fist.y, dz = o.z - fist.z;
         if (dx * dx + dy * dy + dz * dz < reach * reach) {
           R.punchHit[b.id] = true;
           var mega = R.megaHits > 0, pow = mega ? 2.3 : bat ? 1.9 : 1;
+          if (zon) { var zp = Zones.punchOf(Net.id); Zones.hitAny(b.id, { x: f.x * 9 * zp.pow, y: 3.5 * Math.min(zp.pow, 1.4), z: f.z * 9 * zp.pow }, 1.1, zp.st, Net.id); break; }
           b.rig.applyHit(new CANNON.Vec3(f.x * 9 * pow, (3.5 + (i === 1 ? 1.5 : 0)) * pow, f.z * 9 * pow), mega ? 2.0 : 1.1);
           sfx('hit'); spawnPop(o, mega ? 0xff4f8b : 0xffffff); spawnText(o, 'PAF !', '#ffffff'); R.shake = 0.15;
           break;
@@ -1309,7 +1324,7 @@
       }
     });
     Object.keys(R.remotes).forEach(function (id) {
-      if (R.punchHit[id]) return;
+      if (R.punchHit[id] || (zon && Zones.mate(Net.id, id))) return;
       if (R.mode === 'ring' && (!isFighter(Net.id) || !isFighter(id) || R.koDone || raceTime() < 0)) return;
       var rm = R.remotes[id];
       var pts = [rm.chestPosition(), rm.headPosition(), rm.position()];
@@ -1320,7 +1335,8 @@
           var mega = R.megaHits > 0; if (mega) R.megaHits--;
           var pow = mega ? 2.3 : 1;
           var v = { x: f.x * 9 * pow, y: (3.5 + (i === 1 ? 1.5 : 0)) * pow, z: f.z * 9 * pow };
-          if (R.mode === 'ring') {
+          if (zon) { var zp2 = Zones.punchOf(Net.id); Zones.hitAny(id, { x: f.x * 9 * zp2.pow, y: 3.5 * Math.min(zp2.pow, 1.4), z: f.z * 9 * zp2.pow }, 1.1, zp2.st, Net.id); }
+          else if (R.mode === 'ring') {
             Net.sendTo(id, { type: 'hit', v: { x: v.x * 0.75, y: v.y * 0.8, z: v.z * 0.75 }, stun: 0.6, dmg: i === 1 ? 16 : 11 });
           } else if (bat) {
             Net.sendTo(id, { type: 'hit', v: { x: f.x * 17, y: 8, z: f.z * 17 }, stun: 2.0, bat: true });
@@ -1867,6 +1883,8 @@
   }
   // jump or punch right on the beat during a drop: speed boost up to x3.
   // Any off-beat press dirties the current beat (no boost on it); spamming (2+ misses quickly) slows you down.
+  window.__rhythmZone = function (t) { return rhythmZone(t); };
+  window.__botWings = function (b) { toast('🪽 ' + esc(b.name) + ' a eu les ailes !'); sfx('wow'); spawnRing(b.rig.chestPosition(), 0xffffff); };
   function beatAction() {
     var R = game.race, t = raceTime(); if (!R || R.mode !== 'race' || !R.rhythm || t < 0.3 || R.finished) return;
     if (rhythmZone(t).n !== 'drop') return;
@@ -2393,7 +2411,8 @@
       if (++R.escape >= 5) { var gfrom = R.grabbedBy; clearGrabbed(); Net.sendTo(gfrom, { type: 'grabfree' }); toast('Libéré !'); }
       inp.jump = false;
     }
-    if (edges.power && !preStart) usePower();
+    if (edges.power && !preStart) { if (R.mode === 'zones') Zones.relais(); else usePower(); }
+    if (edges.punch && R.mode === 'zones' && !preStart && !R.grabbedBy) Zones.onLocalPunch();
     if (edges.reset && !preStart && !R.finished && R.mode === 'race') respawnAt(R, R.respawn);
     if (R.mode === 'race') { updateWtf(t, frameDt); updatePuzzle(frameDt, t); }
     updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updateWingsFx(frameDt, t);
@@ -2408,6 +2427,7 @@
       var st = raceTime();
       if (R.spec) { var sp0 = R.lvl.spawn; R.rig.respawn({ x: sp0.x, y: sp0.y + 400, z: sp0.z }, 0); R.rig.update({}, DT, st); } else R.rig.update(inp, DT, st);
       if (R.botsInit) Bots.step(R, DT, st);
+      if (R.mode === 'zones') Zones.step(DT, st);
       inp.jump = inp.dive = inp.punch = false;
       if (R.lvl.update) {
         if (!R.env) R.env = { players: [], bpm: R.bpm, beat: 0, hitLocal: function (vx, vy, vz, stun) {
@@ -2451,6 +2471,7 @@
     // high refresh-rate screens: no physics step ran this frame -> keep the press for the next one
     if (steps === 0) { if (pendJump) edges.jump = true; if (pendPunch) edges.punch = true; }
     applyMods();
+    if (R.mode === 'zones') Zones.applyMods();
     checkPunchHits();
     updateClash(frameDt);
     updateGrab(frameDt);
@@ -2467,6 +2488,7 @@
     var rt = Net.now() - (Net.interpDelay || 110);
     Object.keys(R.remotes).forEach(function (id) { R.remotes[id].update(rt, frameDt, ts, camera); });
     updateFx(frameDt);
+    if (R.mode === 'zones' && window.Zones) Zones.frame(frameDt, t);
     if (R.tutoUntil) {
       var left = R.tutoUntil - performance.now();
       $('tutoBar').style.width = Math.max(0, left / 180) + '%';

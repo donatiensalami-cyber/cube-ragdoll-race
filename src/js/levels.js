@@ -650,10 +650,12 @@
     return function (t, b) {
       var r = keyed(keys, period, t + ph);
       b.position.set(base[0] + dir[0] * r[0], base[1] + dir[1] * r[0], base[2] + dir[2] * r[0]);
-      b.velocity.set(dir[0] * r[1], dir[1] * r[1], dir[2] * r[1]);
+      var vx = dir[0] * r[1], vy = dir[1] * r[1], vz = dir[2] * r[1], vm = Math.sqrt(vx * vx + vy * vy + vz * vz), cap = VCAP / Math.max(vm, VCAP);
+      b.velocity.set(vx * cap, vy * cap, vz * cap); // contact push capped: fast snaps no longer fling players into walls
       b.angularVelocity.set(0, 0, 0);
     };
   }
+  var VCAP = 6.5;
   function fSpin(C, base, axis, omega, ph) {
     var ax = new C.Vec3(axis[0], axis[1], axis[2]);
     return function (t, b) {
@@ -2018,7 +2020,7 @@
     var m = this.kin([{ size: [2 * R, 0.35, 0.35], off: [0, 0, 0], color: color || 0xe8c020, tex: 'stripes' },
       { size: [0.7, 1.1, 0.7], off: [0, 0.1, 0], color: 0x2a2a2a, tex: 'metal' },
       { size: [0.5, 2.6, 0.4], off: [R - 0.25, 0.95, 0], color: color || 0xe8c020, tex: 'stripes' }, { size: [0.5, 2.6, 0.4], off: [-R + 0.25, 0.95, 0], color: color || 0xe8c020, tex: 'stripes' }], [x, y, z]);
-    m.fn = fPath(C, function (t) { var b = Math.max(0, t) * bpm / 60 + (ph || 0), n = Math.floor(b), f = Math.min(1, (b - n) / 0.25); f = f * f * (3 - 2 * f); return [x, y, z, 0, d * (n + f) * Math.PI / 4, 0]; });
+    m.fn = (function (g) { return function (t, bd) { g(t, bd); bd.angularVelocity.scale(0.4, bd.angularVelocity); }; })(fPath(C, function (t) { var b = Math.max(0, t) * bpm / 60 + (ph || 0), n = Math.floor(b), f = Math.min(1, (b - n) / 0.45); f = f * f * (3 - 2 * f); return [x, y, z, 0, d * (n + f) * Math.PI / 4, 0]; }));
     this.beatLights('sweep', [{ s: [0.5, 0.2, 0.5], p: [x, top + 0.75, z] }], 0xff3a2a, 1, 0);
     return m;
   };
