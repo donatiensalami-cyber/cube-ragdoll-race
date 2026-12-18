@@ -11,13 +11,14 @@
   function rnd(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
   // personalities, re-rolled every round (Math.random): each one changes how the bot reads the course
+  // traits (re-rolled every round): each one is a clear racing style, all of them race to win
   var PERSOS = [
-    { k: 'fonceur', e: '', label: 'Fonceur', mk: function (r) { return { skill: 1, spd: 0.97 + r() * 0.04, waitMax: 0.6, sloppy: 0.18 + r() * 0.1 }; } },
-    { k: 'bagarreur', e: '', label: 'Bagarreur', mk: function (r) { return { skill: 0.95, spd: 1.06, hunt: 4 + r() * 3, huntMax: 2.5, punchCd: 0.7 + r() * 0.5 }; } },
-    { k: 'prudent', e: '', label: 'Prudent', mk: function (r) { return { skill: 1, spd: 1.09, waitMax: 8, hes: 0.25 + r() * 0.4 }; } },
-    { k: 'chaotique', e: '', label: 'Chaotique', mk: function (r) { return { skill: 1, spd: 1.07, chaos: 0.4 + r() * 0.4, punchCd: 1.2 }; } },
-    { k: 'sauteur', e: '', label: 'Sauteur', mk: function (r) { return { skill: 1, spd: 1.05, hop: 0.5 + r() * 0.5 }; } },
-    { k: 'flemmard', e: '', label: 'Flemmard', mk: function (r) { return { skill: 1, spd: 1.14, idleEvery: 7 + r() * 5, idleDur: 0.8 + r() * 1.2 }; } }
+    { k: 'sprint', e: '', label: 'Sprinteur', mk: function (r) { return { skill: 1, spd: 1.07 + r() * 0.02 }; } },
+    { k: 'acro', e: '', label: 'Acrobate', mk: function (r) { return { skill: 1, spd: 1.03, acro: true }; } },
+    { k: 'teigneux', e: '', label: 'Teigneux', mk: function (r) { return { skill: 1, spd: 1.04, hunt: 3.5, huntMax: 1.2, punchCd: 0.8 + r() * 0.4 }; } },
+    { k: 'malin', e: '', label: 'Malin', mk: function (r) { return { skill: 1, spd: 1.03, pads: true }; } },
+    { k: 'regulier', e: '', label: 'Régulier', mk: function (r) { return { skill: 1, spd: 1.05 }; } },
+    { k: 'cassecou', e: '', label: 'Casse-cou', mk: function (r) { return { skill: 1, spd: 1.09, risky: true, sloppy: 0.12 }; } }
   ];
   function spawn(R, n, opts) {
     dispose(); opts = opts || {};
@@ -39,6 +40,62 @@
     }
     return list;
   }
+  var vRay = null;
+  function wallDist(world, x, y, z, dx, dz, L) {
+    if (!vRay) vRay = new CANNON.RaycastResult(); vRay.reset();
+    world.raycastClosest(new CANNON.Vec3(x, y, z), new CANNON.Vec3(x + dx * L, y, z + dz * L), { collisionFilterMask: 1, skipBackfaces: true }, vRay);
+    wallDist.body = vRay.hasHit ? vRay.body : null;
+    return vRay.hasHit ? vRay.distance : L;
+  }
+  function moving(body, t) { // kinematic movers are often posed directly: measure how they change
+    if (body.mass > 5) return Math.hypot(body.velocity.x, body.velocity.z) > 1.5;
+    if (body.type !== CANNON.Body.KINEMATIC) return false;
+    var m = body._mv || (body._mv = { t: -9, x: 0, y: 0, z: 0, qx: 0, qy: 0, qz: 0, v: 0 });
+    if (t - m.t > 0.08) { var q = body.quaternion, p = body.position, dt = t - m.t;
+      m.v = dt < 1 ? (Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z) + (Math.abs(q.x - m.qx) + Math.abs(q.y - m.qy) + Math.abs(q.z - m.qz)) * 4) / dt : 0;
+      m.vx = dt < 1 ? (p.x - m.x) / dt : 0; m.vz = dt < 1 ? (p.z - m.z) / dt : 0;
+      m.t = t; m.x = p.x; m.y = p.y; m.z = p.z; m.qx = q.x; m.qy = q.y; m.qz = q.z; }
+    return m.v > 0.6;
+  }
+  function inBox(L, x, y, z) { if (!L) return false; for (var i = 0; i < L.length; i++) { var a = L[i]; if (x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1 && y > a.y0 - 1 && y < a.y1 + 1) return true; } return false; }
+  // simulated sight: a fan of rays (chest + knee height) and ground probes; picks the clearest heading near the route
+  var FAN = [0, 0.28, -0.28, 0.55, -0.55, 0.9, -0.9];
+  function vision(b, rig, world, lvl, mx, mz, t) {
+    if (b.visT > t) return b.visA || 0;
+    b.visT = t + 0.1;
+    var p = rig.position(), gy = p.y - 0.95, P = b.P, best = 0, bs = -1e9, kit = lvl.kit || {};
+    var voidAhead = groundAt(world, p.x + mx * 2.5, p.y, p.z + mz * 2.5) == null;
+    for (var i = 0; i < FAN.length; i++) {
+      var a = FAN[i], ca = Math.cos(a), sa = Math.sin(a), dx = mx * ca + mz * sa, dz = -mx * sa + mz * ca;
+      var sc = ca - Math.abs(a - (b.visA || 0)) * 0.12;
+      var dc = wallDist(world, p.x, p.y + 0.35, p.z, dx, dz, 3.2), hb = wallDist.body, dk = wallDist(world, p.x, p.y - 0.55, p.z, dx, dz, 2.4);
+      if (i === 0) b.danger = !!(hb && dc < 3 && moving(hb, t));
+      if (dc < 3.2) sc -= (3.2 - dc) / 3.2 * 2.6; else if (dk < 2.4) sc -= 0.25;
+      if (!voidAhead) { var g1 = groundAt(world, p.x + dx * 2, p.y, p.z + dz * 2), g2 = groundAt(world, p.x + dx * 3.6, p.y, p.z + dz * 3.6); if (g1 == null || g1 < gy - 2.5) sc -= 1.4; if (g2 == null || g2 < gy - 2.5) sc -= 0.7; }
+      var qx = p.x + dx * 2.6, qz = p.z + dz * 2.6;
+      if (!P.risky && inBox(kit.slows, qx, gy, qz)) sc -= 0.9;
+      if (P.pads && inBox(kit.pads, qx, gy, qz)) sc += 0.6;
+      if (sc > bs) { bs = sc; best = a; }
+    }
+    // incoming threats (rolling balls, sliders): sidestep out of their path instead of waiting
+    var kin = lvl._kin || (lvl._kin = world.bodies.filter(function (o) { return o.type === CANNON.Body.KINEMATIC; }));
+    b.dodge = 0;
+    for (var j = 0; j < kin.length; j++) { var o = kin[j], ox = o.position.x - p.x, oz = o.position.z - p.z, oy = o.position.y - p.y;
+      if (Math.abs(oy) > 3 || ox * ox + oz * oz > 196 || ox * mx + oz * mz < -0.5) continue;
+      moving(o, t); var mv = o._mv; if (!mv) continue;
+      var appr = -(mv.vx * ox + mv.vz * oz) / (Math.hypot(ox, oz) + 0.01); if (appr < 1.2) continue;
+      var lat = ox * mz - oz * mx; // obstacle offset along the bot's right axis
+      if (Math.abs(lat) < 2.2) { b.dodge = lat > 0 ? -1 : 1; break; } }
+    b.visA = (b.visA || 0) + (best - (b.visA || 0)) * 0.6;
+    return b.visA;
+  }
+  // the local player's progress on the same scale as progress() (for the rubber band)
+  function meProgress(lvl, p) {
+    var cps = lvl.route || lvl.checkpoints; if (!cps || !cps.length) return null;
+    var bi = 0, bd = 1e18; for (var i = 0; i < cps.length; i++) { var g = cps[i], d = (g.x - p.x) * (g.x - p.x) + (g.y - p.y) * (g.y - p.y) * 4 + (g.z - p.z) * (g.z - p.z); if (d < bd) { bd = d; bi = i; } }
+    var idx = toL(cps[bi], p.x, p.z)[1] >= 0 ? bi : bi - 1, nx = cps[idx + 1] || lvl.finish;
+    return (idx + 1) * 1000 - Math.hypot(p.x - nx.x, p.z - nx.z);
+  }
   function groundAt(world, x, y, z) {
     ray.reset();
     world.raycastClosest(new CANNON.Vec3(x, y + 0.5, z), new CANNON.Vec3(x, y - 4, z), { collisionFilterMask: 1, skipBackfaces: true }, ray);
@@ -53,8 +110,10 @@
     var meRig = R.rig && !R.spec ? R.rig : null;
     if (!(b0Rb = step.rbT) || t - b0Rb > 0.5) { step.rbT = t;
       var prs = list.filter(function (o) { return o.finished == null; }).map(function (o) { return progress(o, lvl); }), top = Math.max.apply(null, prs.concat([-1e9]));
-      if (R.myProgress != null && !R.spec) top = Math.max(top, R.myProgress);
-      list.forEach(function (o) { if (o.finished != null) return; var gap = top - progress(o, lvl); o.rb = gap < 3 ? 0.95 : Math.min(1.15, 1 + gap / 400); });
+      var mp = meRig && !R.finished ? meProgress(lvl, meRig.position()) : null;
+      list.forEach(function (o) { if (o.finished != null) return; var pr = progress(o, lvl);
+        if (mp != null) { var d = pr - mp; o.rb = d > 2500 ? 0.88 : d > 900 ? 0.95 : d > -400 ? 1.02 : Math.min(1.2, 1.04 - d / 9000); }
+        else { var gap = top - pr; o.rb = gap < 3 ? 0.97 : Math.min(1.12, 1 + gap / 6000); } });
     }
     // rhythm mode: bots play the beat too (with mistakes): on-beat hops give a speed combo, a clean drop gives wings
     var RZ = window.__rhythmZone;
@@ -94,6 +153,7 @@
       var tx = -L[0], tz = target.wp ? Math.max(1.0, 0.8 - L[1]) : Math.max(2.5, 3 - L[1]);
       if (Math.abs(tx) > 1.2 && tz > 2.5) tz = Math.max(2.5, Math.min(tz, Math.abs(tx) * 1.2));
       var len = Math.hypot(tx, tz), ux = tx / len, uz = tz / len, mvx = ux * Rx + uz * Fx, mvz = ux * Rz + uz * Fz;
+      if (rig.grounded && t >= b.delay) { var va = vision(b, rig, world, lvl, mvx, mvz, t); if (va) { var ca = Math.cos(va), sa = Math.sin(va), nx = mvx * ca + mvz * sa, nz = -mvx * sa + mvz * ca; mvx = nx; mvz = nz; } }
       var inp = { moveX: mvx * b.skill, moveZ: mvz * b.skill, jump: false, jumpHeld: b.holdJump > 0, punch: false };
       if (b.sideT > 0) { b.sideT -= dt; inp.moveX = b.sideDir * 0.9 * Rx + 0.3 * Fx; inp.moveZ = b.sideDir * 0.9 * Rz + 0.3 * Fz; }
       // nearest rival (player or other bot) for the brawler / punches
@@ -113,6 +173,8 @@
         if (P.hop) { b.hopT -= dt; if (rig.grounded && b.hopT <= 0) { b.hopT = P.hop; inp.jump = true; inp.jumpHeld = true; b.holdJump = 0.15; } }
         if (P.idleEvery) { b.idleT += dt; if (b.idleT > P.idleEvery) b.idleT = -P.idleDur; if (b.idleT < 0 && b.idleT > -P.idleDur && rig.grounded) { inp.moveX = 0; inp.moveZ = 0; inp.jump = false; } }
       }
+      if (b.dodge) { var Rx2 = mvz, Rz2 = -mvx; inp.moveX = inp.moveX * 0.35 + b.dodge * Rx2 * 0.95; inp.moveZ = inp.moveZ * 0.35 + b.dodge * Rz2 * 0.95; b.danger = false; }
+      if (b.danger && rig.grounded && !P.risky) { b.dangerT = (b.dangerT || 0) + dt; if (b.dangerT < 1.4) { inp.moveX *= 0.05; inp.moveZ *= 0.05; } } else b.dangerT = Math.max(0, (b.dangerT || 0) - dt * 2);
       if (t < b.delay) { inp.moveX = 0; inp.moveZ = 0; }
       if (b.beatJump) { b.beatJump = false; if (rig.grounded && !inp.jump) inp.jump = true; }
       if (b.holdJump > 0) b.holdJump -= dt;
@@ -151,7 +213,7 @@
       rig.update(inp, dt, t);
       // wall-jump chasms: bots 'wall jump' through (velocity help while airborne inside the corridor)
       var AS = lvl.botAssist; if (AS) { var ap = rig.position(); for (var ai = 0; ai < AS.length; ai++) { var a = AS[ai]; if (ap.x < a.x0 || ap.x > a.x1 || ap.z < a.z0 || ap.z > a.z1 || ap.y < a.y0 || ap.y > a.y1 || rig.grounded) continue;
-        var av = rig.velocity(), fwd = av.x * a.dx + av.z * a.dz; if (av.y < -1 && (b.wjT || 0) < t) { b.wjT = t + 0.3; rig.addVel(new CANNON.Vec3(0, 7 - av.y, 0)); } if (fwd < 8) rig.addVel(new CANNON.Vec3(a.dx * (8 - fwd), 0, a.dz * (8 - fwd))); break; } }
+        var av = rig.velocity(), fwd = av.x * a.dx + av.z * a.dz; if (av.y < (b.P.acro ? 0 : -1) && (b.wjT || 0) < t) { b.wjT = t + (b.P.acro ? 0.25 : 0.3); rig.addVel(new CANNON.Vec3(0, 7.5 - av.y, 0)); } if (fwd < 8) rig.addVel(new CANNON.Vec3(a.dx * (8 - fwd), 0, a.dz * (8 - fwd))); break; } }
       // pads (own cooldown per bot)
       p = rig.position();
       for (var j = 0; j < pads.length; j++) {
@@ -178,15 +240,17 @@
         return (inX && inY && was != null && was < 0 && l[1] >= 0) || inside;
       }
       var i = b.cpIdx + 1;
-      if (i < cps.length && cps[i] !== lvl.finish && crossed(cps[i], 1)) { b.cpIdx = i; if (!cps[i].wp) { b.lastCp = i; b.respawn = { x: cps[i].x, y: cps[i].y - cps[i].h / 2, z: cps[i].z, yaw: cps[i].yaw || 0 }; } }
+      if (i < cps.length && cps[i] !== lvl.finish && crossed(cps[i], 1)) { b.cpIdx = i; if (cps[i].wp && !cps[i].jump) b.wpRes = { i: i, x: cps[i].x, y: cps[i].y - cps[i].h / 2, z: cps[i].z, yaw: cps[i].yaw || 0 }; if (!cps[i].wp) { b.lastCp = i; b.respawn = { x: cps[i].x, y: cps[i].y - cps[i].h / 2, z: cps[i].z, yaw: cps[i].yaw || 0 }; } }
       if (b.cpIdx >= cps.length - 2 && crossed(lvl.finish, 0.5)) { b.finished = t; if (R.onBotFinish) R.onBotFinish(b, t); return; }
       if (!rig.grounded) b.downT += 1 / 60; else b.downT = 0;
-      if (b.cpIdx !== b.gateSeen) { b.gateSeen = b.cpIdx; b.gateT = t; }
-      var manual = t - b.gateT > 25; if (manual) b.gateT = t;
+      if (b.cpIdx !== b.gateSeen) { b.gateSeen = b.cpIdx; b.gateT = t; b.bestD = 1e9; }
+      var ng = cps[b.cpIdx + 1] || lvl.finish, nd = Math.hypot(p.x - ng.x, p.z - ng.z); if (nd < (b.bestD || 1e9) - 2) { b.bestD = nd; b.gateT = t; } // still getting closer: not stuck
+      var manual = t - b.gateT > 12; if (manual) b.gateT = t;
       if (manual || p.y < (lvl.killY != null ? lvl.killY : -20) || !isFinite(p.y) || b.downT > 6) {
         b.downT = 0;
         if (b.fallCp !== b.lastCp) { b.fallCp = b.lastCp; b.fallN = 0; }
-        if (++b.fallN > 4) { for (var nc = b.lastCp + 1; nc < cps.length; nc++) if (!cps[nc].wp && cps[nc] !== lvl.finish) { b.lastCp = nc; b.respawn = { x: cps[nc].x, y: cps[nc].y - cps[nc].h / 2, z: cps[nc].z, yaw: cps[nc].yaw || 0 }; break; } b.fallN = 0; }
+        if (++b.fallN > 3) { for (var nc = b.lastCp + 1; nc < cps.length; nc++) if (!cps[nc].wp && cps[nc] !== lvl.finish) { b.lastCp = nc; b.respawn = { x: cps[nc].x, y: cps[nc].y - cps[nc].h / 2, z: cps[nc].z, yaw: cps[nc].yaw || 0 }; break; } b.fallN = 0; }
+        var wr = b.wpRes && b.wpRes.i > b.lastCp && b.fallN <= 3 ? b.wpRes : null; if (wr) { rig.respawn({ x: wr.x, y: wr.y + 0.1, z: wr.z }, wr.yaw); b.cpIdx = wr.i; b.prev = null; return; }
         rig.respawn({ x: b.respawn.x, y: b.respawn.y + 0.1, z: b.respawn.z }, b.respawn.yaw); b.cpIdx = b.lastCp; b.prev = null; return;
       }
       var gates = {}; for (var gi = b.cpIdx + 1; gi < cps.length && gi <= b.cpIdx + 2; gi++) gates[gi] = toL(cps[gi], p.x, p.z)[1];

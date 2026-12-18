@@ -739,7 +739,7 @@
       var ay = 0;
       if (rig.grounded) {
         // runs a bit crouched, bounces twice per cycle (once per step), dips on landing
-        var target = HOVER_H - 0.11 * sprint + 0.035 * sprint * Math.cos(ph * 2) - (rig.landT > 0 ? 0.14 * rig.landT / 0.14 : 0) - (rig.rollT > 0 ? 0.28 : 0);
+        var target = HOVER_H - 0.035 * sprint + 0.022 * sprint * Math.cos(ph * 2) - (rig.landT > 0 ? 0.14 * rig.landT / 0.14 : 0) - (rig.rollT > 0 ? 0.28 : 0);
         if (!freq) target -= 0.012 * (1 + Math.sin(t * 2.4)); // breathing
         var rel = v.y - (gv ? gv.y : 0);
         ay = G + 600 * (target - rig.groundDist) - 45 * rel;

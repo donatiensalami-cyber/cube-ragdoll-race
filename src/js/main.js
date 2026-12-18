@@ -2291,12 +2291,12 @@
       tr.last = { x: pp.x, y: pp.y, z: pp.z };
       tr.hist.unshift({ x: pp.x, y: pp.y + 0.15, z: pp.z }); if (tr.hist.length > TRAIL_N) tr.hist.length = TRAIL_N;
       var boosted = au && au.k === 'turbo';
-      var target = Math.max(0, Math.min(1, (tr.spd - (R.rhythm ? 4.5 : 7.5)) / 4)); if (boosted || rg._draftB > t) target = Math.max(target, 0.8);
+      var vmax = 8.5 * (rg.mods && rg.mods.speed ? rg.mods.speed : (R.rhythm ? 1.22 : 0.85)), target = Math.max(0, Math.min(1, (tr.spd - vmax * 0.93) / (vmax * 0.07 + 0.3))); if (boosted || rg._draftB > t) target = Math.max(target, 0.8);
       tr.k += (target - tr.k) * Math.min(1, dt * 8);
-      if (R.rhythm) neonGhosts(tr, rg, dt, t);
+      neonGhosts(tr, rg, dt, t);
       [tr.a, tr.b, tr.b2].forEach(function (m, mi) {
         m.material.opacity = tr.k * m.userData.op * (R.rhythm ? 1 : 0.75 + 0.25 * Math.random());
-        m.visible = tr.k > 0.03 && tr.hist.length > 3 && !(R.rhythm && mi !== 1); if (!m.visible) return;
+        m.visible = false; return;
         var arr = m.geometry.attributes.position.array, n = tr.hist.length, w = (mi === 1 ? (R.rhythm ? 0.045 : 0.07) : 0.32) * (0.6 + tr.k);
         for (var j = 0; j < TRAIL_N; j++) {
           var h = tr.hist[Math.min(j, n - 1)], f = 1 - j / TRAIL_N, jit = j === 0 || R.rhythm ? 0 : (Math.random() - 0.5) * 0.35 * tr.k;
@@ -2306,7 +2306,7 @@
         }
         m.geometry.attributes.position.needsUpdate = true;
       });
-      if (tr.k > 0.4 && Math.random() < dt * (R.rhythm ? 4 : 14)) part({ x: pp.x + (Math.random() - 0.5) * 0.6, y: pp.y + Math.random() * 0.9, z: pp.z + (Math.random() - 0.5) * 0.6 }, tr.pal[Math.random() < 0.5 ? 0 : 2], 0.35, 0.18);
+      if (false) part({ x: pp.x + (Math.random() - 0.5) * 0.6, y: pp.y + Math.random() * 0.9, z: pp.z + (Math.random() - 0.5) * 0.6 }, tr.pal[Math.random() < 0.5 ? 0 : 2], 0.35, 0.18);
       if (!au) { if (rg._xf) resetXf(rg); return; }
       xform(rg, au, t, pp, ch, tick, dt);
       // power auras
@@ -2403,7 +2403,8 @@
     // speed lines
     var v = R.rig.velocity(), hs = Math.sqrt(v.x * v.x + v.z * v.z);
     var rh = R.rhythm && R.mode === 'race', acc = (hs - (R._hs0 || 0)) / Math.max(dt, 0.001); R._hs0 = hs; R._acc = (R._acc || 0) + (Math.max(0, acc) - (R._acc || 0)) * Math.min(1, dt * 5);
-    var k = Math.min(1, Math.max(0, (hs - (rh ? 5 : 7.2)) / (rh ? 7 : 5)) + R.speedFlash * 1.2 + (R.beatBoostT > 0 ? 0.25 : 0) + (rh ? Math.min(0.35, R._acc * 0.04) : 0));
+    var vtop = 8.5 * (R.rig.mods.speed || 1), kTop = Math.max(0, Math.min(1, (hs - vtop * 0.93) / (vtop * 0.12)));
+    var k = Math.min(1, kTop + R.speedFlash * 1.2 + (R.beatBoostT > 0 ? 0.25 : 0));
     var cv = $('speedfx');
     if (!sfxC) { sfxC = cv; sfxG = cv.getContext('2d'); }
     if (k > 0.02) {
@@ -2417,8 +2418,8 @@
       }
       cv.style.opacity = (0.25 + 0.6 * k).toFixed(2);
     } else cv.style.opacity = 0;
-    var fov = 65 + (rh ? 24 : 14) * Math.min(1, Math.max(0, (hs - (rh ? 4 : 6.5)) / (rh ? 10 : 6))) + 6 * R.speedFlash + (R.dropFov || 0) + (rh ? Math.min(8, R._acc * 0.9) : 0);
-    R.spdShake = rh && hs > 10 ? Math.min(0.07, (hs - 10) * 0.01) : 0;
+    var fov = 65 + (rh ? 20 : 12) * kTop + 6 * R.speedFlash + (R.dropFov || 0);
+    R.spdShake = rh ? kTop * 0.05 : 0;
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix();
   }
   function respawnAt(R, pos) {
