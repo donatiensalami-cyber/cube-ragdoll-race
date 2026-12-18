@@ -471,7 +471,7 @@
         }
         break;
       case 'end': if (R) showResults(m.order, m.times, m.duel); break;
-      case 'zstate': case 'zst': case 'zrole': case 'zswing': case 'zfx': if (R && R.mode === 'zones' && window.Zones) Zones.onMsg(from, m); break;
+      case 'zstate': case 'zst': case 'zrole': case 'zswing': case 'zfx': case 'zatk': if (R && R.mode === 'zones' && window.Zones) Zones.onMsg(from, m); break;
       case 'hit':
         if (R && R.rig && R.mode === 'zones' && window.Zones) { Zones.recvHit(from, m); break; }
         if (R && R.rig) {
@@ -1312,7 +1312,7 @@
   }
   function checkPunchHits() {
     var R = game.race, rig = R.rig;
-    if (R.mode === 'ring') return; // the ring uses its own fighting system
+    if (R.mode === 'ring' || R.mode === 'zones') return; // ring and Duo Choc use their own attack systems
     var bat = R.batT > 0 && R.batT < Rig.SWING_T * 0.75;
     if (rig.punchT <= -0.06 && !bat) { R.punchHit = {}; return; }
     var f = rig.forward();
@@ -2719,6 +2719,7 @@
         Object.keys(R.remotes).forEach(function (id) { R.remotes[id].update(Net.now() - (Net.interpDelay || 110), dt, now / 1000, camera); });
       }
       updateCamera(dt);
+      if (window.__camHook) window.__camHook(camera); // tests: frame a close-up
       renderer.render(R.ctx.scene, camera);
     } else {
       menuScene.update(now / 1000);

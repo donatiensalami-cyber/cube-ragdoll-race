@@ -710,7 +710,7 @@
       var hs = Math.sqrt((v.x - (gv ? gv.x : 0)) * (v.x - (gv ? gv.x : 0)) + (v.z - (gv ? gv.z : 0)) * (v.z - (gv ? gv.z : 0)));
       // gait cycle (in cycles): cadence rises with speed, stance share (duty) drops toward a run
       var sprint = Math.min(1, hs / 6.5);
-      var freq = hs > 0.35 ? 1.25 + 0.3 * hs : 0;
+      var freq = hs > 0.35 ? (1.25 + 0.3 * hs) * (rig.style && rig.style.cad || 1) : 0;
       rig.cyc += freq * dt;
       var stepN = Math.floor(rig.cyc * 2); if (stepN !== rig.stepN) { if (rig.grounded && hs > 0.8 && !rig.climb) rig.events.push('step'); rig.stepN = stepN; }
       gait.hs = hs; gait.freq = freq; gait.duty = 0.62 - 0.035 * Math.min(hs, 7); gait.sprint = sprint;
@@ -970,8 +970,19 @@
       });
       // ---- arms while running on the ground: procedural sprint pump (readable, in phase with the legs) ----
       var tb = bodies[P.torso];
-      if (rig.grounded && gait.hs > 1.2 && rig.punchT <= -0.08 && !(rig.windT > 0) && !rig.grab && !rig.grabbedBy && !rig.climb && !rig.blockPose && !(rig.upperT > 0) && !(rig.flinchT > 0) && !rig.holdArm) {
-        var ph2 = rig.cyc * Math.PI * 2, spr = gait.sprint, amp = 0.5 + 0.7 * spr, lead2 = Math.sin(ph2 + 0.35) * amp;
+      var stl = rig.style;
+      if (stl && stl.carry && rig.punchT <= -0.08 && !(rig.windT > 0) && !rig.grab && !rig.grabbedBy && !rig.climb && !(rig.upperT > 0) && !(rig.flinchT > 0) && !rig.holdArm && !(rig.knocked > 0)) {
+        // two-handed carry (scythe, hammer, greatsword, flamethrower…): both hands meet in front of the chest
+        var qy2 = new T3.Quaternion().setFromAxisAngle(new T3.Vector3(0, 1, 0), rig.yaw), bob2 = Math.sin(rig.cyc * Math.PI * 2) * 0.1 * Math.min(1, gait.hs / 4);
+        [[P.uArmL, P.lArmL, 1], [P.uArmR, P.lArmR, -1]].forEach(function (a) {
+          var sh = tb.quaternion.vmult(new CANNON.Vec3(a[2] * 0.29, 0.22, 0)).vadd(tb.position), S = new T3.Vector3(sh.x, sh.y, sh.z);
+          var up = new T3.Vector3(a[2] * -0.12, -1, 0.5 + bob2).normalize().applyQuaternion(qy2);
+          var lo = new T3.Vector3(-a[2] * 0.8, 0.2 + (stl.carryH || 0), 1).normalize().applyQuaternion(qy2);
+          var E = S.clone().addScaledVector(up, 0.32);
+          setBone(a[0], S, up, fwd, 0.16); setBone(a[1], E, lo, fwd, 0.155);
+        });
+      } else if (rig.grounded && gait.hs > 1.2 && rig.punchT <= -0.08 && !(rig.windT > 0) && !rig.grab && !rig.grabbedBy && !rig.climb && !rig.blockPose && !(rig.upperT > 0) && !(rig.flinchT > 0) && !rig.holdArm) {
+        var ph2 = rig.cyc * Math.PI * 2, spr = gait.sprint, amp = (0.5 + 0.7 * spr) * (stl && stl.amp || 1), lead2 = Math.sin(ph2 + 0.35) * amp;
         var elb = 1.05 + 0.55 * spr, qyaw = new T3.Quaternion().setFromAxisAngle(new T3.Vector3(0, 1, 0), rig.yaw), ax = new T3.Vector3(1, 0, 0);
         [[P.uArmL, P.lArmL, 1, -lead2], [P.uArmR, P.lArmR, -1, lead2]].forEach(function (a) {
           var sh = tb.quaternion.vmult(new CANNON.Vec3(a[2] * 0.29, 0.22, 0)).vadd(tb.position), S = new T3.Vector3(sh.x, sh.y, sh.z);
@@ -1000,6 +1011,15 @@
     var gearNow = [];
     function setGear(items) { (gearNow || []).forEach(function (g) { if (g.parent) g.parent.remove(g); }); gearNow = []; (items || []).forEach(function (it) { var m = vis.meshes[P[it.part]]; if (m) { m.add(it.obj); gearNow.push(it.obj); } }); }
     rig.setGear = setGear;
+    var INVIS = new THREE.MeshBasicMaterial({ visible: false });
+    function setCostume(on, sc) { // hide the custom look (body + accessories) so a full character model can be worn
+      vis.meshes.forEach(function (m) {
+        if (on) { if (!m.userData.mat0) m.userData.mat0 = m.material; m.material = INVIS; m.children.forEach(function (c) { if (gearNow.indexOf(c) < 0 && c.userData.v0 == null) { c.userData.v0 = c.visible; c.visible = false; } }); }
+        else if (m.userData.mat0) { m.material = m.userData.mat0; m.userData.mat0 = null; m.children.forEach(function (c) { if (c.userData.v0 != null) { c.visible = c.userData.v0; c.userData.v0 = null; } }); }
+        var k = on && sc ? sc : 1; m.scale.set(k, k, k);
+      });
+    }
+    rig.setCostume = setCostume;
 
     rig.getState = function () {
       var out = new Array(bodies.length * 7);
@@ -1100,6 +1120,15 @@
     var gearNow = [];
     function setGear(items) { (gearNow || []).forEach(function (g) { if (g.parent) g.parent.remove(g); }); gearNow = []; (items || []).forEach(function (it) { var m = vis.meshes[P[it.part]]; if (m) { m.add(it.obj); gearNow.push(it.obj); } }); }
     r.setGear = setGear;
+    var INVIS = new THREE.MeshBasicMaterial({ visible: false });
+    function setCostume(on, sc) { // hide the custom look (body + accessories) so a full character model can be worn
+      vis.meshes.forEach(function (m) {
+        if (on) { if (!m.userData.mat0) m.userData.mat0 = m.material; m.material = INVIS; m.children.forEach(function (c) { if (gearNow.indexOf(c) < 0 && c.userData.v0 == null) { c.userData.v0 = c.visible; c.visible = false; } }); }
+        else if (m.userData.mat0) { m.material = m.userData.mat0; m.userData.mat0 = null; m.children.forEach(function (c) { if (c.userData.v0 != null) { c.visible = c.userData.v0; c.userData.v0 = null; } }); }
+        var k = on && sc ? sc : 1; m.scale.set(k, k, k);
+      });
+    }
+    r.setCostume = setCostume;
     r.look = vis.look; r.setBulk = vis.setBulk;
     r.dispose = function () { proxies.forEach(function (b) { world.removeBody(b); }); vis.dispose(); };
     return r;
