@@ -10700,7 +10700,22 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   // ---------------- renderer ----------------
   var canvas = $('gl');
   var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // auto quality: 2 high, 1 medium (1x pixels, smaller shadows, no CSS filter), 0 low (0.75x pixels, no shadows)
+  var QUAL = +(localStorage.getItem('crr_q') || 2);
+  function applyQuality() {
+    renderer.setPixelRatio(QUAL >= 2 ? Math.min(window.devicePixelRatio || 1, 2) : QUAL === 1 ? 1 : 0.75);
+    canvas.style.filter = QUAL >= 2 ? '' : 'none';
+    var R = game && game.race; if (R && R.sun) { R.sun.castShadow = QUAL > 0; if (R.sun.shadow.map) { R.sun.shadow.map.dispose(); R.sun.shadow.map = null; } R.sun.shadow.mapSize.set(QUAL >= 2 ? 2048 : 1024, QUAL >= 2 ? 2048 : 1024); }
+  }
+  var fpsAcc = 0, fpsN = 0;
+  function watchFps(dt) { // during races: if it runs slow for 2 s, step the quality down (remembered)
+    fpsAcc += dt; fpsN++;
+    if (fpsAcc < 2) return;
+    var fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+    if (fps < 42 && QUAL > 0) { QUAL--; localStorage.setItem('crr_q', QUAL); applyQuality(); if (typeof toast === 'function') toast('Qualité graphique réduite pour la fluidité (' + Math.round(fps) + ' FPS)'); }
+  }
+  renderer.setPixelRatio(QUAL >= 2 ? Math.min(window.devicePixelRatio || 1, 2) : QUAL === 1 ? 1 : 0.75);
+  if (QUAL < 2) canvas.style.filter = 'none';
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
@@ -11310,7 +11325,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var sun = lvl.sun || null;
     if (!sun) ctx.scene.traverse(function (o) { if (o.isDirectionalLight && !sun) sun = o; });
     if (sun) {
-      sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+      sun.castShadow = QUAL > 0; var smz = QUAL >= 2 ? 2048 : 1024; sun.shadow.mapSize.set(smz, smz);
       var sc = sun.shadow.camera; sc.left = -28; sc.right = 28; sc.top = 28; sc.bottom = -28; sc.near = 1; sc.far = 160; sc.updateProjectionMatrix();
       sun.shadow.bias = -0.0005;
       if (!sun.target.parent) ctx.scene.add(sun.target);
@@ -13361,6 +13376,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     if (game.state === 'finale' && window.Finale && Finale.active()) { Finale.update(dt); return; }
     if (window.Skits && Skits.active()) { if (game.state === 'results') { Skits.update(dt); return; } Skits.stop(); $('results').style.visibility = ''; }
     var R = game.race;
+    if (R && game.state === 'race' && raceTime() > 2) watchFps(dt);
     if (R && (game.state === 'race' || game.state === 'results')) {
       if (game.state === 'race') stepRace(dt * (game.timeScale || 1));
       else { // keep remotes animating behind results
