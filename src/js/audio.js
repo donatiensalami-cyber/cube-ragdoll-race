@@ -49,14 +49,15 @@
       prog: [[5, 'm9', 2], [1, 'maj9', 2], [3, '69', 2], [0, 'm7', 2]],
       kick: { f0: 120, f1: 46, pd: 0.09, dec: 0.42, v: 0.8, click: 0.12 }, chord: 'rhodes', chordRx: 'deep', bass: 'sub', bassRx: 'deep', lead: 'bell',
       perc: 'menu', chill: true, gain: 0.95 },
-    parc: { name: 'Le Parc', bpm: 126, swing: 0.17, key: 2, mode: 'major', seed: 21,
-      prog: [[7, 'maj9', 2], [6, 'm9', 2], [4, 'm9', 2], [9, 'd9', 2]],
-      kick: { f0: 140, f1: 48, pd: 0.075, dec: 0.38, v: 0.9, click: 0.18 }, chord: 'stab', chordRx: 'deep', bass: 'deep', bassRx: 'offbeat', lead: 'marimba',
-      perc: 'conga' },
-    chantier: { name: 'Le Chantier', bpm: 128, swing: 0.12, key: 7, mode: 'minor', seed: 31,
+    // FUNKY deep house: slap-ish octave bass, clavinet chops, cowbell + congas, lots of swing
+    parc: { name: 'Le Parc — funky', bpm: 126, swing: 0.21, key: 2, mode: 'major', seed: 21,
+      prog: [[7, 'd9', 2], [0, 'd9', 2], [7, 'd9', 2], [5, 'maj9', 1], [4, 'm9', 1]],
+      kick: { f0: 140, f1: 48, pd: 0.075, dec: 0.38, v: 0.9, click: 0.18 }, chord: 'organ', chordRx: 'funk', bass: 'deep', bassRx: 'funk', lead: 'clav',
+      perc: 'funk', funk: true },
+    chantier: { name: 'Le Chantier — tech', bpm: 128, swing: 0.12, key: 7, mode: 'minor', seed: 31, ind: 0.6,
       prog: [[7, 'm9', 2], [3, 'maj9', 1], [5, '69', 1]],
       kick: { f0: 160, f1: 50, pd: 0.065, dec: 0.36, v: 0.95, click: 0.25, drive: 1 }, chord: 'organ', chordRx: 'organ', bass: 'deep', bassRx: 'rolling', lead: 'pluck',
-      perc: 'cowbell' },
+      perc: 'chantier' },
     docks: { name: 'Les Docks', bpm: 124, swing: 0.18, key: 3, mode: 'minor', seed: 41,
       prog: [[3, 'm9', 2], [11, 'maj9', 2], [6, 'maj9', 2], [1, '69', 2]],
       kick: { f0: 130, f1: 45, pd: 0.085, dec: 0.45, v: 0.9, click: 0.12 }, chord: 'pad', chordRx: 'deep', bass: 'sub', bassRx: 'deep', lead: 'bell',
@@ -65,10 +66,26 @@
       prog: [[0, 'm11', 1], [8, 'maj9', 1], [10, '69', 1], [7, 'm9', 1]],
       kick: { f0: 150, f1: 50, pd: 0.07, dec: 0.34, v: 0.92, click: 0.2 }, chord: 'stab', chordRx: 'garage', bass: 'deep', bassRx: 'garage', lead: 'pluck',
       perc: 'rim' },
-    rue: { name: 'La Rue', bpm: 132, swing: 0.14, key: 9, mode: 'minor', seed: 61,
-      prog: [[9, 'm9', 1], [5, 'maj9', 1], [0, '69', 1], [7, 'sus', 1]],
-      kick: { f0: 155, f1: 50, pd: 0.07, dec: 0.36, v: 0.95, click: 0.22 }, chord: 'piano', chordRx: 'piano', bass: 'deep', bassRx: 'offbeat', lead: 'pluck',
-      perc: 'conga' },
+    // INDUSTRIAL deep house: distorted kick, metal clanks, rolling dark bass, cold stabs
+    rue: { name: 'La Rue — indus', bpm: 132, swing: 0.06, key: 9, mode: 'minor', seed: 61,
+      prog: [[9, 'm7', 2], [9, 'm7', 1], [5, 'maj7', 1]],
+      kick: { f0: 170, f1: 46, pd: 0.065, dec: 0.4, v: 1.0, click: 0.3, drive: 2 }, chord: 'stab', chordRx: 'hard', bass: 'acid', bassRx: 'rolling', lead: 'saw',
+      perc: 'metal', ind: 1 },
+    // TROPICAL deep house: marimba, steel drums, congas, warm major chords
+    plage: { name: 'La Plage — tropical', bpm: 124, swing: 0.19, key: 5, mode: 'major', seed: 101,
+      prog: [[5, 'maj9', 2], [2, 'm9', 2], [10, 'maj9', 2], [0, 'd9', 2]],
+      kick: { f0: 130, f1: 46, pd: 0.085, dec: 0.42, v: 0.88, click: 0.12 }, chord: 'pad', chordRx: 'deep', bass: 'sub', bassRx: 'deep', lead: 'marimba',
+      perc: 'tropic', dreamy: true },
+    // BUBBLY deep house: bells + bubble blips, soft and wet
+    laverie: { name: 'La Laverie — bulles', bpm: 130, swing: 0.15, key: 11, mode: 'minor', seed: 111,
+      prog: [[11, 'm9', 2], [7, 'maj9', 2], [4, '69', 2], [6, 'sus', 2]],
+      kick: { f0: 145, f1: 50, pd: 0.07, dec: 0.36, v: 0.92, click: 0.18 }, chord: 'stab', chordRx: 'garage', bass: 'deep', bassRx: 'garage', lead: 'bell',
+      perc: 'bubble' },
+    // MINIMAL tech deep house: echoing rims, acid-tinged bass, sparse stabs (concrete parking)
+    parking: { name: 'Le Parking — minimal', bpm: 128, swing: 0.1, key: 4, mode: 'minor', seed: 121,
+      prog: [[4, 'm7', 4], [0, 'maj7', 2], [2, 'sus', 2]],
+      kick: { f0: 160, f1: 48, pd: 0.07, dec: 0.38, v: 0.95, click: 0.25, drive: 1 }, chord: 'stab', chordRx: 'hard', bass: 'acid', bassRx: 'acid', lead: 'pluck',
+      perc: 'metal', ind: 0.5 },
     ring: { name: 'Le Ring', bpm: 132, swing: 0.08, key: 2, mode: 'minor', seed: 71,
       prog: [[2, 'm7', 4], [10, 'maj7', 2], [0, 'sus', 2]],
       kick: { f0: 180, f1: 47, pd: 0.06, dec: 0.4, v: 1.0, click: 0.32, drive: 2 }, chord: 'stab', chordRx: 'hard', bass: 'acid', bassRx: 'acid', lead: 'saw',
@@ -82,7 +99,7 @@
       kick: { f0: 150, f1: 49, pd: 0.07, dec: 0.38, v: 0.95, click: 0.2 }, chord: 'piano', chordRx: 'piano', bass: 'deep', bassRx: 'offbeat', lead: 'pluck',
       perc: 'conga' }
   };
-  var ALIAS = { laverie: 'toits', parking: 'chantier', plage: 'docks', depot: 'rue', street: 'rue', 0: 'parc', 1: 'chantier', 2: 'docks', 3: 'toits', 4: 'rue', lobby: 'menu' };
+  var ALIAS = { depot: 'rue', street: 'rue', 0: 'parc', 1: 'chantier', 2: 'docks', 3: 'toits', 4: 'rue', lobby: 'menu' };
 
   // rhythm templates: [step16, len16, octave(+12 per 1), opt]
   var BASS_RX = {
@@ -91,7 +108,8 @@
     rolling: [[2, 1, 0], [3, 1, 0], [5, 1, 1], [6, 1, 0], [7, 1, 0], [10, 1, 0], [11, 1, 1], [13, 1, 0], [14, 1, 0], [15, 1, 1]],
     garage: [[0, 3, 0], [7, 1, 0], [10, 2, 0], [13, 1, 1], [14, 2, 0]],
     acid: [[0, 1, 0], [2, 1, 0], [3, 1, 1], [5, 1, 0], [6, 1, 0], [8, 1, 0], [10, 1, 1], [11, 1, 0], [13, 1, 0], [14, 1, 1], [15, 1, 0]],
-    disco: [[0, 1, 0], [2, 1, 1], [4, 1, 0], [6, 1, 1], [8, 1, 0], [10, 1, 1], [12, 1, 0], [14, 1, 1]]
+    disco: [[0, 1, 0], [2, 1, 1], [4, 1, 0], [6, 1, 1], [8, 1, 0], [10, 1, 1], [12, 1, 0], [14, 1, 1]],
+    funk: [[0, 1, 0], [3, 1, 1], [4, 1, 0], [6, 1, 0], [7, 1, 1], [10, 1, 0], [11, 1, 1], [13, 1, 0], [14, 1, 1]]
   };
   var CHORD_RX = {
     deep: [[0, 3], [3, 2], [7, 2], [10, 3], [14, 1]],
@@ -99,13 +117,19 @@
     garage: [[0, 2], [3, 1], [6, 2], [11, 1], [12, 3]],
     piano: [[0, 3], [3, 3], [6, 2], [10, 2], [12, 3]],
     hard: [[0, 1], [3, 1], [6, 1], [10, 1]],
-    disco: [[2, 1], [6, 1], [10, 1], [14, 1], [7, 1]]
+    disco: [[2, 1], [6, 1], [10, 1], [14, 1], [7, 1]],
+    funk: [[2, 1], [5, 1], [10, 1], [13, 1]]
   };
   var PERC = { // [step, kind, pitch]
     menu: [[7, 'rim', 1], [13, 'conga', 1.3], [15, 'conga', 1]],
     conga: [[3, 'conga', 1.5], [7, 'conga', 1.0], [10, 'conga', 1.33], [14, 'conga', 1.0], [15, 'conga', 1.5]],
     cowbell: [[3, 'cow', 1], [7, 'rim', 1], [11, 'cow', 1.0], [14, 'rim', 1]],
-    rim: [[3, 'rim', 1], [7, 'rim', 1.05], [10, 'rim', 1], [13, 'rim', 1.1]]
+    rim: [[3, 'rim', 1], [7, 'rim', 1.05], [10, 'rim', 1], [13, 'rim', 1.1]],
+    funk: [[3, 'cow', 1], [6, 'conga', 1.5], [7, 'conga', 1], [10, 'cow', 1.33], [11, 'conga', 1.33], [14, 'conga', 1], [15, 'cow', 1]],
+    metal: [[2, 'metal', 1], [7, 'metal', 1.5], [10, 'metal', 0.8], [11, 'rim', 1], [15, 'metal', 1.2]],
+    chantier: [[3, 'metal', 1], [7, 'cow', 1], [11, 'metal', 1.3], [14, 'rim', 1]],
+    tropic: [[3, 'steel', 1.5], [6, 'steel', 1], [7, 'conga', 1.33], [10, 'steel', 1.33], [12, 'conga', 1], [14, 'steel', 2]],
+    bubble: [[1, 'bubble', 1], [6, 'bubble', 1.5], [9, 'bubble', 1.2], [13, 'bubble', 2], [15, 'rim', 1]]
   };
   // arrangement: L = layers. k kick, c clap, h hats, o open hats, s shaker, p perc, b bass, ch chords, pd pad,
   // ld lead, arp arp, roll snare roll, rise riser, x crash on entry, ko kick out on last bar. f = chord filter from->to
@@ -281,6 +305,8 @@
       else if (s % 2 === 1 && (sec.s.n !== 'intro' || bar % 2)) this.hat(ts, 0.35 + 0.15 * (s === 7 || s === 15), false);
     }
     if ((L.o || I > 0.6) && s % 4 === 2) this.hat(ts, 0.55, true);
+    if (d.ind && L.k && !nk) { if (s % 2 === 0 && s % 4 !== 0) this.hat(t, 0.25 * d.ind, false); if (d.ind >= 1 && (s === 7 || s === 11) && bar % 2 === 0) this.kick(t, 0.45); }
+    if (d.funk && L.k && (s === 2 || s === 6 || s === 9 || s === 14)) { var fc = this.chordAt(bar).c[0]; this.lead(ts, bassNote(fc) + 36 + (s === 9 ? 7 : 0), this.s16 * 0.7, 0.55, 'clav'); }
     if ((L.s || I > 0.35) && (L.k || L.c)) this.shaker(ts, s % 2 ? 0.45 : 0.75);
     if (L.p || I > 0.5) {
       var pr = PERC[d.perc] || PERC.rim;
@@ -392,6 +418,22 @@
       o.frequency.value = 545 * pitch; o2.frequency.value = 815 * pitch; bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 2;
       g.gain.setValueAtTime(0.09, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
       o.connect(bp); o2.connect(bp); bp.connect(g); g.connect(out); o.start(t); o2.start(t); o.stop(t + 0.2); o2.stop(t + 0.2);
+    } else if (kind === 'metal') { // industrial clank: inharmonic squares through a resonant bandpass
+      var m2 = ac.createOscillator(), m3 = ac.createOscillator(), mb = ac.createBiquadFilter(); o.type = m2.type = m3.type = 'square';
+      o.frequency.value = 420 * pitch; m2.frequency.value = 420 * pitch * 2.76; m3.frequency.value = 420 * pitch * 5.4; mb.type = 'bandpass'; mb.frequency.value = 2400 * pitch; mb.Q.value = 6;
+      g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      o.connect(mb); m2.connect(mb); m3.connect(mb); mb.connect(g); g.connect(out); [o, m2, m3].forEach(function (x) { x.start(t); x.stop(t + 0.14); });
+      var mr = ac.createGain(); mr.gain.value = 0.5; g.connect(mr); mr.connect(this.revSend);
+    } else if (kind === 'steel') { // steel drum
+      var s2 = ac.createOscillator(), sg = ac.createGain(); o.type = 'sine'; s2.type = 'sine'; o.frequency.value = 520 * pitch; s2.frequency.value = 520 * pitch * 2.01;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.13, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      sg.gain.value = 0.35; s2.connect(sg); sg.connect(g); o.connect(g); g.connect(out); o.start(t); s2.start(t); o.stop(t + 0.4); s2.stop(t + 0.4);
+      var sd = ac.createGain(); sd.gain.value = 0.4; g.connect(sd); sd.connect(this.dlySend);
+    } else if (kind === 'bubble') { // water blip: fast upward sine sweep
+      o.type = 'sine'; o.frequency.setValueAtTime(380 * pitch, t); o.frequency.exponentialRampToValueAtTime(1400 * pitch, t + 0.07);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.12, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.1);
+      var bd = ac.createGain(); bd.gain.value = 0.6; g.connect(bd); bd.connect(this.dlySend);
     } else { // rim
       o.type = 'triangle'; o.frequency.value = 1750 * pitch;
       g.gain.setValueAtTime(0.13, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
@@ -481,6 +523,9 @@
     } else if (kind === 'saw') {
       o.type = 'sawtooth'; o.frequency.value = f; lp.Q.value = 6; lp.frequency.setValueAtTime(3000, t); lp.frequency.exponentialRampToValueAtTime(600, t + len);
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a * 0.8, t + 0.005); g.gain.setValueAtTime(a * 0.6, t + len); g.gain.setTargetAtTime(0.0001, t + len, 0.03); stop = t + len + 0.2;
+    } else if (kind === 'clav') { // funky clavinet with an envelope "wah"
+      o.type = 'sawtooth'; o.frequency.value = f; lp.type = 'bandpass'; lp.Q.value = 5; lp.frequency.setValueAtTime(500, t); lp.frequency.exponentialRampToValueAtTime(2600, t + 0.05); lp.frequency.exponentialRampToValueAtTime(700, t + 0.2);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a * 1.6, t + 0.003); g.gain.setTargetAtTime(0.0001, t + Math.min(len, 0.12), 0.04); stop = t + 0.4;
     } else { // pluck
       o.type = 'square'; o.frequency.value = f; lp.Q.value = 3; lp.frequency.setValueAtTime(4200, t); lp.frequency.exponentialRampToValueAtTime(500, t + 0.18);
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(a * 0.9, t + 0.003); g.gain.setTargetAtTime(0.0001, t + 0.01, 0.07); stop = t + 0.45;
