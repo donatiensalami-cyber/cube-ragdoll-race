@@ -131,7 +131,7 @@
 
   function show(id) {
     var tp = $('testPanel'); if (tp) tp.style.display = game.test && id === 'hud' ? 'block' : 'none';
-    var sh = $('specHud'); if (sh && !(game.spec && id === 'hud')) sh.style.display = 'none';
+    var sh = $('specHud'); if (sh && !(game.spec && id === 'hud')) { sh.style.display = 'none'; sh.style.top = ''; }
     ['title', 'lobby', 'results', 'custom'].forEach(function (s) { $(s).classList.toggle('on', s === id); });
     $('hud').classList.toggle('on', id === 'hud');
     $('pauseBtn').style.display = id === 'hud' ? 'block' : 'none';
@@ -214,9 +214,10 @@
     return { name: me.name, color: me.color };
   }
   function busy(b) { $('titleErr').style.color = ''; ['bSolo', 'bHost', 'bJoinShow', 'bJoin'].forEach(function (id) { $(id).disabled = b; }); }
+  $('bSpecZ').onclick = function () { $('bSpec').onclick.call(this); };
   $('bSpec').onclick = function () { // spectator: 4 bots race, you watch
     var info = readName();
-    game.solo = true; game.test = false; game.spec = true; game.timeScale = 1; game.totals = {}; game.partieSeed = null;
+    game.solo = true; game.test = false; game.spec = true; game.zonesMode = !!this.dataset.z; game.timeScale = 1; game.totals = {}; game.partieSeed = null;
     Net.offline(info); toLobby(); setTimeout(function () { hostStartRace(game.levelIdx || 0); }, 50);
   };
   function specLabel() { var R = game.race, bl = window.Bots ? Bots.list() : [], b = bl[R.specIdx || 0]; if (!b) return; var h = $('specHud'); h.style.display = 'block';
@@ -559,7 +560,7 @@
       startAt: Net.now() + 4200,
       roster: pl.map(function (p) { return p.id; }), looks: game.looks, rhythm: !!game.rhythmMode, puzzle: choosePuzzle(pl.length), target: game.target, fresh: !!game.partieOver
     };
-    if (game.zonesMode && !game.spec && !game.test) { msg.mode = 'zones'; msg.rhythm = false; msg.puzzle = null; msg.zorder = [0, 1, 2, 3, 4].sort(function () { return Math.random() - 0.5; }); }
+    if (game.zonesMode && !game.test) { msg.mode = 'zones'; msg.rhythm = false; msg.puzzle = null; msg.zorder = [0, 1, 2, 3, 4].sort(function () { return Math.random() - 0.5; }); }
     if (game.partieOver) { game.totals = {}; game.partieOver = null; }
     Net.send(msg);
     startRace(msg);
@@ -1221,7 +1222,7 @@
   }
   var ZH = { // hooks given to the Duo Choc module
     Net: Net, esc: esc, sfx: sfx, toast: toast, flashNote: flashNote, part: part, spawnPop: spawnPop, spawnRing: spawnRing, spawnText: spawnText, raceTime: raceTime,
-    adPop: function (t) { if (window.adPop) adPop(t); }, solo: function () { return !!game.solo; }, shake: function (v) { if (game.race) game.race.shake = Math.max(game.race.shake, v); },
+    adPop: function (t) { if (window.adPop) adPop(t); }, solo: function () { return !!game.solo; }, spec: function () { return !!game.spec; }, specLabel: function () { specLabel(); }, shake: function (v) { if (game.race) game.race.shake = Math.max(game.race.shake, v); },
     center: function (t) { $('center').textContent = t; }, centerText: function () { return $('center').textContent; },
     respawnMe: function (p, yaw) { var R = game.race; R.respawnYaw = yaw; respawnAt(R, p); },
     finish: function (order, times) { Net.send({ type: 'end', order: order, times: times }); showResults(order, times); }

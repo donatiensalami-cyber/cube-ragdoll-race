@@ -212,6 +212,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
     <p class="sub">Course d'obstacles en ragdoll dans la ville, à 4 potes max. Cours, saute, chope et cogne : et si quelqu'un s'acharne sur toi, ça se règle sur le ring.</p>
     <div class="card">
       <button class="btn" id="bTimelapse" style="background:linear-gradient(90deg,#15171a,#5a3a0a);margin:0 0 8px">🎞 MAKING-OF — le timelapse du dev</button>
+      <button class="btn" id="bSpecZ" data-z="1" style="background:linear-gradient(90deg,#15171a,#5a0a2a);margin:0 0 8px">👁 SPECTATEUR DUO CHOC — 2 bots contre 2 bots</button>
       <button class="btn" id="bSpec" style="background:linear-gradient(90deg,#15171a,#0a3a5a);margin:0 0 8px">👁 SPECTATEUR — regarde les bots s'affronter</button>
       <button class="btn" id="bTest" style="background:linear-gradient(90deg,#15171a,#3a0a5a);margin:0 0 12px">🧪 TEST — bac à sable + Claude 🤖</button>
       <label for="name">Ton pseudo</label>
@@ -10246,9 +10247,11 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     // teams: alternate the roster; solo: you + 1 bot vs 2 bots
     Z.ids.forEach(function (id, i) { Z.team[id] = i % 2; });
     if (H.solo()) {
-      var bl = Bots.spawn(R, 3, { seed: R.seed || 1 });
-      R.botsInit = true; R.spec = false;
-      bl.forEach(function (b, i) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; Z.ids.push(b.id); Z.team[b.id] = i === 0 ? 0 : 1; });
+      var spec = H.spec(), bl = Bots.spawn(R, spec ? 4 : 3, { seed: R.seed || 1 });
+      R.botsInit = true; R.spec = spec; R.specIdx = 0;
+      if (spec) { Z.ids = []; delete Z.team[me()]; R.rig.setVisible(false); var sh = document.getElementById('specHud'); if (sh) sh.style.top = '112px'; }
+      bl.forEach(function (b, i) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; Z.ids.push(b.id); Z.team[b.id] = spec ? i % 2 : (i === 0 ? 0 : 1); });
+      if (spec) setTimeout(function () { if (Z) H.specLabel(); }, 0);
       window.__botHitMe = function () { };
     }
     // HUD
@@ -10290,7 +10293,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   function toBase(id) {
     var t = Z.team[id], s = t === 0 ? -1 : 1, k = mates(id).concat([id]).sort().indexOf(id);
     var p = { x: s * BASE_X, y: 0.1, z: (k - 0.5) * 2.5 }, yaw = s < 0 ? Math.PI / 2 : -Math.PI / 2;
-    if (id === me()) { Z.R.respawn = p; Z.R.respawnYaw = yaw; H.respawnMe(p, yaw); }
+    if (id === me()) { if (Z.R.spec) return; Z.R.respawn = p; Z.R.respawnYaw = yaw; H.respawnMe(p, yaw); }
     else { var b = botOf(id); if (b) { b.rig.respawn(p, yaw); b.base = { p: p, yaw: yaw }; } }
   }
 
@@ -10493,10 +10496,10 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var dots = function (n) { var s = ''; for (var i = 0; i < WIN_ROUNDS; i++) s += i < n ? '●' : '○'; return s; };
     var e0 = document.getElementById('zw0'); if (e0) { e0.textContent = dots(Z.wins[0]); document.getElementById('zw1').textContent = dots(Z.wins[1]); }
     var zs = document.getElementById('zset'); if (zs) zs.textContent = 'Manche ' + (Z.round + 1) + ' · ' + set.name + ' · ' + CFGS[Z.cfg].n + (live ? '' : ' · ' + Math.ceil(Z.rs - t));
-    var rl2 = roleOf(me()), card = document.getElementById('zrole');
-    if (card && Z.team[me()] != null) {
-      var mt = mates(me())[0], sig = Z.round + rl2.k + (mt ? roleOf(mt).k : '');
-      if (card.dataset.sig !== sig) { card.dataset.sig = sig; card.style.borderColor = TEAM[Z.team[me()]].css;
+    var who = R.spec ? (botList()[R.specIdx || 0] || {}).id : me(), rl2 = roleOf(who), card = document.getElementById('zrole');
+    if (card && Z.team[who] != null) {
+      var mt = mates(who)[0], sig = who + Z.round + rl2.k + (mt ? roleOf(mt).k : '');
+      if (card.dataset.sig !== sig) { card.dataset.sig = sig; card.style.borderColor = TEAM[Z.team[who]].css;
         card.innerHTML = '<div class="zr1">' + rl2.e + ' ' + rl2.n + '</div><div class="zr2">' + rl2.d + '</div>' + (mt ? '<div class="zr3">Ton pote : ' + roleOf(mt).e + ' ' + roleOf(mt).n + ' · <b>[E] RELAIS</b> à côté de lui = échange des rôles</div>' : ''); }
     }
   }
@@ -10697,7 +10700,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
 
   function show(id) {
     var tp = $('testPanel'); if (tp) tp.style.display = game.test && id === 'hud' ? 'block' : 'none';
-    var sh = $('specHud'); if (sh && !(game.spec && id === 'hud')) sh.style.display = 'none';
+    var sh = $('specHud'); if (sh && !(game.spec && id === 'hud')) { sh.style.display = 'none'; sh.style.top = ''; }
     ['title', 'lobby', 'results', 'custom'].forEach(function (s) { $(s).classList.toggle('on', s === id); });
     $('hud').classList.toggle('on', id === 'hud');
     $('pauseBtn').style.display = id === 'hud' ? 'block' : 'none';
@@ -10780,9 +10783,10 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     return { name: me.name, color: me.color };
   }
   function busy(b) { $('titleErr').style.color = ''; ['bSolo', 'bHost', 'bJoinShow', 'bJoin'].forEach(function (id) { $(id).disabled = b; }); }
+  $('bSpecZ').onclick = function () { $('bSpec').onclick.call(this); };
   $('bSpec').onclick = function () { // spectator: 4 bots race, you watch
     var info = readName();
-    game.solo = true; game.test = false; game.spec = true; game.timeScale = 1; game.totals = {}; game.partieSeed = null;
+    game.solo = true; game.test = false; game.spec = true; game.zonesMode = !!this.dataset.z; game.timeScale = 1; game.totals = {}; game.partieSeed = null;
     Net.offline(info); toLobby(); setTimeout(function () { hostStartRace(game.levelIdx || 0); }, 50);
   };
   function specLabel() { var R = game.race, bl = window.Bots ? Bots.list() : [], b = bl[R.specIdx || 0]; if (!b) return; var h = $('specHud'); h.style.display = 'block';
@@ -11125,7 +11129,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       startAt: Net.now() + 4200,
       roster: pl.map(function (p) { return p.id; }), looks: game.looks, rhythm: !!game.rhythmMode, puzzle: choosePuzzle(pl.length), target: game.target, fresh: !!game.partieOver
     };
-    if (game.zonesMode && !game.spec && !game.test) { msg.mode = 'zones'; msg.rhythm = false; msg.puzzle = null; msg.zorder = [0, 1, 2, 3, 4].sort(function () { return Math.random() - 0.5; }); }
+    if (game.zonesMode && !game.test) { msg.mode = 'zones'; msg.rhythm = false; msg.puzzle = null; msg.zorder = [0, 1, 2, 3, 4].sort(function () { return Math.random() - 0.5; }); }
     if (game.partieOver) { game.totals = {}; game.partieOver = null; }
     Net.send(msg);
     startRace(msg);
@@ -11787,7 +11791,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   }
   var ZH = { // hooks given to the Duo Choc module
     Net: Net, esc: esc, sfx: sfx, toast: toast, flashNote: flashNote, part: part, spawnPop: spawnPop, spawnRing: spawnRing, spawnText: spawnText, raceTime: raceTime,
-    adPop: function (t) { if (window.adPop) adPop(t); }, solo: function () { return !!game.solo; }, shake: function (v) { if (game.race) game.race.shake = Math.max(game.race.shake, v); },
+    adPop: function (t) { if (window.adPop) adPop(t); }, solo: function () { return !!game.solo; }, spec: function () { return !!game.spec; }, specLabel: function () { specLabel(); }, shake: function (v) { if (game.race) game.race.shake = Math.max(game.race.shake, v); },
     center: function (t) { $('center').textContent = t; }, centerText: function () { return $('center').textContent; },
     respawnMe: function (p, yaw) { var R = game.race; R.respawnYaw = yaw; respawnAt(R, p); },
     finish: function (order, times) { Net.send({ type: 'end', order: order, times: times }); showResults(order, times); }

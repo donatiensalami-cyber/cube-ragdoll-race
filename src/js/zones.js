@@ -217,9 +217,11 @@
     // teams: alternate the roster; solo: you + 1 bot vs 2 bots
     Z.ids.forEach(function (id, i) { Z.team[id] = i % 2; });
     if (H.solo()) {
-      var bl = Bots.spawn(R, 3, { seed: R.seed || 1 });
-      R.botsInit = true; R.spec = false;
-      bl.forEach(function (b, i) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; Z.ids.push(b.id); Z.team[b.id] = i === 0 ? 0 : 1; });
+      var spec = H.spec(), bl = Bots.spawn(R, spec ? 4 : 3, { seed: R.seed || 1 });
+      R.botsInit = true; R.spec = spec; R.specIdx = 0;
+      if (spec) { Z.ids = []; delete Z.team[me()]; R.rig.setVisible(false); var sh = document.getElementById('specHud'); if (sh) sh.style.top = '112px'; }
+      bl.forEach(function (b, i) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; Z.ids.push(b.id); Z.team[b.id] = spec ? i % 2 : (i === 0 ? 0 : 1); });
+      if (spec) setTimeout(function () { if (Z) H.specLabel(); }, 0);
       window.__botHitMe = function () { };
     }
     // HUD
@@ -261,7 +263,7 @@
   function toBase(id) {
     var t = Z.team[id], s = t === 0 ? -1 : 1, k = mates(id).concat([id]).sort().indexOf(id);
     var p = { x: s * BASE_X, y: 0.1, z: (k - 0.5) * 2.5 }, yaw = s < 0 ? Math.PI / 2 : -Math.PI / 2;
-    if (id === me()) { Z.R.respawn = p; Z.R.respawnYaw = yaw; H.respawnMe(p, yaw); }
+    if (id === me()) { if (Z.R.spec) return; Z.R.respawn = p; Z.R.respawnYaw = yaw; H.respawnMe(p, yaw); }
     else { var b = botOf(id); if (b) { b.rig.respawn(p, yaw); b.base = { p: p, yaw: yaw }; } }
   }
 
@@ -464,10 +466,10 @@
     var dots = function (n) { var s = ''; for (var i = 0; i < WIN_ROUNDS; i++) s += i < n ? '●' : '○'; return s; };
     var e0 = document.getElementById('zw0'); if (e0) { e0.textContent = dots(Z.wins[0]); document.getElementById('zw1').textContent = dots(Z.wins[1]); }
     var zs = document.getElementById('zset'); if (zs) zs.textContent = 'Manche ' + (Z.round + 1) + ' · ' + set.name + ' · ' + CFGS[Z.cfg].n + (live ? '' : ' · ' + Math.ceil(Z.rs - t));
-    var rl2 = roleOf(me()), card = document.getElementById('zrole');
-    if (card && Z.team[me()] != null) {
-      var mt = mates(me())[0], sig = Z.round + rl2.k + (mt ? roleOf(mt).k : '');
-      if (card.dataset.sig !== sig) { card.dataset.sig = sig; card.style.borderColor = TEAM[Z.team[me()]].css;
+    var who = R.spec ? (botList()[R.specIdx || 0] || {}).id : me(), rl2 = roleOf(who), card = document.getElementById('zrole');
+    if (card && Z.team[who] != null) {
+      var mt = mates(who)[0], sig = who + Z.round + rl2.k + (mt ? roleOf(mt).k : '');
+      if (card.dataset.sig !== sig) { card.dataset.sig = sig; card.style.borderColor = TEAM[Z.team[who]].css;
         card.innerHTML = '<div class="zr1">' + rl2.e + ' ' + rl2.n + '</div><div class="zr2">' + rl2.d + '</div>' + (mt ? '<div class="zr3">Ton pote : ' + roleOf(mt).e + ' ' + roleOf(mt).n + ' · <b>[E] RELAIS</b> à côté de lui = échange des rôles</div>' : ''); }
     }
   }
