@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cube Ragdoll Race</title>
+<meta name="claude:search" content="A 3D ragdoll obstacle-course racing game with blocky cube characters in street clothes. Run, jump, grab and punch through five urban and outdoor courses such as rooftops, docks and construction sites, picking up power-ups. Players who keep hitting the same rival settle it in a boxing ring duel with health bars. Online multiplayer for up to 4 friends, or solo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#15171a;--paper:#f3efe6;--orange:#ff6a13;--teal:#2a9d8f;--steel:#5b646d;--concrete:#c9c4ba}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b1e22;font-family:Inter,'Segoe UI',Arial,sans-serif;color:var(--ink);user-select:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.screen{position:fixed;inset:0;display:none;align-items:safe center;justify-content:center;padding:16px;z-index:10;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.screen>*{margin-top:auto;margin-bottom:auto;flex-shrink:0}
+#title .card,#lobby .card{max-height:none}
+.screen.on{display:flex}
+#title{background:linear-gradient(90deg,rgba(15,17,20,.92) 0%,rgba(15,17,20,.6) 45%,rgba(15,17,20,.05) 75%);justify-content:flex-start;padding-left:clamp(16px,6vw,90px)}
+#lobby{background:rgba(15,17,20,.55)}
+.card{background:var(--paper);border-radius:6px;padding:24px;width:min(440px,100%);box-shadow:8px 8px 0 rgba(0,0,0,.45);max-height:100%;overflow:auto;border-top:6px solid var(--orange)}
+h1{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:clamp(46px,8vw,82px);line-height:.95;margin:0 0 8px;color:#fff;letter-spacing:.5px}
+h1 span{color:var(--orange)}
+.sub{color:#d9d4ca;margin:0 0 18px;font-size:16px;max-width:30em}
+h2{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:32px;margin:0 0 12px;letter-spacing:.3px}
+label{font-weight:700;font-size:13px;display:block;margin:12px 0 6px;color:#4a4f55}
+input[type=text]{width:100%;font:inherit;font-size:17px;padding:11px 13px;border:2px solid var(--ink);border-radius:4px;outline:none;background:#fff}
+input[type=text]:focus{border-color:var(--orange);box-shadow:0 0 0 3px rgba(255,106,19,.25)}
+#code{text-transform:uppercase;letter-spacing:6px;font-weight:800;text-align:center}
+.colors{display:flex;gap:8px;flex-wrap:wrap}
+.colors button{width:38px;height:38px;border-radius:4px;border:3px solid transparent;cursor:pointer;padding:0;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.colors button.sel{border-color:var(--ink);transform:translateY(-3px)}
+.btn{display:block;width:100%;font-family:Anton,Impact,sans-serif;font-size:21px;letter-spacing:.6px;padding:11px;margin-top:12px;border:0;border-radius:4px;cursor:pointer;color:#fff;background:var(--orange);box-shadow:4px 4px 0 var(--ink);transition:transform .05s}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.btn:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.btn.blue{background:var(--teal)}
+.btn.yel{background:var(--ink)}
+.btn.gray{background:var(--steel)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+#custom{background:linear-gradient(90deg,rgba(15,17,20,.85) 0%,rgba(15,17,20,.4) 40%,rgba(15,17,20,0) 60%);justify-content:flex-start;padding-left:clamp(10px,4vw,60px);pointer-events:none}
+#custom .card{pointer-events:auto;width:min(400px,100%);padding:18px}
+.crnd{display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:14px;color:var(--ink)}.crnd input{width:18px;height:18px}
+.copt{display:flex;align-items:center;gap:6px;margin:5px 0}.copt b{flex:0 0 92px;font-size:13px;color:#4a4f55}
+.copt .ar{width:30px;height:30px;border:0;border-radius:4px;background:var(--ink);color:#fff;font-weight:800;cursor:pointer}
+.copt .v{flex:1;text-align:center;font-weight:700;font-size:14px}
+.csw{display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 6px 98px}.csw button{width:22px;height:22px;border-radius:3px;border:2px solid transparent;padding:0;cursor:pointer}.csw button.sel{border-color:var(--ink);transform:translateY(-2px)}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.err{color:#c2361a;font-weight:700;min-height:1.3em;margin-top:8px}
+.roomcode{font-family:Anton,Impact,sans-serif;font-size:56px;letter-spacing:10px;text-align:center;background:var(--ink);color:#fff;border-radius:4px;padding:4px}
+.plist{list-style:none;margin:10px 0;padding:0}
+.plist li{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;padding:8px 10px;border-radius:4px;background:#e6e1d6;margin-bottom:6px}
+.plist .sw{width:20px;height:20px;border-radius:3px;flex:none}
+.plist .tagh{margin-left:auto;font-size:12px;background:var(--orange);color:#fff;padding:2px 8px;border-radius:3px}
+.plist .pts{margin-left:auto;font-size:14px}
+.tgt{display:flex;gap:6px}.tgt button{flex:1;font:inherit;font-weight:700;padding:8px 4px;border-radius:4px;border:2px solid #cfc9bd;background:#fff;cursor:pointer}.tgt button.sel{border-color:var(--orange);background:#fff3ea}.tgt button small{display:block;font-weight:500;opacity:.7;font-size:11px}
+.lvhead{grid-column:1/-1;font:700 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:1px;color:#6b7076;margin:6px 0 -2px}
+.levels{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.levels button{font:inherit;font-weight:700;text-align:left;padding:10px;border-radius:4px;border:2px solid #cfc9bd;background:#fff;cursor:pointer}
+.levels button small{display:block;font-weight:500;opacity:.7;font-size:12px}
+.levels button.sel{border-color:var(--orange);background:#fff1e8}
+.levels button:disabled{cursor:default}
+.hint{font-size:13px;opacity:.75;margin-top:10px;line-height:1.4}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:14px;margin-top:8px;align-items:center}
+kbd{font-family:inherit;font-weight:800;font-size:12px;background:#fff;color:var(--ink);border:2px solid #b9b3a7;border-bottom-width:4px;border-radius:4px;padding:1px 6px;white-space:nowrap}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5;display:none;font-family:Anton,Impact,sans-serif;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.55)}
+#hud.on{display:block}
+#timer{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:38px;letter-spacing:1px}
+#rank{position:absolute;top:10px;left:16px;font-size:56px;line-height:1}
+#rank small{font-size:22px}
+#speedfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
+#spd{position:absolute;right:22px;bottom:78px;width:150px;text-align:right;pointer-events:none;font:400 42px Anton,Impact,sans-serif;color:#fff;text-shadow:2px 2px 0 #15171a}
+#spd i{font:600 13px Inter,Arial,sans-serif;font-style:normal;margin-left:4px;opacity:.8}
+#spd .sbar{height:8px;background:rgba(0,0,0,.45);border-radius:4px;overflow:hidden;margin-top:2px}
+#spd .sbar span{display:block;height:100%;width:0;border-radius:4px;transition:width .12s}
+#spd.hot b{color:#9ff4ff;text-shadow:0 0 12px #3fe0ff,2px 2px 0 #15171a}
+#hud.duelmode #spd{display:none}
+#beat{position:absolute;bottom:92px;left:50%;width:120px;height:26px;transform:translateX(-50%);pointer-events:none}
+#beat b{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#ff6a13;box-shadow:0 0 12px #ff6a13}
+#beat i{position:absolute;top:50%;width:6px;height:18px;margin-top:-9px;border-radius:3px;background:#fff;opacity:.8}
+#beatTxt{position:absolute;bottom:122px;left:50%;transform:translateX(-50%);font:400 26px Anton,Impact,sans-serif;color:#ffd23f;text-shadow:2px 2px 0 #15171a;opacity:0;pointer-events:none;white-space:nowrap}
+#beatTxt.pop{animation:bpop .7s ease-out}
+@keyframes bpop{0%{opacity:1;transform:translateX(-50%) scale(1.5)}60%{opacity:1;transform:translateX(-50%) scale(1)}100%{opacity:0;transform:translateX(-50%) translateY(-14px)}}
+#hud.duelmode #beat,#hud.duelmode #beatTxt{display:none}
+#puzHud{display:none;position:absolute;top:62px;left:50%;transform:translateX(-50%);background:rgba(15,17,20,.85);color:#fff;padding:8px 16px;border-radius:4px;font:700 17px Inter,sans-serif;border-bottom:3px solid var(--orange);white-space:nowrap}
+#cpinfo{position:absolute;top:72px;left:18px;font-size:15px;font-family:Inter,sans-serif;font-weight:700}
+#board{position:absolute;top:62px;right:14px;font-family:Inter,sans-serif;font-weight:700;font-size:15px;text-align:right}
+#board div{margin-bottom:3px}
+#power{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;font-size:22px}
+#power .slot{width:60px;height:60px;border-radius:6px;background:rgba(0,0,0,.4);border:3px solid rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;font-size:32px}
+#power .slot.full{background:var(--orange);animation:pulse .8s infinite alternate}
+@keyframes pulse{to{transform:scale(1.07)}}
+#power .slot.wpn{font-size:22px;border-color:rgba(255,106,19,.8)}
+#power .slot.wpn.full{background:#2b2f33;animation:none;border-color:var(--orange)}
+#wname:empty,#pname:empty{display:none}
+#cross.aim{width:18px;height:18px;margin:-9px;background:none;border:3px solid var(--orange);box-shadow:0 0 0 2px rgba(0,0,0,.5)}
+@media (prefers-reduced-motion:reduce){#power .slot.full{animation:none}}
+#active{position:absolute;bottom:92px;left:50%;transform:translateX(-50%);font-family:Inter,sans-serif;font-weight:700;font-size:16px}
+#center{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);font-size:clamp(48px,10vw,110px);text-align:center;white-space:nowrap}
+#toast{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-size:28px;white-space:nowrap}
+#ping{position:absolute;bottom:8px;right:12px;font-family:Inter,sans-serif;font-size:12px;opacity:.8}
+#helpbar{position:absolute;bottom:8px;left:12px;font-family:Inter,sans-serif;font-weight:600;font-size:12px;opacity:.85}
+#cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.6);display:none}
+/* controls reminder (first race) */
+#tuto{position:absolute;left:12px;bottom:34px;display:none;background:rgba(15,17,20,.8);border-left:5px solid var(--orange);border-radius:4px;padding:10px 12px;font-family:Inter,sans-serif;text-shadow:none;width:min(290px,70vw);opacity:.92}
+#tuto.on{display:block}
+#tuto b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:20px;display:block;margin-bottom:6px}
+#tuto .keys{color:#eee;font-size:11.5px;gap:3px 8px;line-height:1.2}
+#tuto kbd{font-size:10.5px}
+#tuto b{font-size:17px!important}
+#tuto kbd{background:#2a2e33;color:#fff;border-color:#555}
+#tutoBar{height:4px;background:var(--orange);margin-top:10px;width:100%}
+/* duel banner */
+#duel{position:absolute;top:8px;left:50%;transform:translateX(-50%);display:none;text-align:center;width:min(720px,94vw)}
+#duel.on{display:block}
+#duel .title{font-size:clamp(30px,6vw,58px);line-height:1;color:#fff;background:#c2361a;display:inline-block;padding:4px 18px;transform:rotate(-2deg);box-shadow:5px 5px 0 rgba(0,0,0,.5)}
+#duel .sub{font-family:Inter,sans-serif;font-weight:700;font-size:15px;margin:8px 0 6px;color:#fff}
+#duel .bars{display:flex;gap:16px;align-items:center}
+#duel .bars>div{flex:1;min-width:0}
+#duel .nm{font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#duel .hp{height:16px;background:rgba(0,0,0,.55);border:2px solid #fff;border-radius:3px;overflow:hidden}
+#duel .hp i{display:block;height:100%;background:#4cd964;transition:width .2s}
+#duel .b2 .hp i,#duel .b2 .rg i{margin-left:auto}
+#duel .rg{height:6px;margin-top:3px;background:rgba(0,0,0,.5);border-radius:2px;overflow:hidden}
+#duel .rg i{display:block;height:100%;width:0;background:#ffb020;transition:width .2s}
+#duel .rg i.full{background:#ff3b1f;animation:pulse .4s infinite alternate}
+#power .slot.wpn.cool{opacity:.45}
+#duel .vs{font-size:30px}
+#hud.duelmode #timer{top:auto;bottom:16px}
+/* results */
+#results{background:rgba(15,17,20,.6)}
+table.res{width:100%;border-collapse:collapse;font-weight:700;font-size:17px}
+table.res td{padding:8px 6px;border-bottom:2px solid #ddd6c9}
+table.res td.r{text-align:right}
+.medal{font-family:Anton,Impact,sans-serif;font-size:22px;width:44px}
+#pauseBtn{position:fixed;top:10px;right:10px;z-index:6;display:none}
+
+/* ===== DA 90s TV commercial + house ===== */
+:root{--pink:#ff2bd6;--cyan:#3fe0ff;--yel:#ffd23f;--lime:#7dff6a}
+h1,#resTitle,.skit .stitle,.adpop{font-family:Impact,Anton,sans-serif;text-transform:uppercase}
+h1{background:linear-gradient(90deg,#ffd23f,#ff6a13 25%,#ff2bd6 50%,#3fe0ff 75%,#7dff6a);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:2px #15171a;filter:drop-shadow(4px 4px 0 #15171a) drop-shadow(3px 3px 0 #ff2bd6);transform:skew(-6deg) rotate(-2deg);animation:adhue 4s linear infinite}
+h1 span{color:transparent}
+@keyframes adhue{to{filter:drop-shadow(4px 4px 0 #15171a) drop-shadow(3px 3px 0 #3fe0ff) hue-rotate(360deg)}}
+#title{background:radial-gradient(circle at 20% 30%,rgba(255,43,214,.35),transparent 40%),radial-gradient(circle at 70% 80%,rgba(63,224,255,.3),transparent 45%),linear-gradient(90deg,rgba(20,6,40,.92),rgba(20,6,40,.5) 50%,rgba(0,0,0,0) 80%)}
+#title>div{position:relative}
+#title>div::before{content:'FOR SALE!';position:absolute;right:-40px;top:150px;z-index:2;font:28px Impact,sans-serif;color:#15171a;background:var(--yel);padding:18px 10px;border-radius:50%;transform:rotate(14deg);box-shadow:0 0 0 4px #15171a,6px 6px 0 #ff2bd6;animation:stick 1.2s ease-in-out infinite alternate}
+#title>div::after{content:'YOU LOOK COOL';position:absolute;left:150px;top:-6px;font:18px Impact,sans-serif;color:#fff;background:var(--pink);padding:4px 10px;transform:rotate(-5deg);box-shadow:3px 3px 0 #15171a}
+@keyframes stick{to{transform:rotate(6deg) scale(1.08)}}
+.card{border-top:0;border:4px solid #15171a;box-shadow:8px 8px 0 #ff2bd6,14px 14px 0 #15171a;background:#fff8e8 repeating-linear-gradient(45deg,transparent 0 22px,rgba(63,224,255,.08) 22px 26px)}
+.btn{border:3px solid #15171a;border-radius:10px;box-shadow:5px 5px 0 #15171a;text-transform:uppercase;font-family:Impact,Anton,sans-serif;text-shadow:2px 2px 0 rgba(0,0,0,.35)}
+.btn:hover{transform:translate(-2px,-2px) rotate(-1deg);box-shadow:7px 7px 0 #15171a}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #15171a}
+.btn.yel{background:var(--yel);color:#15171a;text-shadow:none}.btn.blue{background:var(--cyan);color:#15171a;text-shadow:none}
+#bHost{background:var(--pink)}
+#resTitle{font-size:34px;background:linear-gradient(90deg,#ff2bd6,#ff6a13,#ffd23f);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:1.5px #15171a}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(0deg,rgba(0,0,0,.07) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+.adpop{position:fixed;z-index:40;pointer-events:none;font-size:clamp(34px,6vw,64px);line-height:1;color:#fff;-webkit-text-stroke:2px #15171a;text-shadow:4px 4px 0 #ff2bd6,8px 8px 0 #15171a;animation:adpop 1.5s cubic-bezier(.2,1.6,.4,1) forwards;white-space:nowrap}
+@keyframes adpop{0%{transform:scale(0) rotate(-20deg);opacity:0}15%{transform:scale(1.15) rotate(var(--r));opacity:1}80%{transform:scale(1) rotate(var(--r));opacity:1}100%{transform:scale(1.4) rotate(var(--r));opacity:0}}
+/* skits */
+.skit{position:fixed;inset:0;z-index:30;pointer-events:none;font-family:Impact,Anton,sans-serif}
+.skit .vhs{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 2px,transparent 2px 4px);animation:vhs 6s linear infinite}
+@keyframes vhs{0%,96%,100%{transform:none}97%{transform:translateY(6px) skewX(3deg);filter:hue-rotate(60deg)}}
+.skit .rec{position:absolute;left:22px;top:18px;color:#fff;font:26px 'Courier New',monospace;font-weight:700;text-shadow:2px 2px 0 #000}.skit .rec span{margin-left:14px}
+.skit .tc{position:absolute;right:22px;top:18px;color:#fff;font:22px 'Courier New',monospace;font-weight:700;text-shadow:2px 2px 0 #000}
+.skit .intro{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#1a0a3a;gap:10px}
+.skit .intro b{font-size:clamp(50px,10vw,120px);font-weight:400;background:linear-gradient(90deg,#ffd23f,#ff2bd6,#3fe0ff);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:2px #fff;transform:skew(-8deg)}
+.skit .intro i{color:#fff;font:italic 22px Inter,sans-serif}
+.skit .stitle{position:absolute;left:0;right:0;top:12%;text-align:center;font-size:clamp(40px,8vw,96px);color:#fff;-webkit-text-stroke:3px #15171a;text-shadow:5px 5px 0 #ff2bd6,10px 10px 0 #3fe0ff,14px 14px 0 #15171a;transform:rotate(-3deg)}
+.skit .stitle.pop{animation:spop .5s cubic-bezier(.2,1.8,.4,1)}
+@keyframes spop{from{transform:scale(0) rotate(-14deg)}to{transform:scale(1) rotate(-3deg)}}
+.skit .ssub{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);max-width:90vw;background:#15171a;color:#ffd23f;border:3px solid #fff;padding:10px 20px;font:700 clamp(16px,2.4vw,26px) Inter,sans-serif;text-align:center;box-shadow:6px 6px 0 #ff2bd6}
+.skit .ssub small{opacity:.6;font-size:.6em}
+.skit .bleep{background:#000;color:#000;padding:0 4px}
+#gl{filter:saturate(1.22) contrast(1.06)}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,transparent 55%,rgba(30,0,40,.45) 100%)}
+#testPanel{display:none;position:fixed;right:12px;top:70px;z-index:20;width:190px;background:rgba(21,23,26,.88);border:3px solid #d97757;border-radius:10px;padding:8px;color:#fff;font:12px Inter,sans-serif;max-height:75vh;overflow:auto}
+#testPanel .tg{margin:8px 0 3px;font:13px Impact,sans-serif;color:#ffd23f;letter-spacing:1px}
+#testPanel button{display:block;width:100%;margin:3px 0;padding:5px;font:700 12px Inter,sans-serif;border:2px solid #15171a;border-radius:6px;background:#ff2bd6;color:#fff;cursor:pointer;box-shadow:2px 2px 0 #000}
+#testPanel button:nth-of-type(3n+2){background:#3fe0ff;color:#15171a}#testPanel button:nth-of-type(3n){background:#ffd23f;color:#15171a}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="testPanel"><b>🧪 TEST</b> <small>(Échap pour la souris)</small>
+<div class="tg">POWER-UPS</div><button data-test="turbo">Turbo</button><button data-test="saut">Super saut</button><button data-test="muscle">Hyper musclé</button><button data-test="bouclier">Bouclier</button><button data-test="onde">Onde de choc</button><button data-test="ailes">Ailes</button>
+<div class="tg">CHAOS</div><button data-test="meteorite">Météorite sur moi</button><button data-test="meteormode">Mode météore (clash perdu)</button><button data-test="claude">Claude : action !</button>
+<div class="tg">ÉVÈNEMENTS</div><button data-test="lune">Gravité lunaire</button><button data-test="tetes">Grosses têtes</button><button data-test="poulets">Pluie de poulets</button><button data-test="vent">Tempête</button><button data-test="cafe">4 cafés</button>
+<div class="tg">MOTEUR</div><button data-test="ralenti">Ralenti on/off</button><button data-test="respawn">Respawn</button></div>
+
+
+<div id="title" class="screen on">
+  <div style="width:min(460px,100%)">
+    <h1>CUBE <span>RAGDOLL</span><br>RACE</h1>
+    <p class="sub">Course d'obstacles en ragdoll dans la ville, à 4 potes max. Cours, saute, chope et cogne : et si quelqu'un s'acharne sur toi, ça se règle sur le ring.</p>
+    <div class="card">
+      <button class="btn" id="bTest" style="background:linear-gradient(90deg,#15171a,#3a0a5a);margin:0 0 12px">🧪 TEST — bac à sable + Claude 🤖</button>
+      <label for="name">Ton pseudo</label>
+      <input type="text" id="name" maxlength="14" placeholder="Pseudo">
+      <label>Ta couleur</label>
+      <div class="colors" id="colors"></div>
+      <button class="btn gray" id="bCustom" style="font-size:18px;padding:9px">Personnaliser mon perso</button>
+      <button class="btn yel" id="bSolo">Solo</button>
+      <div class="row">
+        <button class="btn" id="bHost">Créer une partie</button>
+        <button class="btn blue" id="bJoinShow">Rejoindre</button>
+      </div>
+      <div id="joinBox" style="display:none">
+        <label for="code">Code de la salle</label>
+        <input type="text" id="code" maxlength="6" placeholder="ABCD" autocomplete="off">
+        <button class="btn blue" id="bJoin">Go !</button>
+      </div>
+      <div class="err" id="titleErr"></div>
+      <details class="hint"><summary><b>Touches</b></summary>
+        <div class="keys" id="keysList"></div>
+      </details>
+    </div>
+  </div>
+</div>
+
+<div id="custom" class="screen">
+  <div class="card ccard">
+    <h2>Ton perso</h2>
+    <div id="cOpts"></div>
+    <div class="row"><button class="btn gray" id="cRand" style="font-size:18px">Aléatoire</button><button class="btn" id="cDone" style="font-size:18px">Terminé</button></div>
+    <p class="hint" style="margin:8px 0 0">Glisse sur l'écran pour tourner autour.</p>
+  </div>
+</div>
+
+<div id="lobby" class="screen">
+  <div class="card">
+    <h2 id="lobbyTitle">Salle</h2>
+    <div id="codeBox">
+      <div class="roomcode" id="roomCode">----</div>
+      <button class="btn" id="bInvite" style="font-size:18px;padding:10px;margin-top:8px">Copier le lien d'invitation</button>
+      <input type="text" id="inviteTxt" readonly style="margin-top:8px;font-size:14px;padding:8px 10px" aria-label="Invitation">
+      <button class="btn gray" id="bCopy" style="font-size:15px;padding:7px;margin-top:8px">Copier juste le code</button>
+      <p class="hint" id="inviteHint">Envoie le lien à tes potes (3 max) : en l'ouvrant ils arrivent direct dans ta salle.</p>
+    </div>
+    <ul class="plist" id="plist"></ul>
+    <label>Parcours</label>
+    <div class="levels" id="levelList"></div>
+    <div id="targetBox"><label>Fin de la partie</label><div class="tgt" id="targetList"></div></div>
+    <div class="err" id="lobbyMsg"></div>
+    <button class="btn" id="bStart">Lancer la course</button>
+    <button class="btn gray" id="bLeave">Quitter</button>
+  </div>
+</div>
+
+<div id="results" class="screen">
+  <div class="card">
+    <h2 id="resTitle">Résultats</h2>
+    <table class="res" id="resTable"></table>
+    <label id="totalLbl">Classement général</label>
+    <ul class="plist" id="totalList"></ul>
+    <div class="err" id="resMsg"></div>
+    <button class="btn" id="bNext">Course suivante</button>
+    <button class="btn blue" id="bRetry">Rejouer ce parcours</button>
+    <button class="btn gray" id="bToLobby">Retour au salon</button>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="rank"></div>
+  <div id="cpinfo"></div>
+  <div id="puzHud"></div>
+  <canvas id="speedfx"></canvas>
+  <div id="spd"><b>0</b><i>km/h</i><div class="sbar"><span></span></div></div>
+  <div id="beat"><i></i><i></i><b></b></div>
+  <div id="beatTxt"></div>
+  <div id="timer">0:00.0</div>
+  <div id="board"></div>
+  <div id="toast"></div>
+  <div id="center"></div>
+  <div id="active"></div>
+  <div id="power"><div class="slot" id="pslot"></div><span id="pname"></span><div class="slot wpn" id="wslot" style="display:none"></div><span id="wname" style="display:none"></span></div>
+  <div id="helpbar"></div>
+  <div id="ping"></div>
+  <div id="cross"></div>
+  <div id="tuto"><b>Les touches</b><div class="keys" id="tutoKeys"></div><div id="tutoBar"></div></div>
+  <div id="duel"><div class="title">RÈGLEMENT DE COMPTES</div><div class="sub" id="duelSub"></div>
+    <div class="bars"><div class="b1"><div class="nm" id="duelA"></div><div class="hp"><i id="hpA" style="width:100%"></i></div><div class="rg"><i id="rgA"></i></div></div><div class="vs">VS</div>
+    <div class="b2"><div class="nm" id="duelB"></div><div class="hp"><i id="hpB" style="width:100%"></i></div><div class="rg"><i id="rgB"></i></div></div></div></div>
+</div>
+<button class="btn gray" id="pauseBtn" style="width:auto;font-size:16px;padding:8px 14px;margin:0">Menu</button>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/cannon.min.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/flow.js"></script>
+<script src="js/net.js"></script>
+<script src="js/net-room.js"></script>
+<script src="js/rig.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/replay.js"></script>
+<script src="js/finale.js"></script>
+<script src="js/skits.js"></script>
+<script src="js/bots.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
