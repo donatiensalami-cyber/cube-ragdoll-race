@@ -217,7 +217,7 @@
   $('bSpecZ').onclick = function () { $('bSpec').onclick.call(this); };
   $('bSpec').onclick = function () { // spectator: 4 bots race, you watch
     var info = readName();
-    game.solo = true; game.test = false; game.spec = true; game.zonesMode = !!this.dataset.z; game.timeScale = 1; game.totals = {}; game.partieSeed = null;
+    game.solo = true; game.test = false; game.spec = true; game.zonesMode = !!this.dataset.z; if (this.dataset.z) game.zMix = Math.random() < 0.5; game.timeScale = 1; game.totals = {}; game.partieSeed = null;
     Net.offline(info); toLobby(); setTimeout(function () { hostStartRace(game.levelIdx || 0); }, 50);
   };
   function specLabel() { var R = game.race, bl = window.Bots ? Bots.list() : [], b = bl[R.specIdx || 0]; if (!b) return; var h = $('specHud'); h.style.display = 'block';
@@ -317,6 +317,7 @@
     }).join('');
     $('targetBox').style.display = game.solo ? 'none' : 'block';
     [].forEach.call($('modeList').children, function (b) { b.classList.toggle('sel', +b.dataset.m === (game.zonesMode ? 2 : game.rhythmMode ? 1 : 0)); });
+    $('bMix').style.display = game.zonesMode ? 'block' : 'none'; $('bMix').classList.toggle('sel', !!game.zMix); $('bMix').textContent = game.zMix ? '🎲 SETS RANDOM : ON — attaquant et soutien tirés au hasard' : '🎲 SETS RANDOM : OFF — un set par manche';
     $('targetList').innerHTML = TARGETS.map(function (T) {
       return '<button data-t="' + T[0] + '" class="' + (T[0] === game.target ? 'sel' : '') + '"' + (canPick ? '' : ' disabled') + '>' + T[1] + '<small>' + T[0] + ' pts</small></button>';
     }).join('');
@@ -332,6 +333,7 @@
     }
   }
   function hostName() { var n = ''; Net.players.forEach(function (p) { if (p.isHost) n = p.name; }); return n; }
+  $('bMix').onclick = function () { if (!(game.solo || Net.isHost)) return; game.zMix = !game.zMix; renderLobby(); };
   $('modeList').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || !(game.solo || Net.isHost)) return; game.rhythmMode = b.dataset.m === '1'; game.zonesMode = b.dataset.m === '2'; renderLobby(); });
   $('targetList').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -560,7 +562,7 @@
       startAt: Net.now() + 4200,
       roster: pl.map(function (p) { return p.id; }), looks: game.looks, rhythm: !!game.rhythmMode, puzzle: choosePuzzle(pl.length), target: game.target, fresh: !!game.partieOver
     };
-    if (game.zonesMode && !game.test) { msg.mode = 'zones'; msg.rhythm = false; msg.puzzle = null; msg.zorder = [0, 1, 2, 3, 4].sort(function () { return Math.random() - 0.5; }); }
+    if (game.zonesMode && !game.test) { msg.mode = 'zones'; msg.rhythm = false; msg.puzzle = null; msg.zorder = [0, 1, 2, 3, 4].sort(function () { return Math.random() - 0.5; }); msg.zmix = !!game.zMix; }
     if (game.partieOver) { game.totals = {}; game.partieOver = null; }
     Net.send(msg);
     startRace(msg);
@@ -742,7 +744,7 @@
       $('duelSub').textContent = isFighter(Net.id) ? 'Il t\'a cherché, règle-lui son compte !' : 'Tout le monde regarde…';
       updateDuelHud();
     }
-    if (zones) { Zones.begin(R, m, ZH); $('helpbar').textContent = 'Tiens les zones avec ton pote · Clic/F frapper · E RELAIS (échange de rôles) à côté de ton pote · Espace sauter'; }
+    if (zones) { Zones.begin(R, m, ZH); $('helpbar').textContent = 'Tiens les zones avec ton pote · Clic/F frapper · E RELAIS (échange de rôles) · R SUPER quand la jauge est pleine · Espace sauter'; }
     // controls reminder during everyone's first race
     if (!ring && !game.tutoShown) { game.tutoShown = true; R.tutoUntil = performance.now() + 18000; $('tuto').classList.add('on'); }
     else $('tuto').classList.remove('on');
@@ -2415,6 +2417,7 @@
     if (edges.power && !preStart) { if (R.mode === 'zones') Zones.relais(); else usePower(); }
     if (edges.punch && R.mode === 'zones' && !preStart && !R.grabbedBy) Zones.onLocalPunch();
     if (edges.reset && !preStart && !R.finished && R.mode === 'race') respawnAt(R, R.respawn);
+    if (edges.reset && !preStart && R.mode === 'zones') Zones.superGo();
     if (R.mode === 'race') { updateWtf(t, frameDt); updatePuzzle(frameDt, t); }
     updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updateWingsFx(frameDt, t);
     if (R.mode === 'race' && !preStart && (inp.jump || inp.punch)) beatAction();

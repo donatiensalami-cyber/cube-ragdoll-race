@@ -184,6 +184,9 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
 #zhud .zt{display:flex;align-items:center;gap:10px}
 #zhud .zbar{width:320px;height:16px;background:rgba(0,0,0,.6);border:3px solid #fff;border-radius:9px;display:flex;justify-content:space-between;overflow:hidden}
 #zhud .zbar i{display:block;height:100%;transition:width .2s}
+#zhud .zg{width:110px;height:7px;background:rgba(0,0,0,.6);border:2px solid #fff;border-radius:4px;overflow:hidden;margin:3px auto 0}
+#zhud .zg i{display:block;height:100%;width:0;background:#ffd23f}
+#zrole .zr4{margin-top:5px;font-size:12px;opacity:.9}
 #zhud #zset{font:700 13px Inter,sans-serif;margin-top:4px}
 #zrole{position:fixed;left:12px;bottom:60px;z-index:20;max-width:300px;background:rgba(21,23,26,.88);border:4px solid #fff;border-radius:12px;padding:8px 12px;color:#fff;font:13px Inter,sans-serif;pointer-events:none}
 #zrole .zr1{font:24px Impact,sans-serif;letter-spacing:1px}
@@ -212,7 +215,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
     <p class="sub">Course d'obstacles en ragdoll dans la ville, à 4 potes max. Cours, saute, chope et cogne : et si quelqu'un s'acharne sur toi, ça se règle sur le ring.</p>
     <div class="card">
       <button class="btn" id="bTimelapse" style="background:linear-gradient(90deg,#15171a,#5a3a0a);margin:0 0 8px">🎞 MAKING-OF — le timelapse du dev</button>
-      <button class="btn" id="bSpecZ" data-z="1" style="background:linear-gradient(90deg,#15171a,#5a0a2a);margin:0 0 8px">👁 SPECTATEUR DUO CHOC — 2 bots contre 2 bots</button>
+      <button class="btn" id="bSpecZ" data-z="1" data-mix="1" style="background:linear-gradient(90deg,#15171a,#5a0a2a);margin:0 0 8px">👁 SPECTATEUR DUO CHOC — 2 bots contre 2 bots</button>
       <button class="btn" id="bSpec" style="background:linear-gradient(90deg,#15171a,#0a3a5a);margin:0 0 8px">👁 SPECTATEUR — regarde les bots s'affronter</button>
       <button class="btn" id="bTest" style="background:linear-gradient(90deg,#15171a,#3a0a5a);margin:0 0 12px">🧪 TEST — bac à sable + Claude 🤖</button>
       <label for="name">Ton pseudo</label>
@@ -260,6 +263,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
     <ul class="plist" id="plist"></ul>
     <label>Mode</label>
     <div class="tgt" id="modeList"><button data-m="0">🏁 Classique<small>obstacles</small></button><button data-m="1">🎵 Course à rythme<small>pas d'obstacles, tout bouge au drop</small></button><button data-m="2">⚔️ Duo Choc<small>2 vs 2 · zones · 5 sets attaque/soutien</small></button></div>
+    <button class="btn" id="bMix" style="display:none;margin:6px 0;background:linear-gradient(90deg,#ff2bd6,#ffd23f);color:#15171a;font-size:14px"></button>
     <label>Parcours</label>
     <div class="levels" id="levelList"></div>
     <div id="targetBox"><label>Fin de la partie</label><div class="tgt" id="targetList"></div></div>

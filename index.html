@@ -184,6 +184,9 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
 #zhud .zt{display:flex;align-items:center;gap:10px}
 #zhud .zbar{width:320px;height:16px;background:rgba(0,0,0,.6);border:3px solid #fff;border-radius:9px;display:flex;justify-content:space-between;overflow:hidden}
 #zhud .zbar i{display:block;height:100%;transition:width .2s}
+#zhud .zg{width:110px;height:7px;background:rgba(0,0,0,.6);border:2px solid #fff;border-radius:4px;overflow:hidden;margin:3px auto 0}
+#zhud .zg i{display:block;height:100%;width:0;background:#ffd23f}
+#zrole .zr4{margin-top:5px;font-size:12px;opacity:.9}
 #zhud #zset{font:700 13px Inter,sans-serif;margin-top:4px}
 #zrole{position:fixed;left:12px;bottom:60px;z-index:20;max-width:300px;background:rgba(21,23,26,.88);border:4px solid #fff;border-radius:12px;padding:8px 12px;color:#fff;font:13px Inter,sans-serif;pointer-events:none}
 #zrole .zr1{font:24px Impact,sans-serif;letter-spacing:1px}
@@ -212,7 +215,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
     <p class="sub">Course d'obstacles en ragdoll dans la ville, à 4 potes max. Cours, saute, chope et cogne : et si quelqu'un s'acharne sur toi, ça se règle sur le ring.</p>
     <div class="card">
       <button class="btn" id="bTimelapse" style="background:linear-gradient(90deg,#15171a,#5a3a0a);margin:0 0 8px">🎞 MAKING-OF — le timelapse du dev</button>
-      <button class="btn" id="bSpecZ" data-z="1" style="background:linear-gradient(90deg,#15171a,#5a0a2a);margin:0 0 8px">👁 SPECTATEUR DUO CHOC — 2 bots contre 2 bots</button>
+      <button class="btn" id="bSpecZ" data-z="1" data-mix="1" style="background:linear-gradient(90deg,#15171a,#5a0a2a);margin:0 0 8px">👁 SPECTATEUR DUO CHOC — 2 bots contre 2 bots</button>
       <button class="btn" id="bSpec" style="background:linear-gradient(90deg,#15171a,#0a3a5a);margin:0 0 8px">👁 SPECTATEUR — regarde les bots s'affronter</button>
       <button class="btn" id="bTest" style="background:linear-gradient(90deg,#15171a,#3a0a5a);margin:0 0 12px">🧪 TEST — bac à sable + Claude 🤖</button>
       <label for="name">Ton pseudo</label>
@@ -260,6 +263,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
     <ul class="plist" id="plist"></ul>
     <label>Mode</label>
     <div class="tgt" id="modeList"><button data-m="0">🏁 Classique<small>obstacles</small></button><button data-m="1">🎵 Course à rythme<small>pas d'obstacles, tout bouge au drop</small></button><button data-m="2">⚔️ Duo Choc<small>2 vs 2 · zones · 5 sets attaque/soutien</small></button></div>
+    <button class="btn" id="bMix" style="display:none;margin:6px 0;background:linear-gradient(90deg,#ff2bd6,#ffd23f);color:#15171a;font-size:14px"></button>
     <label>Parcours</label>
     <div class="levels" id="levelList"></div>
     <div id="targetBox"><label>Fin de la partie</label><div class="tgt" id="targetList"></div></div>
@@ -10194,7 +10198,9 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   function botOf(id) { var b = botList(); for (var i = 0; i < b.length; i++) if (b[i].id === id) return b[i]; return null; }
   function rigOf(id) { var R = Z.R; if (id === me()) return R.rig; var b = botOf(id); if (b) return b.rig; return R.remotes[id] || null; }
   function isLocal(id) { return id === me() || !!botOf(id); }
-  function roleOf(id) { var s = SETS[Z.order[Z.round % SETS.length]]; return s.roles[Z.role[id] || 0]; }
+  // each team: [attacker set, support set] (same set normally; mixed in 🎲 random mode)
+  function roleOf(id) { var ri = Z.role[id] || 0, cb = Z.combo && Z.combo[Z.team[id] || 0], si = cb ? cb[ri] : Z.order[Math.max(0, Z.round) % SETS.length]; return SETS[si].roles[ri]; }
+  function setName() { if (!Z.combo) return SETS[Z.order[Math.max(0, Z.round) % SETS.length]].name; if (!Z.mix) return SETS[Z.combo[0][0]].name + ' vs ' + SETS[Z.combo[1][0]].name; var t = function (k) { var c = Z.combo[k]; return SETS[c[0]].roles[0].e + '+' + SETS[c[1]].roles[1].e; }; return '🎲 SETS RANDOM (' + t(0) + ' vs ' + t(1) + ')'; }
   function mates(id) { return Z.ids.filter(function (o) { return o !== id && Z.team[o] === Z.team[id]; }); }
   function foes(id) { return Z.ids.filter(function (o) { return Z.team[o] !== Z.team[id]; }); }
   function mate(a, b) { return Z && Z.team[a] != null && Z.team[a] === Z.team[b]; }
@@ -10235,6 +10241,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       if (id === me()) { H.shake(0.35); H.flashNote((Z.R.names[from] || '?') + ' t\'a frappé !'); }
       if (st) setStatus(id, st);
       hitFx(from, p);
+      if (Z.role[from] === 1) gain(Z.team[from], 5);
     }
   }
   function hitFx(from, p) { var r = roleOf(from); for (var i = 0; i < 14; i++) { var a = Math.random() * 6.28, s = 2 + Math.random() * 4; H.part(p, r.fx || 0xffffff, 0.35, 0.45, { x: Math.cos(a) * s, y: Math.random() * 4, z: Math.sin(a) * s }); } }
@@ -10242,7 +10249,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   // ---------------- begin / rounds ----------------
   function begin(R, m, hooks) {
     H = hooks; dispose();
-    Z = { R: R, ids: m.roster.slice(), team: {}, role: {}, st: {}, sw: {}, gearSig: {}, gear: {}, fxm: {}, round: -1, wins: [0, 0], sc: [0, 0], owners: [], order: m.zorder || [0, 1, 2, 3, 4], cfg: 0, rs: 0, host: !!(H.Net.isHost || H.solo()), nextT: 0, evT: 12, relCd: 0, over: false, zm: [], lastCfg: -1, sendT: 0 };
+    Z = { R: R, ids: m.roster.slice(), team: {}, role: {}, st: {}, sw: {}, gearSig: {}, gear: {}, fxm: {}, round: -1, wins: [0, 0], sc: [0, 0], owners: [], order: m.zorder || [0, 1, 2, 3, 4], mix: !!m.zmix, combo: null, gauge: [0, 0], cfg: 0, rs: 0, host: !!(H.Net.isHost || H.solo()), nextT: 0, evT: 12, relCd: 0, over: false, zm: [], lastCfg: -1, sendT: 0 };
     window.__zones = Z;
     // teams: alternate the roster; solo: you + 1 bot vs 2 bots
     Z.ids.forEach(function (id, i) { Z.team[id] = i % 2; });
@@ -10256,19 +10263,23 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     }
     // HUD
     var hud = document.createElement('div'); hud.id = 'zhud';
-    hud.innerHTML = '<div class="zt"><span class="zn" style="color:' + TEAM[0].css + '">ROUGES <b id="zw0"></b></span><div class="zbar"><i id="zb0" style="background:' + TEAM[0].css + '"></i><i id="zb1" style="background:' + TEAM[1].css + '"></i></div><span class="zn" style="color:' + TEAM[1].css + '"><b id="zw1"></b> BLEUS</span></div><div id="zset"></div>';
+    hud.innerHTML = '<div class="zt"><span class="zn" style="color:' + TEAM[0].css + '">ROUGES <b id="zw0"></b><div class="zg"><i id="zg0"></i></div></span><div class="zbar"><i id="zb0" style="background:' + TEAM[0].css + '"></i><i id="zb1" style="background:' + TEAM[1].css + '"></i></div><span class="zn" style="color:' + TEAM[1].css + '"><b id="zw1"></b> BLEUS<div class="zg"><i id="zg1"></i></div></span></div><div id="zset"></div>';
     document.body.appendChild(hud);
     var card = document.createElement('div'); card.id = 'zrole'; document.body.appendChild(card);
     if (Z.host) newRound();
   }
   function newRound() {
-    Z.round++; Z.sc = [0, 0];
+    Z.round++; Z.sc = [0, 0]; Z.gauge = [0, 0];
     var c; do { c = (Math.random() * CFGS.length) | 0; } while (c === Z.lastCfg); Z.cfg = c; Z.lastCfg = c;
     [0, 1].forEach(function (t) { var ms = Z.ids.filter(function (id) { return Z.team[id] === t; }), f = Math.random() < 0.5 ? 0 : 1; ms.forEach(function (id, i) { Z.role[id] = (i + f) % 2; }); });
+    var so = Z.order[Z.round % SETS.length], rnd = function () { return (Math.random() * SETS.length) | 0; };
+    var so2 = Z.order[(Z.round + 2) % SETS.length]; // the two teams never get the same set
+    if (Z.mix) { do { Z.combo = [[rnd(), rnd()], [rnd(), rnd()]]; } while (Z.combo[0][0] === Z.combo[1][0] || Z.combo[0][1] === Z.combo[1][1]); }
+    else Z.combo = Math.random() < 0.5 ? [[so, so], [so2, so2]] : [[so2, so2], [so, so]];
     Z.rs = H.raceTime() + 3;
     applyRound(); broadcast(true);
   }
-  function broadcast(force) { if (!Z.host || H.solo()) return; H.Net.send({ type: 'zstate', round: Z.round, sc: Z.sc, wins: Z.wins, cfg: Z.cfg, rs: Z.rs, role: Z.role, team: Z.team, own: Z.owners, over: Z.over || null }); }
+  function broadcast(force) { if (!Z.host || H.solo()) return; H.Net.send({ type: 'zstate', round: Z.round, sc: Z.sc, wins: Z.wins, cfg: Z.cfg, rs: Z.rs, gauge: Z.gauge, combo: Z.combo, mix: Z.mix, role: Z.role, team: Z.team, own: Z.owners, over: Z.over || null }); }
   function applyRound() {
     var R = Z.R;
     // zone meshes
@@ -10283,7 +10294,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     });
     // everyone local back to base
     Z.ids.forEach(function (id) { if (isLocal(id)) toBase(id); });
-    var s = SETS[Z.order[Z.round % SETS.length]];
+    var s = { name: Z.mix ? '🎲 SETS RANDOM' : setName() };
     H.center('MANCHE ' + (Z.round + 1) + ' — ' + s.name);
     H.adPop(s.name); H.sfx('airhorn'); H.sfx('riser');
     setTimeout(function () { if (Z && H.centerText() === 'MANCHE ' + (Z.round + 1) + ' — ' + s.name) H.center(CFGS[Z.cfg].n); }, 1600);
@@ -10314,6 +10325,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
           var f = r.forward(); r.addVel(new CANNON.Vec3(f.x * 5, 21 - v.y, f.z * 5)); r.airT = 0.3; r._bcd = t + 0.7;
           H.spawnRing(hp, 0x7dff6a); H.sfx('boing'); for (var i = 0; i < 10; i++) H.part(hp, 0x7dff6a, 0.3, 0.4, { x: (Math.random() - 0.5) * 6, y: 4 + Math.random() * 4, z: (Math.random() - 0.5) * 6 });
           if (id === me()) H.flashNote('CATAPULTÉ !');
+          gain(Z.team[o], 12);
         }
       });
       // forgeron ground pound on landing
@@ -10376,6 +10388,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
         if (fr) { var c2 = fr.chestPosition(), fs = rig.fistPosition(), ex = c2.x - fs.x, ey = c2.y - fs.y, ez = c2.z - fs.z;
           if (ex * ex + ey * ey + ez * ez < 1.2) { var f2 = rig.forward(), pw = role.pow || 1; hitAny(fo, { x: f2.x * 9 * pw, y: 3.5 * Math.min(pw, 1.4), z: f2.z * 9 * pw }, 1.1, role.st || null, id); } }
       }
+      if (Z.gauge[Z.team[id]] >= 100 && foe && fd < 5 && (Z.role[id] === 0 || Math.random() < dt * 0.5)) trySuper(id);
       // relais with the mate now and then
       if (Math.random() < dt * 0.05) relais(id);
       rig.update(inp, dt, t);
@@ -10391,7 +10404,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     id = id || me(); var t = H.raceTime(); if ((Z.relT && Z.relT[id] || 0) > t) return false;
     var m = mates(id)[0], p = pos(id), q = m && pos(m);
     if (!m || !p || !q || d2(p, q) > 3) { if (id === me()) H.flashNote(m ? 'Rapproche-toi de ton pote pour le relais' : 'Pas de coéquipier'); return false; }
-    doSwap(id, m); H.Net.send({ type: 'zrole', a: id, b: m });
+    doSwap(id, m); H.Net.send({ type: 'zrole', a: id, b: m }); gain(Z.team[id], 10);
     return true;
   }
   function doSwap(a, b) {
@@ -10422,14 +10435,56 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   function clashFx(c) { H.spawnRing(c, 0xffd23f); H.spawnRing(c, 0x7fe8ff); H.spawnPop(c, 0xffffff); H.sfx('bat'); H.sfx('boom'); H.shake(0.5); H.adPop('CLASH!!'); for (var i = 0; i < 30; i++) { var a = Math.random() * 6.28, v = 3 + Math.random() * 7; H.part(c, i % 2 ? 0x7fe8ff : 0xffd23f, 0.35, 0.5, { x: Math.cos(a) * v, y: (Math.random() - 0.2) * 6, z: Math.sin(a) * v }); } }
   function boltFx(p) { for (var y = 0; y < 18; y += 0.6) H.part({ x: p.x + (Math.random() - 0.5) * 0.6, y: p.y + y, z: p.z + (Math.random() - 0.5) * 0.6 }, 0xcff8ff, 0.6, 0.35, { x: 0, y: 0, z: 0 }); H.spawnRing(p, 0x7fe8ff); H.sfx('zap'); H.sfx('boom'); }
 
+  // ---------------- SUPER: shared team gauge, charged by the support, unleashed with R ----------------
+  var SUPERS = {
+    chev: { n: 'JUGEMENT', c: 0xfff2a8 }, pyro: { n: 'MUR DE FLAMMES', c: 0xff5a00 }, tesla: { n: 'ORAGE', c: 0x7fe8ff },
+    necro: { n: 'MOISSON', c: 0xb04aff }, mecha: { n: 'COUP DE CANON', c: 0xffd23f }
+  };
+  function gain(t, v) { if (t == null) return; if (Z.host) addG(t, v); else H.Net.send({ type: 'zg', t: t, v: v }); }
+  function addG(t, v) {
+    if (Z.over || Z.roundEnd != null) return;
+    var was = Z.gauge[t]; Z.gauge[t] = Math.min(100, Z.gauge[t] + v);
+    if (was < 100 && Z.gauge[t] >= 100) { readyFx(t); H.Net.send({ type: 'zfx', k: 'ready', t: t }); }
+  }
+  function readyFx(t) { if (Z.team[me()] === t) { H.center('⚡ SUPER PRÊT — appuie sur R !'); H.sfx('riser'); setTimeout(function () { if (Z && H.centerText() === '⚡ SUPER PRÊT — appuie sur R !') H.center(''); }, 1800); } else H.toast('⚠ Les ' + TEAM[t].n + ' ont leur SUPER !'); }
+  function trySuper(id) {
+    id = id || me(); var t = Z.team[id]; if (t == null || Z.gauge[t] < 100 || H.raceTime() < Z.rs) return false;
+    var r = rigOf(id); if (!r || r.knocked > 0) return false;
+    Z.gauge[t] = 0; if (!Z.host) H.Net.send({ type: 'zsup', t: t });
+    var kind = SETS[Z.combo ? Z.combo[t][0] : Z.order[Math.max(0, Z.round) % SETS.length]].k, p = r.chestPosition(), f = r.forward();
+    var byS = Z.role[id] === 1, R0 = byS ? 1.3 : 1; // the support can fire it too: a little bigger, a duo move
+    superFx(kind, p, [f.x, f.z], Z.R.names[id]); H.Net.send({ type: 'zfx', k: 'super', s: kind, p: [p.x, p.y, p.z], f: [f.x, f.z], n: Z.R.names[id] });
+    foes(id).forEach(function (o) {
+      var q = pos(o); if (!q) return; var dx = q.x - p.x, dz = q.z - p.z, dd = Math.sqrt(dx * dx + dz * dz) || 1, ux = dx / dd, uz = dz / dd;
+      if (kind === 'chev' && dd < 6.5 * R0) hitAny(o, { x: ux * 17, y: 11, z: uz * 17 }, 1.6, null, id);
+      if (kind === 'pyro' && dd < 6.5 * R0) hitAny(o, { x: ux * 11, y: 8, z: uz * 11 }, 1.2, 'brule', id);
+      if (kind === 'tesla' && dd < 8.5 * R0) { hitAny(o, { x: ux * 4, y: 4, z: uz * 4 }, 0.5, 'elec', id); }
+      if (kind === 'necro' && dd < 8.5 * R0) hitAny(o, { x: -ux * 9, y: 5, z: -uz * 9 }, 1.2, 'maudit', id);
+      if (kind === 'mecha' && dd < 10 * R0 && (ux * f.x + uz * f.z) > 0.3) hitAny(o, { x: f.x * 26, y: 12, z: f.z * 26 }, 2, null, id);
+    });
+    if (kind === 'chev') Z.ids.forEach(function (o) { if (mate(o, id) || o === id) { var q = pos(o); if (q && d2(p, q) < 7) setStatus(o, 'beni', 5); } });
+    return true;
+  }
+  function superFx(kind, p, f, name) {
+    var S = SUPERS[kind]; H.adPop(S.n + '!!'); H.center('💥 ' + S.n + ' !' + (name ? ' — ' + name : '')); H.shake(0.8); H.sfx('airhorn'); H.sfx('explosion');
+    setTimeout(function () { if (Z && H.centerText().indexOf(S.n) >= 0) H.center(''); }, 1600);
+    var c = { x: p.x, y: p.y, z: p.z }, i, a, v;
+    H.spawnRing(c, S.c); H.spawnRing({ x: c.x, y: c.y + 0.5, z: c.z }, 0xffffff); H.spawnPop(c, S.c);
+    if (kind === 'chev') { for (i = 0; i < 60; i++) H.part({ x: c.x + (Math.random() - 0.5) * 2, y: c.y - 1 + i * 0.35, z: c.z + (Math.random() - 0.5) * 2 }, i % 2 ? 0xfff2a8 : 0xffffff, 0.9, 0.9, { x: 0, y: 3, z: 0 }); for (i = 0; i < 40; i++) { a = i / 40 * 6.28; H.part(c, 0xffe066, 0.5, 0.7, { x: Math.cos(a) * 14, y: 1, z: Math.sin(a) * 14 }); } }
+    if (kind === 'pyro') for (i = 0; i < 90; i++) { a = i / 90 * 6.28 * 2; v = 6 + Math.random() * 5; H.part({ x: c.x, y: c.y - 0.6, z: c.z }, [0xff2a00, 0xff7a1a, 0xffd23f][i % 3], 0.7, 0.9, { x: Math.cos(a) * v, y: 2 + Math.random() * 5, z: Math.sin(a) * v }); }
+    if (kind === 'tesla') for (i = 0; i < 6; i++) { a = Math.random() * 6.28; v = 2 + Math.random() * 6; boltFx({ x: c.x + Math.cos(a) * v, y: c.y - 1, z: c.z + Math.sin(a) * v }); }
+    if (kind === 'necro') for (i = 0; i < 80; i++) { a = Math.random() * 6.28; v = 8; H.part({ x: c.x + Math.cos(a) * v, y: c.y - 0.5 + Math.random(), z: c.z + Math.sin(a) * v }, i % 2 ? 0x6a1a9a : 0x15121a, 0.6, 0.9, { x: -Math.cos(a) * 9, y: 1, z: -Math.sin(a) * 9 }); }
+    if (kind === 'mecha') { f = f || [0, 1]; for (i = 0; i < 70; i++) { var sp = (Math.random() - 0.5) * 0.6, fx = f[0] * Math.cos(sp) - f[1] * Math.sin(sp), fz = f[0] * Math.sin(sp) + f[1] * Math.cos(sp); v = 10 + Math.random() * 14; H.part(c, i % 2 ? 0xffd23f : 0xffffff, 0.6, 0.6, { x: fx * v, y: Math.random() * 3, z: fz * v }); } }
+  }
+
   // ---------------- per frame: host scoring + events, visuals, HUD ----------------
   function frame(dt, t) {
     if (!Z) return;
-    var R = Z.R, set = SETS[Z.order[Z.round % SETS.length]], ts = performance.now() / 1000;
+    var R = Z.R, set = { name: setName() }, ts = performance.now() / 1000;
     // gear (rebuild on role change)
     Z.ids.forEach(function (id) {
       var r = rigOf(id); if (!r || !r.setGear) return;
-      var sig = Z.round + ':' + roleOf(id).k;
+      var sig = Z.round + ':' + roleOf(id).k + ':' + Z.team[id];
       if (Z.gearSig[id] !== sig) {
         Z.gearSig[id] = sig; var tc = TEAM[Z.team[id]].c;
         var items = GEAR[roleOf(id).k](tc);
@@ -10472,6 +10527,13 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
           return w[0] > w[1] ? 0 : w[1] > w[0] ? 1 : (w[0] ? -2 : -1);
         });
         if (live && Z.roundEnd == null) {
+          Z.ids.forEach(function (id) { // supports charge the team's SUPER by doing their job
+            if (Z.role[id] !== 1) return; var p = pos(id); if (!p) return; var g = 0, rr = roleOf(id);
+            CFGS[Z.cfg].z.forEach(function (_, i) { var zp = zonePos(i); if (d2(p, zp) < zp.r) g += 0.7; });
+            var mt = mates(id)[0], q = mt && pos(mt); if (q && d2(p, q) < 5) g += 0.5;
+            if (rr.pull && foes(id).some(function (o) { var fq = pos(o); return fq && d2(p, fq) < rr.pull; })) g += 0.5;
+            if (g) addG(Z.team[id], g);
+          });
           Z.owners.forEach(function (o) { if (o === 0 || o === 1) Z.sc[o] += 0.25 * (5 / Math.max(3, CFGS[Z.cfg].z.length + 2)) * 1.6; });
           var wt = Z.sc[0] >= ROUND_PTS ? 0 : Z.sc[1] >= ROUND_PTS ? 1 : -1;
           if (wt >= 0) roundWon(wt);
@@ -10496,11 +10558,12 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var dots = function (n) { var s = ''; for (var i = 0; i < WIN_ROUNDS; i++) s += i < n ? '●' : '○'; return s; };
     var e0 = document.getElementById('zw0'); if (e0) { e0.textContent = dots(Z.wins[0]); document.getElementById('zw1').textContent = dots(Z.wins[1]); }
     var zs = document.getElementById('zset'); if (zs) zs.textContent = 'Manche ' + (Z.round + 1) + ' · ' + set.name + ' · ' + CFGS[Z.cfg].n + (live ? '' : ' · ' + Math.ceil(Z.rs - t));
+    [0, 1].forEach(function (k) { var g = document.getElementById('zg' + k); if (g) { g.style.width = Z.gauge[k] + '%'; g.style.background = Z.gauge[k] >= 100 ? (Math.floor(ts * 6) % 2 ? '#fff' : '#ffd23f') : '#ffd23f'; } });
     var who = R.spec ? (botList()[R.specIdx || 0] || {}).id : me(), rl2 = roleOf(who), card = document.getElementById('zrole');
     if (card && Z.team[who] != null) {
-      var mt = mates(who)[0], sig = who + Z.round + rl2.k + (mt ? roleOf(mt).k : '');
+      var mt = mates(who)[0], sig = who + Z.round + rl2.k + (mt ? roleOf(mt).k : '') + JSON.stringify(Z.combo);
       if (card.dataset.sig !== sig) { card.dataset.sig = sig; card.style.borderColor = TEAM[Z.team[who]].css;
-        card.innerHTML = '<div class="zr1">' + rl2.e + ' ' + rl2.n + '</div><div class="zr2">' + rl2.d + '</div>' + (mt ? '<div class="zr3">Ton pote : ' + roleOf(mt).e + ' ' + roleOf(mt).n + ' · <b>[E] RELAIS</b> à côté de lui = échange des rôles</div>' : ''); }
+        card.innerHTML = '<div class="zr1">' + rl2.e + ' ' + rl2.n + '</div><div class="zr2">' + rl2.d + '</div>' + (mt ? '<div class="zr3">Ton pote : ' + roleOf(mt).e + ' ' + roleOf(mt).n + ' · <b>[E] RELAIS</b> à côté de lui = échange des rôles</div>' : '') + '<div class="zr4">' + (rl2 === roleOf(who) && Z.role[who] === 1 ? 'Tu charges le SUPER de ton équipe : zone, rester près de ton pote, toucher, catapulter, relais.' : 'Ton soutien charge le SUPER.') + ' Jauge pleine = <b>[R] SUPER</b> : ' + SUPERS[SETS[Z.combo ? Z.combo[Z.team[who]][0] : 0].k].n + '</div>'; }
     }
   }
   function roundWon(wt) {
@@ -10520,12 +10583,14 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   function onMsg(from, m) {
     if (!Z) return;
     if (m.type === 'zstate') {
-      var newR = m.round !== Z.round; Z.sc = m.sc; Z.wins = m.wins; Z.cfg = m.cfg; Z.rs = m.rs; Z.role = m.role; Z.team = m.team; Z.owners = m.own || []; Z.round = m.round;
+      var newR = m.round !== Z.round; Z.sc = m.sc; Z.wins = m.wins; Z.cfg = m.cfg; Z.rs = m.rs; Z.gauge = m.gauge || Z.gauge; Z.combo = m.combo; Z.mix = m.mix; Z.role = m.role; Z.team = m.team; Z.owners = m.own || []; Z.round = m.round;
       if (newR) applyRound();
     } else if (m.type === 'zst') { if (!Z.st[m.id]) Z.st[m.id] = {}; Z.st[m.id][m.k] = H.raceTime() + m.dur; setStatus(m.id, m.k, m.dur, true); }
     else if (m.type === 'zrole') doSwap(m.a, m.b);
     else if (m.type === 'zswing') swing(from);
-    else if (m.type === 'zfx') { var p = m.p ? { x: m.p[0], y: m.p[1], z: m.p[2] } : null; if (m.k === 'clash') clashFx(p); else if (m.k === 'bolt') boltFx(p); else if (m.k === 'round') announce(m.w, m.done); }
+    else if (m.type === 'zg') { if (Z.host) addG(m.t, m.v); }
+    else if (m.type === 'zsup') { Z.gauge[m.t] = 0; }
+    else if (m.type === 'zfx') { var p = m.p ? { x: m.p[0], y: m.p[1], z: m.p[2] } : null; if (m.k === 'clash') clashFx(p); else if (m.k === 'bolt') boltFx(p); else if (m.k === 'round') announce(m.w, m.done); else if (m.k === 'super') superFx(m.s, p, m.f, m.n); else if (m.k === 'ready') readyFx(m.t); }
   }
   function recvHit(from, m) { // a remote player hit me
     var R = Z.R; if (mate(from, me())) return;
@@ -10540,7 +10605,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     if (Z) { Z.ids.forEach(function (id) { var r = rigOf(id); if (r && r.setGear) try { r.setGear([]); } catch (e) { } }); }
     Z = null; window.__zones = null;
   }
-  window.Zones = { build: build, begin: begin, step: step, frame: frame, botStep: botStep, botPost: botPost, onMsg: onMsg, recvHit: recvHit, hitAny: hitAny, punchOf: punchOf, mate: mate, applyMods: applyMods, onLocalPunch: onLocalPunch, relais: function () { if (Z) relais(); }, dispose: dispose, active: function () { return !!Z; }, SETS: SETS };
+  window.Zones = { build: build, begin: begin, step: step, frame: frame, botStep: botStep, botPost: botPost, onMsg: onMsg, recvHit: recvHit, hitAny: hitAny, punchOf: punchOf, mate: mate, applyMods: applyMods, onLocalPunch: onLocalPunch, relais: function () { if (Z) relais(); }, superGo: function () { if (Z && !Z.R.spec) trySuper(); }, dispose: dispose, active: function () { return !!Z; }, SETS: SETS };
 })();
 
 </script>
@@ -10786,7 +10851,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   $('bSpecZ').onclick = function () { $('bSpec').onclick.call(this); };
   $('bSpec').onclick = function () { // spectator: 4 bots race, you watch
     var info = readName();
-    game.solo = true; game.test = false; game.spec = true; game.zonesMode = !!this.dataset.z; game.timeScale = 1; game.totals = {}; game.partieSeed = null;
+    game.solo = true; game.test = false; game.spec = true; game.zonesMode = !!this.dataset.z; if (this.dataset.z) game.zMix = Math.random() < 0.5; game.timeScale = 1; game.totals = {}; game.partieSeed = null;
     Net.offline(info); toLobby(); setTimeout(function () { hostStartRace(game.levelIdx || 0); }, 50);
   };
   function specLabel() { var R = game.race, bl = window.Bots ? Bots.list() : [], b = bl[R.specIdx || 0]; if (!b) return; var h = $('specHud'); h.style.display = 'block';
@@ -10886,6 +10951,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     }).join('');
     $('targetBox').style.display = game.solo ? 'none' : 'block';
     [].forEach.call($('modeList').children, function (b) { b.classList.toggle('sel', +b.dataset.m === (game.zonesMode ? 2 : game.rhythmMode ? 1 : 0)); });
+    $('bMix').style.display = game.zonesMode ? 'block' : 'none'; $('bMix').classList.toggle('sel', !!game.zMix); $('bMix').textContent = game.zMix ? '🎲 SETS RANDOM : ON — attaquant et soutien tirés au hasard' : '🎲 SETS RANDOM : OFF — un set par manche';
     $('targetList').innerHTML = TARGETS.map(function (T) {
       return '<button data-t="' + T[0] + '" class="' + (T[0] === game.target ? 'sel' : '') + '"' + (canPick ? '' : ' disabled') + '>' + T[1] + '<small>' + T[0] + ' pts</small></button>';
     }).join('');
@@ -10901,6 +10967,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     }
   }
   function hostName() { var n = ''; Net.players.forEach(function (p) { if (p.isHost) n = p.name; }); return n; }
+  $('bMix').onclick = function () { if (!(game.solo || Net.isHost)) return; game.zMix = !game.zMix; renderLobby(); };
   $('modeList').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b || !(game.solo || Net.isHost)) return; game.rhythmMode = b.dataset.m === '1'; game.zonesMode = b.dataset.m === '2'; renderLobby(); });
   $('targetList').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -11129,7 +11196,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       startAt: Net.now() + 4200,
       roster: pl.map(function (p) { return p.id; }), looks: game.looks, rhythm: !!game.rhythmMode, puzzle: choosePuzzle(pl.length), target: game.target, fresh: !!game.partieOver
     };
-    if (game.zonesMode && !game.test) { msg.mode = 'zones'; msg.rhythm = false; msg.puzzle = null; msg.zorder = [0, 1, 2, 3, 4].sort(function () { return Math.random() - 0.5; }); }
+    if (game.zonesMode && !game.test) { msg.mode = 'zones'; msg.rhythm = false; msg.puzzle = null; msg.zorder = [0, 1, 2, 3, 4].sort(function () { return Math.random() - 0.5; }); msg.zmix = !!game.zMix; }
     if (game.partieOver) { game.totals = {}; game.partieOver = null; }
     Net.send(msg);
     startRace(msg);
@@ -11311,7 +11378,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       $('duelSub').textContent = isFighter(Net.id) ? 'Il t\'a cherché, règle-lui son compte !' : 'Tout le monde regarde…';
       updateDuelHud();
     }
-    if (zones) { Zones.begin(R, m, ZH); $('helpbar').textContent = 'Tiens les zones avec ton pote · Clic/F frapper · E RELAIS (échange de rôles) à côté de ton pote · Espace sauter'; }
+    if (zones) { Zones.begin(R, m, ZH); $('helpbar').textContent = 'Tiens les zones avec ton pote · Clic/F frapper · E RELAIS (échange de rôles) · R SUPER quand la jauge est pleine · Espace sauter'; }
     // controls reminder during everyone's first race
     if (!ring && !game.tutoShown) { game.tutoShown = true; R.tutoUntil = performance.now() + 18000; $('tuto').classList.add('on'); }
     else $('tuto').classList.remove('on');
@@ -12984,6 +13051,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     if (edges.power && !preStart) { if (R.mode === 'zones') Zones.relais(); else usePower(); }
     if (edges.punch && R.mode === 'zones' && !preStart && !R.grabbedBy) Zones.onLocalPunch();
     if (edges.reset && !preStart && !R.finished && R.mode === 'race') respawnAt(R, R.respawn);
+    if (edges.reset && !preStart && R.mode === 'zones') Zones.superGo();
     if (R.mode === 'race') { updateWtf(t, frameDt); updatePuzzle(frameDt, t); }
     updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updateWingsFx(frameDt, t);
     if (R.mode === 'race' && !preStart && (inp.jump || inp.punch)) beatAction();
