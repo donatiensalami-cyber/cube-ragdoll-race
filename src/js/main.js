@@ -237,11 +237,16 @@
     return { name: me.name, color: me.color };
   }
   function busy(b) { $('titleErr').style.color = ''; ['bSolo', 'bHost', 'bJoinShow', 'bJoin'].forEach(function (id) { $(id).disabled = b; }); }
+  function lvOk(i, rh) { var L = window.Levels[i]; return !!L && (!!L.classic === !rh); }
+  function lvFix(i, rh) { if (lvOk(i, rh)) return i; for (var j = 0; j < window.Levels.length; j++) if (lvOk(j, rh)) return j; return i || 0; }
+  function lvNext(i, rh) { var n = window.Levels.length; for (var j = 1; j <= n; j++) if (lvOk((i + j) % n, rh)) return (i + j) % n; return i; }
+  window.__lvFix = lvFix;
   var SP = { m: 0, lv: 0 };
   function drawSpec() {
     [].forEach.call($('spModes').children, function (b) { b.className = +b.dataset.m === SP.m ? 'on' : ''; });
     $('spLv').style.display = $('spLvT').style.display = SP.m === 2 ? 'none' : '';
-    $('spLv').innerHTML = window.Levels.map(function (L, i) { return '<button data-i="' + i + '" class="' + (i === SP.lv ? 'on' : '') + '">' + esc(SP.m === 1 ? L.rname || L.name : L.name) + '</button>'; }).join('');
+    SP.lv = lvFix(SP.lv, SP.m === 1);
+    $('spLv').innerHTML = window.Levels.map(function (L, i) { if (!lvOk(i, SP.m === 1)) return ''; return '<button data-i="' + i + '" class="' + (i === SP.lv ? 'on' : '') + '">' + esc(SP.m === 1 ? L.rname || L.name : L.name) + '</button>'; }).join('');
   }
   $('bSpec').onclick = function () { SP.lv = game.levelIdx || 0; drawSpec(); $('specPick').style.display = 'flex'; };
   $('spModes').onclick = function (e) { var b = e.target.closest('button'); if (b) { SP.m = +b.dataset.m; drawSpec(); } };
@@ -341,7 +346,9 @@
     }).join('') + (pl.length < MAX_PLAYERS ? '<li style="opacity:.5">' + (pl.length) + '/' + MAX_PLAYERS + ' joueurs…</li>' : '');
     var canPick = game.solo || Net.isHost;
     var lastSize = null;
+    if (canPick) game.levelIdx = lvFix(game.levelIdx, !!game.rhythmMode);
     $('levelList').innerHTML = window.Levels.map(function (L, i) {
+      if (!lvOk(i, !!game.rhythmMode)) return '';
       var b = best[L.id], head = '';
       var sz = L.size === 'petite' ? 'petite' : 'grande';
       if (sz !== lastSize) { lastSize = sz; head = '<div class="lvhead">' + (sz === 'petite' ? 'Courses courtes' : 'Grandes courses') + '</div>'; }
@@ -589,6 +596,7 @@
 
   // ---------------- race lifecycle ----------------
   function hostStartRace(levelIdx) {
+    if (!game.test && !game.zonesMode) levelIdx = game.levelIdx = lvFix(levelIdx | 0, !!game.rhythmMode);
     if (!(game.solo || Net.isHost)) return;
     var pl = playerOrder();
     if (!game.solo && pl.length < MIN_ONLINE) { $('lobbyMsg').textContent = 'Il faut au moins 2 joueurs (ou joue en solo).'; return; }
@@ -1191,7 +1199,7 @@
     if (!canCtl) { if (!$('resMsg').textContent) $('resMsg').textContent = 'En attente de l\'hôte…'; }
     else if (!enough) $('resMsg').textContent = 'Il faut au moins 2 joueurs.';
   }
-  $('bNext').onclick = function () { hostStartRace((game.levelIdx + 1) % window.Levels.length); };
+  $('bNext').onclick = function () { hostStartRace(lvNext(game.levelIdx, !!game.rhythmMode)); };
   $('bRetry').onclick = function () { hostStartRace(game.levelIdx); };
   $('bToLobby').onclick = function () {
     if (game.solo || Net.isHost) { if (!game.solo) Net.send({ type: 'lobby' }); toLobby(); }
