@@ -88,6 +88,14 @@ kbd{font-family:inherit;font-weight:800;font-size:12px;background:#fff;color:var
 #board div{margin-bottom:3px}
 #power{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;font-size:22px}
 #power .slot{width:60px;height:60px;border-radius:6px;background:rgba(0,0,0,.4);border:3px solid rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;font-size:32px}
+#godCut{position:fixed;left:0;right:0;top:38%;height:0;pointer-events:none;z-index:40;display:none}
+#godCut.on{display:block;animation:gcIn .95s ease-out forwards}
+#godCut.on::before{content:'';position:absolute;left:-10%;right:-10%;top:-46px;height:92px;background:linear-gradient(90deg,transparent,var(--gc) 15%,#15171a 50%,var(--gc) 85%,transparent);transform:skewY(-4deg);box-shadow:0 0 40px var(--gc)}
+#godCut b{position:absolute;left:0;right:0;top:-26px;text-align:center;font:900 44px/1 Anton,Impact,sans-serif;color:#fff;letter-spacing:3px;text-shadow:0 0 14px var(--gc),3px 3px 0 #000;transform:skewY(-4deg)}
+#godCut span{position:absolute;left:12%;top:-42px;font:700 15px sans-serif;color:#fff;transform:skewY(-4deg);opacity:.9}
+@keyframes gcIn{0%{transform:translateX(-110%) scaleY(.4)}18%{transform:translateX(0) scaleY(1)}78%{transform:translateX(0) scaleY(1);opacity:1}100%{transform:translateX(110%) scaleY(.6);opacity:0}}
+#power .slot.god{background:linear-gradient(135deg,#fff27a,#ff4f3a);box-shadow:0 0 18px #ffd23f}
+.godtxt{color:#ffd23f;font-size:15px;text-shadow:0 0 8px #ff4f3a}
 #power .slot.full{background:var(--orange);animation:pulse .8s infinite alternate}
 @keyframes pulse{to{transform:scale(1.07)}}
 #power .slot.wpn{font-size:22px;border-color:rgba(255,106,19,.8)}
@@ -298,7 +306,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
   <div id="toast"></div>
   <div id="center"></div>
   <div id="active"></div>
-  <div id="power"><div class="slot" id="pslot"></div><span id="pname"></span><div class="slot wpn" id="wslot" style="display:none"></div><span id="wname" style="display:none"></span></div>
+  <div id="godCut"></div><div id="power"><div class="slot" id="pslot"></div><div class="slot" id="pslot2"></div><span id="pname"></span><div class="slot wpn" id="wslot" style="display:none"></div><span id="wname" style="display:none"></span></div>
   <div id="helpbar"></div>
   <div id="ping"></div>
   <div id="cross"></div>

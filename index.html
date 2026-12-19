@@ -88,6 +88,14 @@ kbd{font-family:inherit;font-weight:800;font-size:12px;background:#fff;color:var
 #board div{margin-bottom:3px}
 #power{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;font-size:22px}
 #power .slot{width:60px;height:60px;border-radius:6px;background:rgba(0,0,0,.4);border:3px solid rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;font-size:32px}
+#godCut{position:fixed;left:0;right:0;top:38%;height:0;pointer-events:none;z-index:40;display:none}
+#godCut.on{display:block;animation:gcIn .95s ease-out forwards}
+#godCut.on::before{content:'';position:absolute;left:-10%;right:-10%;top:-46px;height:92px;background:linear-gradient(90deg,transparent,var(--gc) 15%,#15171a 50%,var(--gc) 85%,transparent);transform:skewY(-4deg);box-shadow:0 0 40px var(--gc)}
+#godCut b{position:absolute;left:0;right:0;top:-26px;text-align:center;font:900 44px/1 Anton,Impact,sans-serif;color:#fff;letter-spacing:3px;text-shadow:0 0 14px var(--gc),3px 3px 0 #000;transform:skewY(-4deg)}
+#godCut span{position:absolute;left:12%;top:-42px;font:700 15px sans-serif;color:#fff;transform:skewY(-4deg);opacity:.9}
+@keyframes gcIn{0%{transform:translateX(-110%) scaleY(.4)}18%{transform:translateX(0) scaleY(1)}78%{transform:translateX(0) scaleY(1);opacity:1}100%{transform:translateX(110%) scaleY(.6);opacity:0}}
+#power .slot.god{background:linear-gradient(135deg,#fff27a,#ff4f3a);box-shadow:0 0 18px #ffd23f}
+.godtxt{color:#ffd23f;font-size:15px;text-shadow:0 0 8px #ff4f3a}
 #power .slot.full{background:var(--orange);animation:pulse .8s infinite alternate}
 @keyframes pulse{to{transform:scale(1.07)}}
 #power .slot.wpn{font-size:22px;border-color:rgba(255,106,19,.8)}
@@ -298,7 +306,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
   <div id="toast"></div>
   <div id="center"></div>
   <div id="active"></div>
-  <div id="power"><div class="slot" id="pslot"></div><span id="pname"></span><div class="slot wpn" id="wslot" style="display:none"></div><span id="wname" style="display:none"></span></div>
+  <div id="godCut"></div><div id="power"><div class="slot" id="pslot"></div><div class="slot" id="pslot2"></div><span id="pname"></span><div class="slot wpn" id="wslot" style="display:none"></div><span id="wname" style="display:none"></span></div>
   <div id="helpbar"></div>
   <div id="ping"></div>
   <div id="cross"></div>
@@ -11009,7 +11017,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       if (b.cpIdx !== b.gateSeen) { b.gateSeen = b.cpIdx; b.gateT = t; b.bestD = 1e9; }
       var ng = cps[b.cpIdx + 1] || lvl.finish, nd = Math.hypot(p.x - ng.x, p.z - ng.z); if (nd < (b.bestD || 1e9) - 2) { b.bestD = nd; b.gateT = t; } // still getting closer: not stuck
       var manual = t - b.gateT > 12; if (manual) b.gateT = t;
-      if (manual || p.y < (lvl.killY != null ? lvl.killY : -20) || !isFinite(p.y) || b.downT > 6) {
+      if (manual || p.y < (lvl.killAt ? lvl.killAt(p.x, p.z) : lvl.killY != null ? lvl.killY : -20) || !isFinite(p.y) || b.downT > 6) {
         b.downT = 0;
         if (b.fallCp !== b.lastCp) { b.fallCp = b.lastCp; b.fallN = 0; }
         if (++b.fallN > 3) { for (var nc = b.lastCp + 1; nc < cps.length; nc++) if (!cps[nc].wp && cps[nc] !== lvl.finish) { b.lastCp = nc; b.respawn = { x: cps[nc].x, y: cps[nc].y - cps[nc].h / 2, z: cps[nc].z, yaw: cps[nc].yaw || 0 }; break; } b.fallN = 0; }
@@ -12598,6 +12606,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     ['ZQSD / WASD / flèches', 'Se déplacer'],
     ['Souris', 'Caméra (clique sur le jeu pour la verrouiller)'],
     ['Espace', 'Sauter (maintiens pour sauter plus haut)'],
+    ['E / C', 'Pouvoir / POUVOIR DE DIEU (2 pouvoirs différents)'],
     ['Clic gauche / F', 'Coup de poing'],
     ['Clic droit / G (maintenir)', 'Attraper — relâche pour lancer'],
     ['G + avancer contre un mur', 'Escalader (rebords jusqu\'à 2,4 m, échelles)'],
@@ -12611,7 +12620,10 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     muscle: { name: 'Hyper musclé', icon: '', dur: 8 },
     bouclier: { name: 'Bouclier', icon: '◆', dur: 6 },
     onde: { name: 'Onde de choc', icon: '', dur: 0 },
-    meteore: { name: 'Météorite', icon: '', dur: 0 }
+    meteore: { name: 'Météorite', icon: '', dur: 0 },
+    orbes: { name: 'Boules d\'énergie', icon: 'o', dur: 0 },
+    eclair: { name: 'Foudre', icon: '/', dur: 0 },
+    pluie: { name: 'Pluie de météores', icon: '*', dur: 0 }
   };
   var POWER_KEYS = Object.keys(POWERS);
   var PICK_RESPAWN = 8; // s
@@ -12668,6 +12680,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       if (e.code === 'KeyF') pressEdge('punch');
       if (e.code === 'KeyG') pressEdge('heavy');
       if (e.code === 'KeyE') pressEdge('power');
+      if (e.code === 'KeyC') pressEdge('god');
       if (e.code === 'KeyR') pressEdge('reset');
       if (e.code === 'KeyA' || e.code === 'ArrowLeft') sideTap = { s: 1, t: performance.now() };
       if (e.code === 'KeyD' || e.code === 'ArrowRight') sideTap = { s: -1, t: performance.now() };
@@ -13061,6 +13074,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       case 'rvote': case 'rgo': if (window.Finale) Finale.onNet(from, m); break;
       case 'puz': if (from !== Net.id) applyPuz(m); break;
       case 'meteor': if (R && R.mode === 'race') spawnMeteor(from, m); break;
+      case 'god': if (R && R.mode === 'race') spawnGod(from, m); break;
       case 'newpartie': game.totals = {}; game.partieOver = null; break;
       case 'lvl': if (from !== Net.id) { game.levelIdx = m.i | 0; renderLobby(); } break;
       case 'start': startRace(m); break;
@@ -13799,10 +13813,103 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   function flashNote(txt) { $('active').textContent = txt; noteTimer = 1.2; }
   function updatePowerHud() {
     var R = game.race;
-    var p = R && R.power;
+    var p = R && R.power, p2 = R && R.power2, g = R && godOf(p, p2);
     $('pslot').className = 'slot' + (p ? ' full' : '');
     $('pslot').textContent = p ? POWERS[p].icon : '';
-    $('pname').textContent = p ? POWERS[p].name + ' (E)' : '';
+    $('pslot2').className = 'slot' + (p2 ? ' full' : '') + (g ? ' god' : '');
+    $('pslot2').textContent = p2 ? POWERS[p2].icon : '';
+    $('pname').innerHTML = p ? esc(POWERS[p].name) + ' (E)' + (p2 ? ' · ' + esc(POWERS[p2].name) : '') + (g ? '<br><b class="godtxt">POUVOIR DE DIEU : ' + GODS[g].name + ' (C)</b>' : '') : '';
+  }
+  // ---------------- POUVOIRS DE DIEU: hold two different power-ups, press C, both are consumed ----------------
+  var GODS = { lance: { name: 'LANCE DE FOUDRE', c: 0xfff27a }, roche: { name: 'LAMES DE ROCHE', c: 0xb08a5a }, vent: { name: 'BOURRASQUE DIVINE', c: 0x3aff7a }, poing: { name: 'GIGA POING', c: 0xff4f3a } };
+  function godOf(a, b) { if (!a || !b || a === b) return null; var k = [a, b].sort().join('+'), h = 0; for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return ['lance', 'roche', 'vent', 'poing'][h % 4]; }
+  function impactFrame(strong) { // anime impact frame: inverted, crushed contrast, then a white flash
+    var c = renderer.domElement; c.style.filter = 'invert(1) grayscale(1) contrast(6)'; game.hitStop = performance.now() + (strong ? 190 : 120);
+    setTimeout(function () { c.style.filter = 'brightness(2.2) contrast(1.4)'; }, strong ? 70 : 50); setTimeout(function () { c.style.filter = ''; }, strong ? 150 : 100);
+  }
+  window.__giveGod = function (a, b) { var R = game.race; R.power = a; R.power2 = b; updatePowerHud(); return godOf(a, b); };
+  function useGod() {
+    var R = game.race; if (!R || R.mode !== 'race' || R.rig.knocked > 0) return;
+    var g = godOf(R.power, R.power2); if (!g) { if (R.power && R.power2) flashNote('Il faut 2 pouvoirs DIFFÉRENTS'); return; }
+    R.power = null; R.power2 = null; updatePowerHud();
+    var p = R.rig.position(), m = { type: 'god', k: g, x: p.x, y: p.y, z: p.z, yaw: camYaw + Math.PI, at: raceTime() + 0.35, pr: routeProgress(p) };
+    Net.send(m); spawnGod(Net.id, m);
+  }
+  function routePt(u) { var R = game.race, rt = R.lvl.route || []; var i = Math.max(0, Math.min(rt.length - 2, Math.floor(u))), f = Math.max(0, Math.min(1, u - i)), a = rt[i], b = rt[i + 1] || a; return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f - 2, z: a.z + (b.z - a.z) * f }; }
+  function godHitAll(from, x, y, z, r, fn) { // fn(dx,dz,d) -> impulse; local rig + (host) bots
+    var R = game.race, hit = false;
+    function tryRig(rg, isMe) { if (!rg) return; var q = rg.position(), dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz); if (d < r && Math.abs(q.y - y) < 5) { var v = fn(dx, dz, d); rg.applyHit(isMe ? v : new CANNON.Vec3(v.x, v.y, v.z), 3); hit = true; if (isMe) { impactFrame(true); R.shake = 0.9; flashNote(GODS[R._godK || 'lance'].name + ' !!'); sfx('knock'); } } }
+    if (from !== Net.id && !R.rig.mods.shield && !(R._godHitT > raceTime())) { var w0 = hit; tryRig(R.rig, true); if (hit) R._godHitT = raceTime() + 1.2; hit = hit || w0; }
+    if ((game.solo || Net.isHost) && R.botsInit && window.Bots) Bots.list().forEach(function (b) { if (b.id !== from && !(b._godHit > raceTime())) { var was = hit; hit = false; tryRig(b.rig, false); if (hit) b._godHit = raceTime() + 1.2; hit = hit || was; } });
+    return hit;
+  }
+  function spawnGod(from, m) {
+    var R = game.race; if (!R) return;
+    var G = GODS[m.k]; if (!G) return;
+    R.gods = R.gods || []; R._godK = m.k;
+    $('center').textContent = 'POUVOIR DE DIEU : ' + G.name; setTimeout(function () { if ($('center').textContent.indexOf('POUVOIR') === 0) $('center').textContent = ''; }, 1500);
+    sfx('airhorn'); sfx('riser'); R.shake = Math.max(R.shake || 0, 0.5); impactFrame(false);
+    // activation: anime cut-in band + a light pillar and spinning rings around the caster
+    var cut = $('godCut'); cut.innerHTML = '<span>' + esc(R.names[from] || '') + '</span><b>' + G.name + '</b>'; cut.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); cut.classList.remove('on'); void cut.offsetWidth; cut.classList.add('on');
+    var pil = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.6, 40, 16, 1, true), new THREE.MeshBasicMaterial({ color: G.c, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    pil.position.set(m.x, m.y + 19, m.z); R.ctx.scene.add(pil);
+    var rgs = [0, 1, 2].map(function (i) { var r = new THREE.Mesh(new THREE.TorusGeometry(1.4 + i * 0.5, 0.08, 6, 30), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffffff : G.c, transparent: true, opacity: 0.9, depthWrite: false })); r.rotation.x = Math.PI / 2; R.ctx.scene.add(r); return r; });
+    var t0a = performance.now(); (function anim() { var k = (performance.now() - t0a) / 900; if (k >= 1 || !game.race) { R.ctx.scene.remove(pil); rgs.forEach(function (r) { R.ctx.scene.remove(r); r.geometry.dispose(); }); pil.geometry.dispose(); return; }
+      pil.material.opacity = 0.5 * (1 - k); pil.scale.set(1 + k * 1.5, 1, 1 + k * 1.5);
+      rgs.forEach(function (r, i) { r.position.set(m.x, m.y - 0.8 + k * (2.5 + i), m.z); r.rotation.z = k * 12 * (i % 2 ? -1 : 1); r.material.opacity = 0.9 * (1 - k); r.scale.setScalar(1 + k * (1 + i)); });
+      if (Math.random() < 0.7) part({ x: m.x + (Math.random() - 0.5) * 2, y: m.y - 0.5, z: m.z + (Math.random() - 0.5) * 2 }, G.c, 0.5, 0.8, { x: 0, y: 8, z: 0 });
+      requestAnimationFrame(anim); })();
+    if (from === Net.id && R.rig.addVel) R.rig.addVel(new CANNON.Vec3(0, 7, 0));
+    var o = { k: m.k, m: m, from: from, t0: raceTime(), meshes: [], hitIds: {} };
+    function add(mesh) { R.ctx.scene.add(mesh); o.meshes.push(mesh); return mesh; }
+    var mat = function (c, op) { return new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op == null ? 0.9 : op, depthWrite: false }); };
+    if (m.k === 'lance') { o.spear = add(new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.05, 7, 8), mat(0xffffff, 1))); o.glow = add(glowSprite(0xfff27a, 9)); }
+    if (m.k === 'vent') { o.rings = []; for (var i = 0; i < 6; i++) o.rings.push(add(new THREE.Mesh(new THREE.TorusGeometry(3 + i * 0.6, 0.25, 6, 28), mat(0x3aff7a, 0.55)))); }
+    if (m.k === 'poing') { var fist = new THREE.Group(), fm = new THREE.MeshLambertMaterial({ color: 0xffd0a8, emissive: 0xff4f3a, emissiveIntensity: 0.35 });
+      var palm = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.6, 3.4), fm); fist.add(palm); for (var f = 0; f < 4; f++) { var fg = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.1, 1.4), fm); fg.position.set(-1.5 + f * 1.0, 0.6, 2.2); fist.add(fg); }
+      var th = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 2), fm); th.position.set(-2.4, -0.8, 1); fist.add(th); var cuff = new THREE.Mesh(new THREE.BoxGeometry(4.6, 4, 1), new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0xffa000, emissiveIntensity: 0.5 })); cuff.position.z = -2.2; fist.add(cuff);
+      o.fist = add(fist); o.glow = add(glowSprite(0xff4f3a, 10)); }
+    if (m.k === 'roche') o.spikes = [];
+    R.gods.push(o);
+  }
+  function updateGods(dt, t) {
+    var R = game.race; if (!R || !R.gods || !R.gods.length) return;
+    for (var gi = R.gods.length - 1; gi >= 0; gi--) {
+      var o = R.gods[gi], m = o.m, e = t - m.at, done = false;
+      if (e < 0) continue;
+      if (o.k === 'lance') { // flies along the route ahead, across the whole map
+        var u = m.pr + e * 3.2, p = routePt(u), p2 = routePt(u + 0.15), yy = p.y + 1.6;
+        o.spear.position.set(p.x, yy, p.z); o.spear.lookAt(p2.x, yy, p2.z); o.spear.rotateX(Math.PI / 2); o.glow.position.copy(o.spear.position);
+        for (var q = 0; q < 3; q++) part({ x: p.x, y: yy, z: p.z }, q ? 0xfff27a : 0xffffff, 0.9, 0.5, { x: (Math.random() - 0.5) * 6, y: (Math.random() - 0.5) * 6, z: (Math.random() - 0.5) * 6 });
+        if (godHitAll(o.from, p.x, yy - 1, p.z, 2.6, function (dx, dz, d) { var i = 1 / Math.max(d, 0.4); return { x: dx * i * 10, y: 16, z: dz * i * 10 }; })) { sfx('boom'); }
+        if (u >= (R.lvl.route || []).length - 1.2 || e > 9) done = true;
+      } else if (o.k === 'roche') { // blades of rock burst out of the ground, row by row, ahead of the caster
+        var rows = Math.min(28, Math.floor(e * 14));
+        while (o.spikes.length < rows) { var j = o.spikes.length, pr = routePt(m.pr + 0.3 + j * 0.12), pn = routePt(m.pr + 0.4 + j * 0.12), ax = pn.z - pr.z, az = -(pn.x - pr.x), al = Math.hypot(ax, az) || 1;
+          for (var s2 = -1; s2 <= 1; s2++) { var sx = pr.x + ax / al * s2 * 2.8 + (Math.random() - 0.5), sz = pr.z + az / al * s2 * 2.8 + (Math.random() - 0.5), h = 3 + Math.random() * 2.5;
+            var sp = new THREE.Mesh(new THREE.ConeGeometry(0.9, h, 5), new THREE.MeshLambertMaterial({ color: 0x8a6a4a, emissive: 0x402010, flatShading: true })); sp.position.set(sx, pr.y - h / 2, sz); sp.rotation.set((Math.random() - 0.5) * 0.5, Math.random() * 3, (Math.random() - 0.5) * 0.5); sp.userData = { y1: pr.y + h / 2 - 0.3, t: t }; R.ctx.scene.add(sp); o.meshes.push(sp); }
+          if (j % 3 === 0) { R.shake = Math.max(R.shake || 0, 0.25); sfx('knock'); if (j === 0) impactFrame(false); }
+          godHitAll(o.from, pr.x, pr.y, pr.z, 4.4, function () { return { x: (Math.random() - 0.5) * 6, y: 19, z: (Math.random() - 0.5) * 6 }; });
+          o.spikes.push(j); }
+        o.meshes.forEach(function (sp) { if (sp.userData.y1 != null) { var k2 = Math.min(1, (t - sp.userData.t) / 0.12); sp.position.y += (sp.userData.y1 - sp.position.y) * k2; } });
+        if (e > 4.5) done = true;
+      } else if (o.k === 'vent') { // a huge green gust rolls along the route and throws everyone sideways
+        var u3 = m.pr + e * 1.6, c3 = routePt(u3), n3 = routePt(u3 + 0.2);
+        o.rings.forEach(function (rg, i) { var b3 = routePt(u3 - i * 0.06); rg.position.set(b3.x, b3.y + 2.5, b3.z); rg.lookAt(n3.x, b3.y + 2.5, n3.z); rg.rotation.z = t * (4 + i); rg.material.opacity = 0.55 * (1 - i / 7); });
+        for (var q3 = 0; q3 < 4; q3++) part({ x: c3.x + (Math.random() - 0.5) * 8, y: c3.y + Math.random() * 5, z: c3.z + (Math.random() - 0.5) * 8 }, 0x3aff7a, 0.6, 0.6, { x: (Math.random() - 0.5) * 12, y: 2, z: (Math.random() - 0.5) * 12 });
+        var sxv = n3.z - c3.z, szv = -(n3.x - c3.x), sl = Math.hypot(sxv, szv) || 1;
+        godHitAll(o.from, c3.x, c3.y, c3.z, 5.5, function () { var sd = Math.random() < 0.5 ? -1 : 1; return { x: sxv / sl * sd * 15, y: 10, z: szv / sl * sd * 15 }; });
+        if (e > 6) done = true;
+      } else if (o.k === 'poing') { // a giant fist that advances in front of the caster
+        var dist = Math.min(30, e * 22), dx4 = Math.sin(m.yaw), dz4 = Math.cos(m.yaw), fx = m.x + dx4 * (3 + dist), fz = m.z + dz4 * (3 + dist), fy = m.y + 1.2;
+        o.fist.position.set(fx, fy, fz); o.fist.rotation.y = m.yaw; o.glow.position.set(fx, fy, fz);
+        if (Math.random() < 0.9) part({ x: fx, y: fy, z: fz }, 0xff4f3a, 1.2, 0.5, { x: -dx4 * 10, y: 1, z: -dz4 * 10 });
+        if (godHitAll(o.from, fx, fy - 1, fz, 4.2, function () { return { x: dx4 * 24, y: 11, z: dz4 * 24 }; })) sfx('boom');
+        if (e > 1.6) { var f2 = Math.max(0, 1 - (e - 1.6) / 0.4); o.fist.scale.setScalar(f2 + 0.01); }
+        if (e > 2) done = true;
+      }
+      if (done) { o.meshes.forEach(function (x) { R.ctx.scene.remove(x); if (x.geometry) x.geometry.dispose(); }); R.gods.splice(gi, 1); }
+    }
   }
   function raceTime() { var R = game.race; return R ? (Net.now() - R.startAt) / 1000 : 0; }
 
@@ -13902,11 +14009,21 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   }
   function usePower() {
     var R = game.race; if (!R || !R.power || R.rig.knocked > 0 || R.mode === 'ring' || R.ondeT > 0) return;
-    var p = R.power; R.power = null; updatePowerHud();
+    var p = R.power; R.power = R.power2 || null; R.power2 = null; updatePowerHud();
     var t = raceTime();
     sfx('power');
     Net.send({ type: 'fx', pow: p });
     spawnPop(R.rig.headPosition(), 0xffd23f);
+    if (p === 'orbes' || p === 'eclair' || p === 'pluie') {
+      var ahead = racersAhead();
+      if (!ahead.length) { flashNote('Personne devant… ça part dans le vide'); return; }
+      var evs = [];
+      if (p === 'orbes') ahead.slice(0, 3).forEach(function (id, i) { evs.push({ type: 'meteor', to: id, at: t + 1.8 + i * 0.45, style: 'orb' }); });
+      if (p === 'eclair') ahead.forEach(function (id, i) { evs.push({ type: 'meteor', to: id, at: t + 1.5 + i * 0.15, style: 'bolt' }); });
+      if (p === 'pluie') for (var pi = 0; pi < 6; pi++) evs.push({ type: 'meteor', to: ahead[0], at: t + 2.2 + pi * 0.4, style: 'rock', off: [(Math.random() - 0.5) * 12, (Math.random() - 0.3) * 14] });
+      evs.forEach(function (mm) { Net.send(mm); spawnMeteor(Net.id, mm); });
+      flashNote(POWERS[p].name + ' !'); return;
+    }
     if (p === 'meteore') {
       var tgt = leaderId(true);
       if (!tgt) { flashNote('Personne devant… la météorite se perd'); return; }
@@ -14698,19 +14815,31 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     });
     return best;
   }
+  // racers still running ahead of me (players and bots), leader first
+  function racersAhead() {
+    var R = game.race; if (!R) return [];
+    var ids = [Net.id].concat(Object.keys(R.remotes)); if (R.botsInit && window.Bots) Bots.list().forEach(function (b) { ids.push(b.id); });
+    var mine = routeProgress(R.rig.position()), out = [];
+    ids.forEach(function (id) { if (id === Net.id || (R.finishTimes && R.finishTimes[id] != null)) return; var rg = rigOf(id); if (!rg) return; var pr = routeProgress(rg.position()); if (pr > mine - 0.3) out.push({ id: id, p: pr }); });
+    return out.sort(function (a, b) { return b.p - a.p; }).map(function (o) { return o.id; });
+  }
   function spawnMeteor(from, m) {
     var R = game.race; if (!R) return;
-    var rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1.3, 0), new THREE.MeshLambertMaterial({ color: 0x5a3a2a, emissive: 0xff4a10, emissiveIntensity: 0.7 }));
-    var glow = glowSprite(0xff7a20, 6);
+    var st = m.style || 'rock', col = st === 'orb' ? 0x3ae8ff : st === 'bolt' ? 0xfff27a : 0xff4a10;
+    var rock = new THREE.Mesh(st === 'orb' ? new THREE.SphereGeometry(0.9, 18, 12) : st === 'bolt' ? new THREE.CylinderGeometry(0.12, 0.35, 60, 6) : new THREE.IcosahedronGeometry(st === 'rock' && m.off ? 0.9 : 1.3, 0),
+      st === 'rock' ? new THREE.MeshLambertMaterial({ color: 0x5a3a2a, emissive: 0xff4a10, emissiveIntensity: 0.7 }) : new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: st === 'bolt' ? 0 : 0.9 }));
+    var glow = glowSprite(st === 'orb' ? 0x3ae8ff : st === 'bolt' ? 0xfff6b0 : 0xff7a20, st === 'orb' ? 5 : 6);
     var mark = new THREE.Mesh(new THREE.RingGeometry(2.5, 3.1, 32), new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
     mark.rotation.x = -Math.PI / 2;
     [rock, glow, mark].forEach(function (o) { R.ctx.scene.add(o); });
-    R.meteors.push({ to: m.to, at: m.at, t0: raceTime(), rock: rock, glow: glow, mark: mark, lock: null, from: from });
-    sfx('power');
+    R.meteors.push({ to: m.to, at: m.at, t0: raceTime(), rock: rock, glow: glow, mark: mark, lock: null, from: from, st: st, off: m.off || null });
+    if (st !== 'rock' || !m.off) sfx('power');
+    if (st !== 'rock' || m.off) { if (m.to === Net.id) { toast(esc(R.names[from] || '?') + (st === 'orb' ? ' t\'envoie une BOULE D\'ÉNERGIE ! Écarte-toi !' : st === 'bolt' ? ' appelle la FOUDRE ! Bouge !' : ' fait pleuvoir des MÉTÉORES !')); R.shake = 0.2; } return; }
     if (m.to === Net.id) { toast('' + esc(R.names[from] || '?') + ' t\'envoie une MÉTÉORITE ! Bouge !'); R.shake = 0.2; }
     else toast('Météorite sur ' + esc(R.names[m.to] || '?') + ' !');
   }
   window.__meteorSelf = function () { spawnMeteor(Net.id, { to: Net.id, at: raceTime() + 2.6 }); };
+  var LH = { flash: function (t) { flashNote(t); }, center: function (t) { $('center').textContent = t; }, toast: function (h) { toast(h); }, sfx: function (k) { sfx(k); }, shake: function (v) { var R = game.race; if (R) R.shake = Math.max(R.shake || 0, v); }, part: function (p, c, s, l, v) { part(p, c, s, l, v); } };
   function updateMeteors(dt, t) {
     var R = game.race;
     for (var i = R.meteors.length - 1; i >= 0; i--) {
@@ -14721,12 +14850,14 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
         var q = rg.position();
         if (M.prev) { var vx = (q.x - M.prev.x) / Math.max(dt, 1e-3), vz = (q.z - M.prev.z) / Math.max(dt, 1e-3); M.vx = (M.vx || 0) * 0.8 + vx * 0.2; M.vz = (M.vz || 0) * 0.8 + vz * 0.2; }
         M.prev = { x: q.x, z: q.z };
-        M.lock = { x: q.x + (M.vx || 0) * 0.65, y: q.y - 0.9, z: q.z + (M.vz || 0) * 0.65 };
+        M.lock = { x: q.x + (M.vx || 0) * 0.65 + (M.off ? M.off[0] : 0), y: q.y - 0.9, z: q.z + (M.vz || 0) * 0.65 + (M.off ? M.off[1] : 0) };
       } else if (!M.locked && M.lock) { M.locked = true; M.mark.material.color.setHex(0xffffff); if (M.to === Net.id) flashNote('ÉCARTE-TOI SUR LE CÔTÉ !'); }
       var L = M.lock; if (!L) { left = -1; L = { x: 0, y: 0, z: 0 }; }
       var k = Math.max(0, Math.min(1, 1 - left / Math.max(0.1, M.at - M.t0)));
       var h = 70 * (1 - k * k), sx = 30 * (1 - k);
-      M.rock.position.set(L.x + sx, L.y + 1.3 + h, L.z - sx * 0.5); M.rock.rotation.x += dt * 4; M.rock.rotation.y += dt * 3;
+      if (M.st === 'orb') M.rock.position.set(L.x + sx * 0.6 + Math.sin(t * 9) * 0.8 * (1 - k), L.y + 1.3 + h * 0.4, L.z - sx * 0.3 + Math.cos(t * 9) * 0.8 * (1 - k));
+      else if (M.st === 'bolt') { M.rock.position.set(L.x, L.y + 30, L.z); M.rock.material.opacity = left < 0.12 ? 1 : 0; }
+      else { M.rock.position.set(L.x + sx, L.y + 1.3 + h, L.z - sx * 0.5); M.rock.rotation.x += dt * 4; M.rock.rotation.y += dt * 3; }
       M.glow.position.copy(M.rock.position);
       M.mark.position.set(L.x, L.y + 0.08, L.z); var ms = 0.6 + 0.4 * k; M.mark.scale.set(ms, ms, ms); M.mark.material.opacity = 0.4 + 0.4 * Math.abs(Math.sin(t * (6 + 14 * k)));
       if (Math.random() < 0.8) part({ x: M.rock.position.x, y: M.rock.position.y, z: M.rock.position.z }, Math.random() < 0.5 ? 0xff6a13 : 0xffd23f, 2.2, 0.6, { x: 0, y: 2, z: 0 });
@@ -14738,10 +14869,13 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
         for (var j = 0; j < 30; j++) { var a = Math.random() * Math.PI * 2, sp = 6 + Math.random() * 10; part({ x: L.x, y: L.y + 0.5, z: L.z }, j % 3 ? 0xff6a13 : 0x553322, 1.2, 0.9, { x: Math.cos(a) * sp, y: 4 + Math.random() * 8, z: Math.sin(a) * sp }); }
         var me = R.rig.position(), dx = me.x - L.x, dz = me.z - L.z, d = Math.sqrt(dx * dx + dz * dz);
         R.shake = Math.max(R.shake || 0, d < 25 ? 0.7 : 0.2);
-        if (d < 3.1 && Math.abs(me.y - L.y) < 4 && !R.rig.mods.shield) {
+        var RAD = M.st === 'orb' ? 2.7 : M.st === 'bolt' ? 2.2 : M.off ? 2.6 : 3.1, PW = M.st === 'bolt' ? 0.45 : M.st === 'orb' || M.off ? 0.75 : 1;
+        if (M.st === 'bolt') { var bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.4, 60, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); bolt.position.set(L.x, L.y + 30, L.z); R.ctx.scene.add(bolt); setTimeout(function () { R.ctx.scene.remove(bolt); bolt.geometry.dispose(); }, 140); sfx('boom'); }
+        if ((game.solo || Net.isHost) && R.botsInit && window.Bots) Bots.list().forEach(function (b) { var bp = b.rig.position(), bx = bp.x - L.x, bz = bp.z - L.z, bd = Math.hypot(bx, bz); if (bd < RAD && Math.abs(bp.y - L.y) < 4) { var bi = 1 / Math.max(bd, 0.4); b.rig.applyHit(new CANNON.Vec3(bx * bi * 9 * PW, 13 * PW, bz * bi * 9 * PW), 2.6 * PW); } });
+        if (d < RAD && Math.abs(me.y - L.y) < 4 && !R.rig.mods.shield) {
           var inv = 1 / Math.max(d, 0.4);
-          R.rig.applyHit({ x: dx * inv * 9, y: 13, z: dz * inv * 9 }, 2.6);
-          flashNote('ÉCRASÉ PAR UNE MÉTÉORITE !'); sfx('knock');
+          R.rig.applyHit({ x: dx * inv * 9 * PW, y: 13 * PW, z: dz * inv * 9 * PW }, 2.6 * PW);
+          flashNote(M.st === 'orb' ? 'BOULE D\'ÉNERGIE EN PLEINE FACE !' : M.st === 'bolt' ? 'FOUDROYÉ !' : 'ÉCRASÉ PAR UNE MÉTÉORITE !'); sfx('knock');
           rev('hit', { a: M.from, b: Net.id, kind: 'boom' });
         }
       }
@@ -15149,11 +15283,12 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     if (sbx && Sandbox.driving()) { Sandbox.drive({ f: (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), s: (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0), b: !!keys.Space }); inp = { moveX: 0, moveZ: 0 }; edges.punch = false; }
     else if (sbx && R.rig && ((raceTime() * 2) | 0) !== R._carHint) { R._carHint = (raceTime() * 2) | 0; if (Sandbox.carNear(R.rig.position())) flashNote('E : conduire la voiture'); }
     if (edges.power && !preStart) { if (R.mode === 'zones') Zones.relais(); else usePower(); }
+    if (edges.god) { edges.god = false; if (!preStart) useGod(); }
     if (edges.punch && R.mode === 'zones' && !preStart && !R.grabbedBy) Zones.onLocalPunch();
     if (edges.reset && !preStart && !R.finished && R.mode === 'race') respawnAt(R, R.respawn);
     if (edges.reset && !preStart && R.mode === 'zones') Zones.superGo();
     if (R.mode === 'race') { updateWtf(t, frameDt); updatePuzzle(frameDt, t); }
-    updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updateWingsFx(frameDt, t);
+    updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updateGods(frameDt, raceTime()); updateWingsFx(frameDt, t); if (R.lvl.onFrame) { try { R.lvl.onFrame(R, frameDt, raceTime(), camera, LH); } catch (e) { console.error(e); R.lvl.onFrame = null; } }
     if (R.mode === 'race' && !preStart && (inp.jump || inp.punch)) beatAction();
     var pendJump = inp.jump, pendPunch = inp.punch;
     edges = {};
@@ -15278,7 +15413,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       setTimeout(function () { if (game.race === R && R.running) $('center').textContent = ''; }, 2500);
       if (Net.isHost || game.solo) hostCheckEnd();
     }
-    if (pos.y < (R.lvl.killY != null ? R.lvl.killY : -20) || !isFinite(pos.y)) {
+    if (pos.y < (R.lvl.killAt ? R.lvl.killAt(pos.x, pos.z) : R.lvl.killY != null ? R.lvl.killY : -20) || !isFinite(pos.y)) {
       rev('fall', { id: Net.id });
       respawnAt(R, R.respawn); toast('Plouf !'); sfx('knock');
     }
@@ -15293,18 +15428,20 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       if (!avail) return;
       pk.mesh.rotation.y = ts * 2; pk.mesh.rotation.x = Math.sin(ts * 1.3) * 0.3;
       pk.mesh.position.y = pk.y + Math.sin(ts * 3 + pk.i) * 0.15;
-      if (!R.power && t > 0) {
+      if ((!R.power || !R.power2) && t > 0) {
         var c = R.rig.chestPosition(), dx = c.x - pk.x, dy = c.y - pk.y, dz = c.z - pk.z;
         var pp = R.rig.position(), ex = pp.x - pk.x, ey = pp.y - pk.y, ez = pp.z - pk.z;
         if (dx * dx + dy * dy + dz * dz < 1.3 * 1.3 || ex * ex + ey * ey + ez * ez < 1.3 * 1.3) {
           pk.availableAt = t + PICK_RESPAWN;
           Net.send({ type: 'pick', i: pk.i, t: t });
           // weighted: fewer shockwaves in solo (nobody to hit)
-          var pool = game.solo ? ['turbo', 'turbo', 'saut', 'saut', 'bouclier', 'muscle'] : ['turbo', 'turbo', 'saut', 'muscle', 'muscle', 'bouclier', 'onde', 'onde'];
-          R.power = pool[(Math.random() * pool.length) | 0];
-          if (!game.solo && Math.random() < 0.12 && leaderId(false) !== Net.id) R.power = 'meteore';
+          var pool = game.solo ? ['turbo', 'turbo', 'saut', 'saut', 'bouclier', 'muscle', 'orbes', 'eclair', 'pluie'] : ['turbo', 'turbo', 'saut', 'muscle', 'bouclier', 'onde', 'onde', 'orbes', 'orbes', 'eclair', 'pluie'];
+          var got = pool[(Math.random() * pool.length) | 0];
+          if (!game.solo && Math.random() < 0.12 && leaderId(false) !== Net.id) got = 'meteore';
+          if (R.power && got === R.power) got = pool[(pool.indexOf(got) + 1 + ((Math.random() * (pool.length - 1)) | 0)) % pool.length]; // a 2nd one is always different
+          if (!R.power) R.power = got; else R.power2 = got;
           updatePowerHud(); sfx('pick'); spawnPop(pk, 0xffd23f);
-          toast(POWERS[R.power].name + ' ! (E)');
+          toast(POWERS[got].name + ' !' + (R.power2 ? ' POUVOIR DE DIEU prêt (C) — si tu utilises E avant, c\'est perdu' : ' (E)'));
         }
       }
     });
@@ -15353,7 +15490,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
         damageMe(10); flashNote('Hors du ring ! -10');
       }
     }
-    if (pos.y < (L.killY != null ? L.killY : -20) || !isFinite(pos.y)) {
+    if (pos.y < (L.killAt ? L.killAt(pos.x, pos.z) : L.killY != null ? L.killY : -20) || !isFinite(pos.y)) {
       if (fighter) R.rig.respawn({ x: L.center.x, y: L.center.y + 0.1, z: L.center.z }, 0);
       else respawnAt(R, R.respawn);
     }
@@ -15441,7 +15578,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var R = game.race;
     if (R && game.state === 'race' && raceTime() > 2) watchFps(dt);
     if (R && (game.state === 'race' || game.state === 'results')) {
-      if (game.state === 'race') stepRace(dt * (game.timeScale || 1));
+      if (game.state === 'race') stepRace(dt * (game.timeScale || 1) * (performance.now() < (game.hitStop || 0) ? 0.04 : 1));
       else { // keep remotes animating behind results
         Object.keys(R.remotes).forEach(function (id) { R.remotes[id].update(Net.now() - (Net.interpDelay || 110), dt, now / 1000, camera); });
       }

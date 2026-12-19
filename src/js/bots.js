@@ -246,7 +246,7 @@
       if (b.cpIdx !== b.gateSeen) { b.gateSeen = b.cpIdx; b.gateT = t; b.bestD = 1e9; }
       var ng = cps[b.cpIdx + 1] || lvl.finish, nd = Math.hypot(p.x - ng.x, p.z - ng.z); if (nd < (b.bestD || 1e9) - 2) { b.bestD = nd; b.gateT = t; } // still getting closer: not stuck
       var manual = t - b.gateT > 12; if (manual) b.gateT = t;
-      if (manual || p.y < (lvl.killY != null ? lvl.killY : -20) || !isFinite(p.y) || b.downT > 6) {
+      if (manual || p.y < (lvl.killAt ? lvl.killAt(p.x, p.z) : lvl.killY != null ? lvl.killY : -20) || !isFinite(p.y) || b.downT > 6) {
         b.downT = 0;
         if (b.fallCp !== b.lastCp) { b.fallCp = b.lastCp; b.fallN = 0; }
         if (++b.fallN > 3) { for (var nc = b.lastCp + 1; nc < cps.length; nc++) if (!cps[nc].wp && cps[nc] !== lvl.finish) { b.lastCp = nc; b.respawn = { x: cps[nc].x, y: cps[nc].y - cps[nc].h / 2, z: cps[nc].z, yaw: cps[nc].yaw || 0 }; break; } b.fallN = 0; }
