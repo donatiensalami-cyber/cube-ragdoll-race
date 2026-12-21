@@ -1469,6 +1469,7 @@
     function tryRig(rg, isMe) { if (!rg) return; var q = rg.position(), dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz); if (d < r && Math.abs(q.y - y) < 5) { var v = fn(dx, dz, d); v = { x: v.x * 1.3, y: v.y * 1.2, z: v.z * 1.3 }; rg.applyHit(isMe ? v : new CANNON.Vec3(v.x, v.y, v.z), 2.2); hit = true; if (isMe) { impactFrame(true); R.shake = 1.1; flashNote(GODS[R._godK || 'lance'].name + ' !! (revanche dans 2 s)'); sfx('knock'); R.revengeT = raceTime() + 4.7; } } }
     if (from !== Net.id && !R.rig.mods.shield && !(R._godHitT > raceTime())) { var w0 = hit; tryRig(R.rig, true); if (hit) R._godHitT = raceTime() + 4; hit = hit || w0; }
     if ((game.solo || Net.isHost) && R.botsInit && window.Bots) Bots.list().forEach(function (b) { if (b.id !== from && !(b._godHit > raceTime())) { var was = hit; hit = false; tryRig(b.rig, false); if (hit) b._godHit = raceTime() + 1.2; hit = hit || was; } });
+    if (window.Sandbox && Sandbox.mobs) Sandbox.mobs().forEach(function (mb) { var was = hit; hit = false; tryRig(mb.rig, false); if (hit) Sandbox.hurtMob(mb, { x: 0, z: 0 }, 8); hit = hit || was; });
     return hit;
   }
   function spawnGod(from, m) {
@@ -3054,6 +3055,7 @@
     } else R.sjStart = 0;
     var inp = { moveX: mx, moveZ: mz, jump: !!edges.jump, jumpHeld: !!keys.Space, punch: !!edges.punch, grab: !!(keys.KeyV || mouseGrab) };
     if (game.race) game.race.inpJumpHeld = inp.jumpHeld;
+    R.rig.aimYaw = R.rig && !R.charge && !powOn('oiseau') && !(R.lvl && R.lvl.sandbox && window.Sandbox && Sandbox.driving && Sandbox.driving()) ? camYaw + Math.PI : null; // the body faces where the camera looks; strafing leans it
     if (R.mode === 'ring') inp.grab = false;
     if (fightMe) {
       // hold away from the opponent = guard (slower); stunned = no control
