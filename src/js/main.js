@@ -746,13 +746,17 @@
     });
 
     // checkpoint markers (flags) + pickups
+    var cpTex = makeCpTexture(), cpGeo = new THREE.PlaneGeometry(2.4, 1.3, 10, 1);
     (lvl.checkpoints || []).forEach(function (c) {
-      var pole = new THREE.Mesh(new THREE.BoxGeometry(0.15, 3, 0.15), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+      var pole = new THREE.Mesh(new THREE.BoxGeometry(0.16, 4.6, 0.16), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+      var cy = Math.cos(c.yaw || 0), sy = Math.sin(c.yaw || 0);
       [-1, 1].forEach(function (s) {
-        var pp = pole.clone(); pp.position.set(c.x + s * (c.w / 2), c.y - c.h / 2 + 1.5, c.z); ctx.scene.add(pp);
-        var fl = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.05), new THREE.MeshLambertMaterial({ color: 0x5ee35a }));
-        fl.position.set(c.x + s * (c.w / 2) - s * 0.4, c.y - c.h / 2 + 2.7, c.z); ctx.scene.add(fl);
-        c._flags = (c._flags || []).concat([fl]);
+        var px = c.x + s * (c.w / 2) * cy, pz = c.z - s * (c.w / 2) * sy, base = c.y - c.h / 2;
+        var pp = pole.clone(); pp.position.set(px, base + 2.3, pz); ctx.scene.add(pp);
+        var top = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0x553300 })); top.position.set(px, base + 4.65, pz); ctx.scene.add(top);
+        var fl = new THREE.Mesh(cpGeo.clone(), new THREE.MeshLambertMaterial({ map: cpTex, color: 0xffffff, side: THREE.DoubleSide, emissive: 0x222222 }));
+        var g = new THREE.Group(); g.position.set(px, base + 3.85, pz); g.rotation.y = (c.yaw || 0); fl.position.x = -s * 1.25; if (s > 0) fl.scale.x = 1; g.add(fl); ctx.scene.add(g);
+        fl.userData.wave = s; c._flags = (c._flags || []).concat([fl]);
       });
     });
     var pickGeo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
@@ -807,6 +811,16 @@
     $('rgA').classList.toggle('full', ra >= 100); $('rgB').classList.toggle('full', rb >= 100);
   }
 
+  function makeCpTexture() {
+    var cv = document.createElement('canvas'); cv.width = 512; cv.height = 280; var g = cv.getContext('2d');
+    var gr = g.createLinearGradient(0, 0, 512, 280); gr.addColorStop(0, '#2a1a6a'); gr.addColorStop(1, '#0a3a6a'); g.fillStyle = gr; g.fillRect(0, 0, 512, 280);
+    for (var i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#111111'; g.fillRect(i * 64, 0, 64, 18); g.fillStyle = i % 2 ? '#111111' : '#ffffff'; g.fillRect(i * 64, 262, 64, 18); }
+    var cols = ['#ff3a5a', '#ff9a1a', '#ffe23a', '#5aff6a', '#3ae0ff', '#7a6aff', '#ff4ad8'], n = 0;
+    function word(txt, y, size) { g.font = '900 ' + size + 'px Impact, Arial Black, sans-serif'; var w = g.measureText(txt).width, x = 256 - w / 2;
+      for (var k = 0; k < txt.length; k++) { var ch = txt[k], cw = g.measureText(ch).width; g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText(ch, x, y); g.fillStyle = cols[n++ % cols.length]; g.fillText(ch, x, y); x += cw; } }
+    g.textBaseline = 'middle'; word('COOL ASS', 92, 92); word('CHECKPOINT', 196, 82);
+    var t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+  }
   function makeQTexture() {
     var c = document.createElement('canvas'); c.width = c.height = 64;
     var g = c.getContext('2d');
@@ -2859,6 +2873,7 @@
       }
     });
     // checkpoint flags wave
+    (R.lvl.checkpoints || []).forEach(function (c) { (c._flags || []).forEach(function (f, j) { var pa = f.geometry.attributes.position; for (var vi = 0; vi < pa.count; vi++) { var x0 = pa.getX(vi), u = Math.abs(x0 - f.userData.wave * 1.2) / 2.4; pa.setZ(vi, Math.sin(ts * 5 + x0 * 2.2 + j) * 0.18 * u); } pa.needsUpdate = true; }); });
     // level hook
     if (R.sun) {
       var hp = R.rig.position();

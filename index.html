@@ -439,6 +439,9 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     sand: { size: 128, scale: 3, draw: function (g, S, r) { g.fillStyle = '#f6e2b0'; g.fillRect(0, 0, S, S); for (var i = 0; i < 900; i++) { var c = r(); g.fillStyle = c < 0.5 ? 'rgba(200,160,100,0.35)' : 'rgba(255,250,235,0.5)'; g.fillRect(r() * S, r() * S, 1 + (r() * 2 | 0), 1 + (r() * 2 | 0)); } g.strokeStyle = 'rgba(210,175,120,0.35)'; g.lineWidth = 2; for (var j = 0; j < 5; j++) { g.beginPath(); var y = r() * S; g.moveTo(0, y); g.bezierCurveTo(S * 0.3, y - 6, S * 0.6, y + 6, S, y); g.stroke(); } } },
     mcGrass: { size: 64, scale: 0, face: true, draw: function (g, S, r) { var P = 8; for (var y = 0; y < S; y += P) for (var x = 0; x < S; x += P) { var top = y < 16 || (y < 24 && r() < 0.5); var v = r(); g.fillStyle = top ? ['#5dbb3a', '#4fa830', '#6ccf48'][v * 3 | 0] : ['#8a5a32', '#7a4c28', '#9a6a3e'][v * 3 | 0]; g.fillRect(x, y, P, P); } } },
     mcSand: { size: 64, scale: 0, face: true, draw: function (g, S, r) { var P = 8; for (var y = 0; y < S; y += P) for (var x = 0; x < S; x += P) { g.fillStyle = ['#f2dca0', '#e8d08e', '#fae8b4'][r() * 3 | 0]; g.fillRect(x, y, P, P); } } },
+    mcSlime: { size: 64, scale: 0, face: true, draw: function (g, S, r) { var P = 8; for (var y = 0; y < S; y += P) for (var x = 0; x < S; x += P) { var edge = x < P || y < P || x >= S - P || y >= S - P; g.fillStyle = edge ? ['#5ad84a', '#4ac83a'][r() * 2 | 0] : ['#8af07a', '#9aff8a', '#7ae06a'][r() * 3 | 0]; g.fillRect(x, y, P, P); } g.fillStyle = '#3a9a2a'; g.fillRect(16, 16, 8, 8); g.fillRect(40, 16, 8, 8); g.fillRect(24, 40, 16, 8); } },
+    mcTnt: { size: 64, scale: 0, face: true, draw: function (g, S, r) { var P = 8; for (var y = 0; y < S; y += P) for (var x = 0; x < S; x += P) { g.fillStyle = ['#d8322a', '#c82a22', '#e83a30'][r() * 3 | 0]; g.fillRect(x, y, P, P); } g.fillStyle = '#f2f2f2'; g.fillRect(0, 22, S, 20); g.fillStyle = '#111'; g.font = 'bold 17px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TNT', S / 2, 33); } },
+    mcIce: { size: 64, scale: 0, face: true, draw: function (g, S, r) { var P = 8; for (var y = 0; y < S; y += P) for (var x = 0; x < S; x += P) { g.fillStyle = ['#a8d8ff', '#b8e4ff', '#98ccf8'][r() * 3 | 0]; g.fillRect(x, y, P, P); } g.fillStyle = 'rgba(255,255,255,0.7)'; g.fillRect(8, 8, 8, 24); g.fillRect(16, 8, 8, 8); } },
     mcWood: { size: 64, scale: 0, face: true, draw: function (g, S, r) { var P = 8; for (var y = 0; y < S; y += P) for (var x = 0; x < S; x += P) { g.fillStyle = (y / P) % 2 ? ['#b8844a', '#a8763e'][r() * 2 | 0] : ['#c8945a', '#d0a066'][r() * 2 | 0]; g.fillRect(x, y, P, P); } g.fillStyle = '#6a4424'; for (var k = 0; k < S; k += 16) g.fillRect(0, k + 15, S, 1); } },
     // party textures (classic mode): white bases tinted per piece
     fgTile: { size: 128, scale: 2.5, draw: function (g, S) { g.fillStyle = '#e4e8f0'; g.fillRect(0, 0, S, S); g.fillStyle = '#ffffff'; var r = 14, m = 5; g.beginPath(); g.moveTo(m + r, m); g.arcTo(S - m, m, S - m, S - m, r); g.arcTo(S - m, S - m, m, S - m, r); g.arcTo(m, S - m, m, m, r); g.arcTo(m, m, S - m, m, r); g.fill(); g.fillStyle = 'rgba(255,255,255,0.9)'; g.fillRect(m + 10, m + 8, S * 0.35, 6); } },
@@ -6174,7 +6177,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       hemiSky: 0xeaf6ff, hemiGround: 0xf2d8a0, hemiI: 0.5, sun: 0xfff2dc, sunI: 0.85, sunDir: [-0.4, 0.8, -0.45] });
     var c = new Course(k, { floor: { tex: 'planks', tint: PLANK }, base: { tex: 'sand', tint: 0xffffff, bottom: -3 }, fence: 'wood', truss: 0x8a5a2a, killY: -3 });
     c.x = 0; c.top = 0; c.startPen({ tex: 'planks', tint: PLANK, wallTex: 'planks', wallTint: 0xb07a40 });
-    var P = { x: 0, z: c.z, yaw: 0, y: 0, d: 0 }, pts = [], waterKill = [], tubeRects = [], holes = [], FX = { crabs: [], waves: [], geysers: [], planks: [], clams: [], currents: [], fish: [], tsu: null, spin: [] };
+    var P = { x: 0, z: c.z, yaw: 0, y: 0, d: 0 }, pts = [], waterKill = [], tubeRects = [], holes = [], FX = { zones: [], crabs: [], waves: [], geysers: [], planks: [], clams: [], currents: [], fish: [], tsu: null, spin: [] };
     for (var pz = -16; pz < c.z; pz += 2) pts.push({ x: 0, z: pz, y: 0, m: 'g', w: 16 });
 
     // ---------- helpers (local frame: +z forward) ----------
@@ -6212,11 +6215,12 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       for (var i = 0; i < n; i++) { P.yaw += d / 2; frame(); var len = L + w * ad + 0.3; k.solid([w, 1.2, len], [0, P.y - 0.6, L / 2], SAND, { tex: 'sand' }); k.footprint.push(k.tBox({ x: 0, z: L / 2, w: w, d: len })); rails(L / 2 - len / 2, L / 2 + len / 2, P.y, w);
         sample(L, 'g', P.y, P.y, w); if (i === (n >> 1)) wp(P.y, w); adv(L); P.yaw += d / 2; } }
     function straight(len, o) { o = o || {}; frame(); wp(P.y, o.w); if (o.planks) plankFloor(0, len, P.y, o.w); else sandFloor(0, len, P.y, o.w); rails(0, len, P.y, o.w); if (o.planks) rope(0, len, P.y, o.w); if (o.pad) k.boostPad(0, o.pad, P.y, 4, 3, 11); if (!o.bare) decoBeach(0, len, P.y); sample(len, 'g', P.y, P.y, o.w); adv(len); }
+    function zone(lx, lz, kind, r) { var w = k.tp(lx, lz); pts.push({ x: w[0], z: w[1], y: P.y, m: 'g', w: (r || 12) * 2 }); FX.zones.push({ x: w[0], z: w[1], y: P.y, yaw: P.yaw, kind: kind, r: r || 12 }); }
     function cp() { frame(); k.checkpoint(0, 1, P.y, W); }
     function sign(txt, col) { k.sign(0, P.y + 4.6, 2.5, txt, { w: 4, post: false, bg: col || '#ff7a1a' }); }
 
     // ======================= 1. LA PLAGE =======================
-    k.boostPad(0, 4, 0, 4, 3, 10);
+    k.boostPad(0, 4, 0, 4, 3, 10); frame(); zone(22, 12, 'walk', 11); zone(-21, 18, 'sun', 10);
     straight(20, { planks: true });
     turn(50, 38);
     // ======================= 2. DUNES, PALETTES ET PALMIERS =======================
@@ -6237,7 +6241,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     // ======================= 3. LES CRABES =======================
     cp(); sign('ATTENTION AUX CRABES', '#e8432a');
     (function () {
-      var y = P.y, L = 40, WW = 16; frame(); sandFloor(0, L, y, WW); rails(0, L, y, WW, 1.4); [-1, 1].forEach(function (s) { rockWall(0, L, y, s, 1.6, WW); }); sample(L, 'g', y, y, WW);
+      var y = P.y, L = 40, WW = 16; frame(); zone(-25, 20, 'castle', 11); sandFloor(0, L, y, WW); rails(0, L, y, WW, 1.4); [-1, 1].forEach(function (s) { rockWall(0, L, y, s, 1.6, WW); }); sample(L, 'g', y, y, WW);
       [[-4.5, 8], [4, 15], [-2, 23], [5, 31]].forEach(function (q) { k.solid([1.8, 1.4, 1.8], [q[0], y + 0.7, q[1]], 0xf2d290, { tex: 'sand' }); [-0.6, 0.6].forEach(function (d) { k.deco([0.5, 0.9, 0.5], [q[0] + d, y + 1.85, q[1] + d], 0xead088, { tex: 'sand' }); k.addGeo('far|', cone, [q[0] + d, y + 2.5, q[1] + d], null, [0.35, 0.5, 0.35], 0xd8b870); }); });
       var A = axes();
       for (var i = 0; i < 8; i++) {
@@ -6260,10 +6264,10 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       var y = P.y, L = 52, WW = 12; frame(); sandFloor(0, L, y, WW); k.deco([WW / 2, 0.03, L], [WW / 4, y + 0.01, L / 2], 0xd8b878, { kind: 'flat' });
       rockWall(0, L, y, -1, 2.4, WW); rails(0, L, y, WW, 1.4); sample(L, 'g', y, y, WW);
       var rocks = [[3.2, 9], [-1.2, 18], [3.4, 27], [0.6, 36], [3, 45]];
-      rocks.forEach(function (r) { k.solid([2.6, 2.2, 1.8], [r[0], y + 1.0, r[1]], 0x8a7a68, { tex: 'concrete' }); k.addGeo('far|', blob, [r[0], y + 1.9, r[1]], [0.3, 0.7, 0], [1.5, 0.8, 1.1], 0x7a6a58); });
+      rocks.forEach(function (r) { k.solid([2.6, 3.6, 1.8], [r[0], y + 1.7, r[1]], 0x8a7a68, { tex: 'concrete' }); k.addGeo('far|', blob, [r[0], y + 3.5, r[1]], [0.3, 0.7, 0], [1.5, 0.8, 1.1], 0x7a6a58); });
       var A = axes(), g = new T.Group(); g.position.set(A.o[0], 0, A.o[1]); g.rotation.y = P.yaw; k.root0.add(g);
-      var wm = new T.Mesh(new T.BoxGeometry(2.6, 2.2, L), new T.MeshLambertMaterial({ color: 0x3ad8e8, transparent: true, opacity: 0.75, emissive: 0x0a5a6a })); wm.userData.noCamBlock = true; g.add(wm);
-      var foam = new T.Mesh(new T.BoxGeometry(1.2, 0.5, L), new T.MeshLambertMaterial({ color: 0xffffff, emissive: 0x808080 })); foam.position.set(-0.9, 1.2, 0); wm.add(foam);
+      var wm = new T.Mesh(new T.BoxGeometry(2.6, 6, L), new T.MeshLambertMaterial({ color: 0x3ad8e8, transparent: true, opacity: 0.75, emissive: 0x0a5a6a })); wm.userData.noCamBlock = true; g.add(wm);
+      var foam = new T.Mesh(new T.BoxGeometry(1.2, 0.5, L), new T.MeshLambertMaterial({ color: 0xffffff, emissive: 0x808080 })); foam.position.set(-0.9, 3.1, 0); wm.add(foam);
       FX.waves.push({ A: A, y: y, L: L, WW: WW, rocks: rocks, mesh: wm, per: 3.6 });
       wp(y, WW, 0, 18); wp(y, WW, 0, 36);
       adv(L);
@@ -6271,7 +6275,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     // ======================= 5. LES GEYSERS =======================
     cp(); sign('GEYSERS', '#2a8ab8');
     (function () {
-      var y = P.y, L = 30, WW = 12; frame(); sandFloor(0, L, y, WW); rails(0, L, y, WW); sample(L, 'g', y, y, WW); decoBeach(0, L, y);
+      var y = P.y, L = 30, WW = 12; frame(); zone(22, 14, 'walk', 11); sandFloor(0, L, y, WW); rails(0, L, y, WW); sample(L, 'g', y, y, WW); decoBeach(0, L, y);
       var A = axes();
       for (var r = 0; r < 4; r++) for (var cc = 0; cc < 3; cc++) {
         var lx = (cc - 1) * 3.6 + (r % 2 ? 1.2 : -1.2), lz = 5 + r * 6.5, w = k.tp(lx, lz);
@@ -6376,28 +6380,46 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     })();
     straight(6, { bare: true });
     // ======================= 10. LE PARCOURS AÉRIEN (cubes) =======================
-    cp(); sign('PARCOURS DANS LES NUAGES', '#5dbb3a'); sandFloor(0, 4, P.y); rails(0, 4, P.y); sample(4, 'g', P.y, P.y); adv(4); frame();
+    cp(); sign('LA TOUR DE CAISSES', '#c87a2a'); sandFloor(0, 4, P.y); rails(0, 4, P.y); sample(4, 'g', P.y, P.y); adv(4); frame();
     (function () {
-      var y = P.y, B = 1.8, list = [], tex = ['mcGrass', 'mcSand', 'mcWood'];
-      var steps = [[0, 1.4, 0.8], [1.6, 3.4, 1.6], [0, 5.4, 2.4], [-1.8, 7.4, 3.2], [0, 9.4, 4.0], [1.8, 11.4, 4.8], [0, 13.4, 5.6]]; // staircase up
-      var path = [[0, 16.4, 5.6], [2.4, 19.4, 5.6, 'm'], [0, 22.6, 6.2], [-2.2, 25.4, 6.2], [-2.2, 28.4, 7.0], [0, 31.4, 7.0, 'm'], [2.2, 34.4, 7.0], [2.2, 37.4, 7.0], [0, 40.6, 7.6], [0, 43.6, 7.6]];
-      steps.concat(path).forEach(function (q, i) {
-        if (q[3] === 'm') { var m = k.kin([{ size: [B, B, B], color: 0xffffff, tex: tex[i % 3] }], [q[0], y + q[2] - B / 2, q[1]]); m.body._ride = true; m.fn = LK.fPath(C, (function (q, i) { return function (t) { return [q[0] + Math.sin(t * 1.4 + i) * 2.2, y + q[2] - B / 2, q[1], 0, 0, 0]; }; })(q, i)); wp(y + q[2], 2, 0, q[1]); }
-        else { k.solid([B, B, B], [q[0], y + q[2] - B / 2, q[1]], 0xffffff, { tex: tex[i % 3] }); wp(y + q[2], 2, q[0], q[1]); }
-      });
-      // cloud puffs
-      for (var cl = 0; cl < 14; cl++) { var cx = (hash(cl, 3) - 0.5) * 30, cz = hash(cl, 7) * 46, cy = y + 3 + hash(cl, 9) * 8; for (var q2 = 0; q2 < 3; q2++) k.addGeo('far|', blob, [cx + q2 * 1.2, cy, cz + q2 * 0.5], null, [2, 1.1, 1.6], 0xffffff); }
-      var top = y + 7.6; k.solid([6, 0.6, 4], [0, top - 0.3, 47], 0xffffff, { tex: 'mcGrass' }); wp(top, 6, 0, 47);
-      // the slide back down to the beach
-      k.ramp(0, 49, top, 75, y, 4, 0x3ad8ff, { tex: 'stripes', th: 0.6 }); [-1, 1].forEach(function (s) { k.ramp(s * 2.2, 49, top + 0.6, 75, y + 0.6, 0.3, 0xffffff, { th: 1.2 }); });
-      k.boostPad(0, 70, y + (top - y) * (75 - 70) / 26, 3, 2, 12);
-      waterKill.push(rect(-12, 12, 0, 75)); sample(75, 'void', y, y, 14); adv(75);
+      var y = P.y, B = 1.8, A = axes();
+      var MAP = { mcGrass: ['planks', 0xc8945a], mcSand: ['sand', 0xf0d49a], mcWood: ['planks', 0xa8763e], mcSlime: ['stripes', 0xff5a9a], mcIce: ['corrugated', 0x6ad0ff] };
+      function blk(x, top, z, tex, o) { o = o || {}; k.solid([o.w || B, o.h || B, o.d || B], [x, y + top - (o.h || B) / 2, z], MAP[tex][1], { tex: MAP[tex][0], mat: o.mat }); if (!o.nowp) wp(y + top, 2, x, z); }
+      // A. escalier d'herbe
+      [[0, 1.4, 0.8], [1.6, 3.6, 1.6], [0, 5.8, 2.4], [-1.6, 8.0, 3.2]].forEach(function (q, i) { blk(q[0], q[2], q[1], i % 2 ? 'mcSand' : 'mcGrass'); });
+      // B. slime : on redescend sur un bloc de slime qui rebondit jusqu'à la plateforme haute
+      blk(0, 2.0, 11.2, 'mcSlime', { w: 2.4, d: 2.4, mat: 'bouncy' }); k.boostPad(0, 11.2, y + 2.0, 2.2, 2.2, 6, { vy: 14, color: 0x7aff6a });
+      k.solid([4, 0.8, 4], [0, y + 6.0 - 0.4, 16.8], 0xc8945a, { tex: 'planks' }); wp(y + 6, 4, 0, 16.8);
+      // C. sable qui tombe
+      for (var i = 0; i < 6; i++) { (function (i) { var lx = (i % 2 ? 0.9 : -0.9), lz = 20.4 + i * 2.1, st = { fall: 0 };
+        var m = k.kin([{ size: [B, B, B], color: 0xf0d49a, tex: 'sand' }], [lx, y + 6 - B / 2, lz]); m.body._ride = true;
+        m.fn = LK.fPath(C, function (t) { if (st.fall && t > st.fall + 5) st.fall = 0; var dy = 0, rx = 0; if (st.fall) { if (t < st.fall) rx = Math.sin(t * 50) * 0.05; else { var e = t - st.fall; dy = -Math.min(16, 10 * e * e); } } return [lx, y + 6 - B / 2 + dy, lz, rx, 0, 0]; });
+        var w = k.tp(lx, lz); FX.planks.push({ x: w[0], z: w[1], y: y + 6, st: st, r: 1.0, delay: 0.55 }); wp(y + 6, 2, lx, lz); })(i); }
+      // D. pont de bois + pistons qui poussent sur le côté
+      k.solid([2.2, 0.6, 14], [0, y + 6 - 0.3, 34.6], 0xa8763e, { tex: 'planks' }); wp(y + 6, 2, 0, 29); wp(y + 6, 2, 0, 40);
+      [30, 34.6, 39.2].forEach(function (pz, i) { var side = i % 2 ? 1 : -1, ph = i * 0.9;
+        k.solid([B, B * 2, B], [side * 4.4, y + 6 + B - 0.9, pz], 0xa8763e, { tex: 'planks' });
+        var m = k.kin([{ size: [2.2, 1.4, 1.6], color: 0x3ac8ff, tex: 'stripes' }, { size: [0.4, 0.4, 0.4], off: [side * 1.3, 0, 0], color: 0x8a8a8a, nobody: true }], [side * 3.0, y + 6.7, pz]);
+        m.fn = LK.fPath(C, function (t) { var u = (t * 0.7 + ph) % 1.6, e = u < 0.18 ? u / 0.18 : u < 0.7 ? 1 : u < 1.1 ? 1 - (u - 0.7) / 0.4 : 0; return [side * (3.0 - e * 3.6), y + 6.7, pz, 0, 0, 0]; }); });
+      // E. la TNT : clignote puis explose
+      k.solid([5, 0.8, 5], [0, y + 6.8 - 0.4, 45.4], 0xc8945a, { tex: 'planks' }); wp(y + 6.8, 5, 0, 45.4);
+      var tnt = new T.Mesh(new T.CylinderGeometry(0.6, 0.6, 1.2, 14), new T.MeshLambertMaterial({ map: k.tex('stripes'), color: 0xff3a2a, emissive: 0x000000 })); var tw = k.tp(1.6, 45.4); tnt.position.set(tw[0], y + 7.4, tw[1]); k.root0.add(tnt);
+      FX.tnt = { mesh: tnt, x: tw[0], z: tw[1], y: y + 7.4 };
+      // F. glace glissante + bloc mouvant
+      blk(-1.4, 7.4, 49.6, 'mcIce', { mat: 'ice' }); blk(1.2, 8.0, 52.4, 'mcIce', { mat: 'ice' });
+      var mv = k.kin([{ size: [B, B, B], color: 0xff5a9a, tex: 'stripes' }], [0, y + 8.6 - B / 2, 55.4]); mv.body._ride = true; mv.fn = LK.fPath(C, function (t) { return [Math.sin(t * 1.3) * 2.4, y + 8.6 - B / 2, 55.4, 0, 0, 0]; }); wp(y + 8.6, 2, 0, 55.4);
+      // nuages
+      for (var cl = 0; cl < 16; cl++) { var cx = (hash(cl, 3) - 0.5) * 32, cz = hash(cl, 7) * 60, cy = y + 3 + hash(cl, 9) * 9; for (var q2 = 0; q2 < 3; q2++) k.addGeo('far|', blob, [cx + q2 * 1.2, cy, cz + q2 * 0.5], null, [2, 1.1, 1.6], 0xffffff); }
+      var top = y + 8.6; k.solid([6, 0.6, 4], [0, top - 0.3, 59.4], 0xc8945a, { tex: 'planks' }); wp(top, 6, 0, 59.4);
+      // toboggan
+      k.ramp(0, 61.4, top, 89, y, 4, 0x3ad8ff, { tex: 'stripes', th: 0.6 }); [-1, 1].forEach(function (s) { k.ramp(s * 2.2, 61.4, top + 0.6, 89, y + 0.6, 0.3, 0xffffff, { th: 1.2 }); });
+      waterKill.push(rect(-12, 12, 0, 89)); sample(89, 'void', y, y, 14); adv(89);
     })();
     straight(10, { pad: 4 });
     // ======================= 11. LE TSUNAMI =======================
     cp(); sign('TSUNAMI : MONTE SUR LES TOURS QUAND ÇA SONNE', '#e8432a');
     (function () {
-      var y = P.y, L = 100, WW = 14; frame(); sandFloor(0, L, y, WW); rails(0, L, y, WW, 1.6); sample(L, 'g', y, y, WW); decoBeach(0, L, y);
+      var y = P.y, L = 100, WW = 14; frame(); zone(-27, 48, 'volley', 15); zone(-24, 86, 'castle', 10); zone(23, 20, 'sun', 10); sandFloor(0, L, y, WW); rails(0, L, y, WW, 1.6); sample(L, 'g', y, y, WW); decoBeach(0, L, y);
       var towers = [[-3.5, 16], [3.5, 36], [-3.5, 56], [3.5, 76], [0, 94]];
       towers.forEach(function (q) { var H = 2.8; k.solid([4.2, 0.5, 3.4], [q[0], y + H - 0.25, q[1]], 0xff4f3a, { tex: 'planks' }); k.ramp(q[0], q[1] - 7.5, y, q[1] - 1.7, y + H, 2.6, 0xe8c890, { tex: 'planks', th: 0.5 });
         [-1.8, 1.8].forEach(function (dx) { [-1.4, 1.4].forEach(function (dz) { k.deco([0.25, H, 0.25], [q[0] + dx, y + H / 2, q[1] + dz], 0xffffff, { kind: 'far' }); }); });
@@ -6415,20 +6437,25 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     // ======================= 12. LE PHARE (arrivée) =======================
     slope(18, 4);
     frame(); var ft = P.y; sandFloor(0, 22, ft, 12); rails(0, 22, ft, 12); sample(22, 'g', ft, ft, 12);
-    k.gantry(0, 12, ft, W, true, 0xff4f3a);
+    k.gantry(0, 12, ft, W, true, 0xff4f3a); zone(-20, 12, 'cheer', 10);
     for (var lh = 0; lh < 8; lh++) k.deco([3.2 - lh * 0.15, 2, 3.2 - lh * 0.15], [9, ft + 1 + lh * 2, 18], lh % 2 ? 0xffffff : 0xe8432a, { kind: 'far' });
     k.deco([2.4, 2, 2.4], [9, ft + 17, 18], 0xfff6a0, { kind: 'lit' }); k.deco([3, 0.5, 3], [9, ft + 18.3, 18], 0x2a2a2a, { kind: 'far' });
     var fin = k.tBox({ x: 0, y: ft + 2.5, z: 12.6, w: W, h: 5, d: 2 }); fin.yaw = P.yaw;
     adv(22); k.length = P.d;
 
-    terrain(k, T, pts);
+    var TR = terrain(k, T, pts);
     var sea = seaPlane(k, T, pts, holes);
+    // power-ups: few spots, far apart (2 per spot)
+    (function () { var r = k.route, n = r.length, used = {};
+      [0.1, 0.3, 0.5, 0.7, 0.88].forEach(function (f) { for (var i = Math.floor(f * n); i < n; i++) { var q = r[i]; if (!q.wp || (q.w || 0) < 9 || used[i]) continue; used[i] = 1; var cy = Math.cos(q.yaw || 0), sy = Math.sin(q.yaw || 0);
+        [-2.4, 2.4].forEach(function (o) { k.powerups.push({ x: q.x + o * cy, y: q.y - 2 + 1.0, z: q.z - o * sy }); }); break; } }); })();
+    var LIFE = beachLife(k, T, FX, TR);
     var inst = k.instance(c.spawn, fin, -3, { startGate: c.startGate, puzzleArea: c.puzzleArea });
     inst.kit = k; inst.beatDeco = k.beatDeco || []; inst.funName = 'Île Tropicale';
     function inR(L, x, z) { for (var i = 0; i < L.length; i++) { var r = L[i]; if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return true; } return false; }
     inst.killAt = function (x, z) { if (inR(tubeRects, x, z)) return -16; if (inR(waterKill, x, z)) return -1.6; return -4; };
     var fogSave = null;
-    inst.onFrame = function (R, dt, t, cam, H) { frameFx(R, dt, t, cam, H); };
+    inst.onFrame = function (R, dt, t, cam, H) { frameFx(R, dt, t, cam, H); LIFE(dt, t, R); };
 
     // ---------------- per-frame gameplay + visuals ----------------
     var hitCd = {};
@@ -6441,25 +6468,30 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       FX.crabs.forEach(function (cr, i) { var b = cr.m.body.position, ch = cr.m.mesh.children, sn = Math.sin(t * 10 + i) * 0.4; if (ch[2]) { ch[2].rotation.y = sn; ch[3].rotation.y = -sn; }
         list.forEach(function (o) { var q = o.rig.position(), dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz); if (d < 1.6 && Math.abs(q.y - b.y) < 1.8) { var iv = 1 / Math.max(d, 0.3); hit(o, { x: dx * iv * 9, y: 7, z: dz * iv * 9 }, 0.9, t, 'PINCÉ PAR UN CRABE !', H, 'crab'); } }); });
       // waves: sweep across from the sea side, rocks shelter you
-      FX.waves.forEach(function (W2) { var u = (t % W2.per) / W2.per, x = W2.WW / 2 + 12 - u * 2.2 * (W2.WW + 12), on = u < 0.45; W2.mesh.position.set(x, W2.y + 1.0, W2.L / 2); W2.mesh.visible = on; W2.mesh.scale.y = on ? 1 : 0.01;
+      FX.waves.forEach(function (W2) { var u = (t % W2.per) / W2.per, x = W2.WW / 2 + 12 - u * 2.2 * (W2.WW + 12), on = u < 0.45; W2.mesh.position.set(x, W2.y + 3.0, W2.L / 2); W2.mesh.visible = on; W2.mesh.scale.y = on ? 1 : 0.01;
         if (!on) return;
-        list.forEach(function (o) { var q = o.rig.position(), l = toL(W2.A, q.x, q.z); if (l[1] < 0 || l[1] > W2.L || Math.abs(l[0] - x) > 1.6 || q.y > W2.y + 2.4) return;
+        list.forEach(function (o) { var q = o.rig.position(), l = toL(W2.A, q.x, q.z); if (l[1] < 0 || l[1] > W2.L || Math.abs(l[0] - x) > 1.7 || q.y > W2.y + 6.5) return;
           for (var r = 0; r < W2.rocks.length; r++) { var rk = W2.rocks[r]; if (Math.abs(l[1] - rk[1]) < 1.3 && l[0] < rk[0] + 0.5) return; }
           var v = toWv(W2.A, -11, -2); hit(o, { x: v[0], y: 4, z: v[1] }, 0.7, t, 'EMPORTÉ PAR LA VAGUE !', H, 'wave'); });
-        if (Math.random() < 0.6) { var wp2 = W2.A; var lz = Math.random() * W2.L, pw = [wp2.o[0] + x * wp2.ex[0] + lz * wp2.ez[0], wp2.o[1] + x * wp2.ex[1] + lz * wp2.ez[1]]; H.part({ x: pw[0], y: W2.y + 2.2, z: pw[1] }, 0xffffff, 0.5, 0.5, { x: 0, y: 2, z: 0 }); } });
+        if (Math.random() < 0.6) { var wp2 = W2.A; var lz = Math.random() * W2.L, pw = [wp2.o[0] + x * wp2.ex[0] + lz * wp2.ez[0], wp2.o[1] + x * wp2.ex[1] + lz * wp2.ez[1]]; H.part({ x: pw[0], y: W2.y + 6.1, z: pw[1] }, 0xffffff, 0.5, 0.5, { x: 0, y: 2, z: 0 }); } });
       // geysers: bubble, then a column that launches you
       FX.geysers.forEach(function (g) { var u = (t + g.ph) % 3.2, warn = u > 1.4 && u < 2.2, up = u >= 2.2 && u < 3.0;
         if (warn && Math.random() < 0.5) H.part({ x: g.x + (Math.random() - 0.5) * 0.8, y: g.y + 0.1, z: g.z + (Math.random() - 0.5) * 0.8 }, 0xbff4ff, 0.3, 0.4, { x: 0, y: 2, z: 0 });
         g.col.visible = up; if (up) { var h = Math.min(1, (u - 2.2) / 0.15) * 7; g.col.scale.set(1, h, 1); g.col.position.set(g.x, g.y + h / 2, g.z); if (Math.random() < 0.5) H.part({ x: g.x, y: g.y + h, z: g.z }, 0xffffff, 0.6, 0.6, { x: (Math.random() - 0.5) * 4, y: 3, z: (Math.random() - 0.5) * 4 });
           list.forEach(function (o) { var q = o.rig.position(); if (Math.hypot(q.x - g.x, q.z - g.z) < 1.1 && q.y < g.y + 3) hit(o, { x: (Math.random() - 0.5) * 4, y: 17, z: (Math.random() - 0.5) * 4 }, 0.5, t, 'GEYSER !', H, 'gey'); }); } });
       // collapsing pier: anyone standing on a plank starts its fall
-      if (FX.planks.length) { var ps = allPos(R); FX.planks.forEach(function (pl) { if (pl.st.fall) return; for (var i = 0; i < ps.length; i++) { var q = ps[i]; if (Math.abs(q.x - pl.x) < pl.r && Math.abs(q.z - pl.z) < pl.r && q.y > pl.y - 0.2 && q.y < pl.y + 2.4) { pl.st.fall = t + 0.4; if (i === 0) H.sfx('step'); break; } } }); }
+      if (FX.planks.length) { var ps = allPos(R); FX.planks.forEach(function (pl) { if (pl.st.fall) return; for (var i = 0; i < ps.length; i++) { var q = ps[i]; if (Math.abs(q.x - pl.x) < pl.r && Math.abs(q.z - pl.z) < pl.r && q.y > pl.y - 0.2 && q.y < pl.y + 2.4) { pl.st.fall = t + (pl.delay || 0.4); if (i === 0) H.sfx('step'); break; } } }); }
       // underwater current: pushes you back
       FX.currents.forEach(function (cu) { list.forEach(function (o) { var q = o.rig.position(), l = toL(cu.A, q.x, q.z); if (l[1] > cu.z0 && l[1] < cu.z1 && q.y < cu.D + 3 && o.rig.addVel) { var v = toWv(cu.A, 0, -9 * dt); o.rig.addVel(new C.Vec3(v[0], 0, v[1])); } });
         if (Math.random() < 0.8) { var lz = cu.z0 + Math.random() * (cu.z1 - cu.z0), lx = (Math.random() - 0.5) * 8, pw = [cu.A.o[0] + lx * cu.A.ex[0] + lz * cu.A.ez[0], cu.A.o[1] + lx * cu.A.ex[1] + lz * cu.A.ez[1]], bv = toWv(cu.A, 0, -5); H.part({ x: pw[0], y: cu.D + Math.random() * 3, z: pw[1] }, 0xdff8ff, 0.18, 0.7, { x: bv[0], y: 0.5, z: bv[1] }); } });
       // clams: open... SNAP
       FX.clams.forEach(function (cl) { var u = (t * 0.6 + cl.ph) % 2, open = u < 1.5 ? Math.min(1, u / 0.3) : Math.max(0, 1 - (u - 1.5) / 0.08); cl.hinge.rotation.x = -open * 1.0;
         if (u > 1.5 && u < 1.62) list.forEach(function (o) { var q = o.rig.position(); if (Math.hypot(q.x - cl.x, q.z - cl.z) < 2.1 && q.y < cl.y + 2.5) hit(o, { x: 0, y: 14, z: 0 }, 1.0, t, 'CROQUÉ PAR UNE PALOURDE !', H, 'clam'); }); });
+      // TNT
+      var tn = FX.tnt; if (tn) { var cyc = Math.floor(t / 5), u3 = t - cyc * 5; tn.mesh.visible = u3 > 0.5; tn.mesh.material.emissive.setHex(u3 > 3.4 && ((u3 * 8) | 0) % 2 ? 0xffffff : 0x000000); var sc3 = u3 > 4.6 ? 1 + (u3 - 4.6) * 0.8 : 1; tn.mesh.scale.set(sc3, sc3, sc3);
+        if (tn.last !== cyc && t > 2) { tn.last = cyc; for (var e3 = 0; e3 < 26; e3++) H.part({ x: tn.x, y: tn.y, z: tn.z }, [0xff3a5a, 0xffe23a, 0x3ae0ff, 0x7dff6a, 0xff4ad8][e3 % 5], 0.5, 0.7, { x: (Math.random() - 0.5) * 12, y: Math.random() * 9, z: (Math.random() - 0.5) * 12 });
+          var me3 = R.rig.position(); if (Math.hypot(me3.x - tn.x, me3.z - tn.z) < 14) { H.sfx('knock'); H.shake(0.5); }
+          list.forEach(function (o) { var q = o.rig.position(), dx = q.x - tn.x, dz = q.z - tn.z, d = Math.hypot(dx, dz); if (d < 3.6 && Math.abs(q.y - tn.y) < 2.6) { var iv = 1 / Math.max(d, 0.4); hit(o, { x: dx * iv * 11, y: 11, z: dz * iv * 11 }, 1.0, t, 'BOUM ! FEU D\'ARTIFICE !', H, 'tnt'); } }); } }
       // fish
       FX.fish.forEach(function (f, i) { var a = t * f.sp + i; f.g.position.set(f.cx + Math.cos(a) * f.r, f.y + Math.sin(t * 1.3 + i) * 0.4, f.cz + Math.sin(a) * f.r); f.g.rotation.y = -a; });
       // sea shimmer
@@ -6518,7 +6550,91 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     for (var s = 0; s < 900; s++) { var sx = x0 + k.rng() * (x1 - x0), sz = z0 + k.rng() * (z1 - z0), nn = nearest(sx, sz), ee = nn.d - (nn.p.w / 2 + 0.7); if (ee < 6 || nn.p.m !== 'g') continue; var sy = height(sx, sz); if (sy < -0.6) continue; var sc = 0.7 + k.rng() * 0.8;
       for (var tr = 0; tr < 5; tr++) k.addGeo('far|', cyl, [sx + tr * 0.15 * sc, sy + (0.5 + tr) * sc, sz], [0, 0, 0.1], [0.45 * sc, sc, 0.45 * sc], 0x8a5a32);
       for (var f = 0; f < 6; f++) { var a2 = f / 6 * Math.PI * 2; k.addGeo('far|', blob, [sx + 0.75 * sc + Math.cos(a2) * 1.3 * sc, sy + 5 * sc, sz + Math.sin(a2) * 1.3 * sc], [0, -a2, 0.35], [1.8 * sc, 0.15 * sc, 0.5 * sc], f % 2 ? 0x3aa83a : 0x2a9a3a); } }
-    return { x0: x0, x1: x1, z0: z0, z1: z1 };
+    return { x0: x0, x1: x1, z0: z0, z1: z1, h: height };
+  }
+  // ---------------- beach life: voxel people walking, sunbathing, building sandcastles, swimming, a volleyball tournament, boats ----------------
+  function beachLife(k, T, FX, TR) {
+    var root = new T.Group(); k.root0.add(root); var mats = {}, box = new T.BoxGeometry(1, 1, 1), all = [], sand = [], boats = [];
+    function M(c) { return mats[c] || (mats[c] = new T.MeshLambertMaterial({ color: c })); }
+    function part(par, w, h, d, x, y, z, c) { var m = new T.Mesh(box, M(c)); m.scale.set(w, h, d); m.position.set(x, y, z); par.add(m); return m; }
+    var SK = [0xffd8b0, 0xe8b088, 0xb07850, 0x7a4a2a, 0xf2c8a0], SH = [0xff4f6a, 0x3ac8ff, 0xffd23f, 0x7dff6a, 0xff8a1a, 0xb86aff, 0xffffff, 0x2a2a2a], HA = [0x2a1a0a, 0x6a3a1a, 0xe8c858, 0x1a1a1a, 0xc85a2a];
+    function person(seed) { var r = function (a) { return a[(hash(seed, a.length) * a.length) | 0]; }, sk = r(SK), sh = SH[(hash(seed, 3.3) * SH.length) | 0];
+      var g = new T.Group(), hipL = new T.Group(), hipR = new T.Group(), shL = new T.Group(), shR = new T.Group();
+      hipL.position.set(-0.14, 0.72, 0); hipR.position.set(0.14, 0.72, 0); part(hipL, 0.22, 0.72, 0.24, 0, -0.36, 0, sk); part(hipR, 0.22, 0.72, 0.24, 0, -0.36, 0, sk);
+      part(hipL, 0.24, 0.28, 0.26, 0, -0.1, 0, SH[(hash(seed, 5.1) * SH.length) | 0]); part(hipR, 0.24, 0.28, 0.26, 0, -0.1, 0, SH[(hash(seed, 5.1) * SH.length) | 0]);
+      part(g, 0.56, 0.68, 0.3, 0, 1.08, 0, hash(seed, 7) < 0.35 ? sk : sh); var head = part(g, 0.42, 0.42, 0.42, 0, 1.66, 0, sk); part(g, 0.44, 0.14, 0.44, 0, 1.9, -0.02, r(HA));
+      part(g, 0.08, 0.08, 0.02, -0.1, 1.7, 0.21, 0x111111); part(g, 0.08, 0.08, 0.02, 0.1, 1.7, 0.21, 0x111111);
+      if (hash(seed, 9) < 0.3) part(g, 0.5, 0.08, 0.5, 0, 1.94, 0.06, 0xf2e2a0);
+      shL.position.set(-0.37, 1.38, 0); shR.position.set(0.37, 1.38, 0); part(shL, 0.17, 0.62, 0.17, 0, -0.3, 0, sk); part(shR, 0.17, 0.62, 0.17, 0, -0.3, 0, sk);
+      g.add(hipL); g.add(hipR); g.add(shL); g.add(shR); root.add(g); return { g: g, lL: hipL, lR: hipR, aL: shL, aR: shR, head: head, ph: hash(seed, 11) * 6 }; }
+    function ground(x, z, fb) { var h = TR.h(x, z); return h < -0.95 ? null : h; }
+    function spot(Z, i, rad) { for (var tries = 0; tries < 8; tries++) { var a = hash(i, tries + Z.x) * 6.283, rr = Math.sqrt(hash(tries, i + Z.z)) * (rad || Z.r * 0.8), x = Z.x + Math.cos(a) * rr, z = Z.z + Math.sin(a) * rr, h = ground(x, z); if (h != null) return [x, h, z]; } return [Z.x, Z.y - 0.35, Z.z]; }
+    var seed = 1;
+    FX.zones.forEach(function (Z, zi) {
+      var cy = Math.cos(Z.yaw), sy = Math.sin(Z.yaw);
+      function towel(x, h, z, c, yaw) { var t = part(root, 0.9, 0.04, 1.9, x, h + 0.02, z, c); t.rotation.y = yaw; part(root, 0.9, 0.05, 0.25, x, h + 0.03, z, 0xffffff).rotation.y = yaw; }
+      function umbrella(x, h, z, c) { part(root, 0.08, 2.3, 0.08, x, h + 1.15, z, 0xffffff); var u = new T.Mesh(new T.ConeGeometry(1.5, 0.6, 8), M(c)); u.position.set(x, h + 2.45, z); root.add(u); }
+      if (Z.kind === 'volley') {
+        var vh = Z.y - 0.35, ax = [cy, -sy], az = [sy, cy]; // court axis = track forward
+        function cw(lx, lz) { return [Z.x + lx * cy + lz * sy, Z.z - lx * sy + lz * cy]; }
+        var court = part(root, 8, 0.03, 16, Z.x, vh + 0.03, Z.z, 0xf2d898); court.rotation.y = Z.yaw;
+        [[-4, 0, 0.08, 16], [4, 0, 0.08, 16], [0, -8, 8, 0.08], [0, 8, 8, 0.08]].forEach(function (L) { var w = cw(L[0], L[1]); var m = part(root, L[2], 0.04, L[3], w[0], vh + 0.05, w[1], 0x2a6ad8); m.rotation.y = Z.yaw; });
+        [-4.6, 4.6].forEach(function (lx) { var w = cw(lx, 0); part(root, 0.12, 2.6, 0.12, w[0], vh + 1.3, w[1], 0xffffff); });
+        var nw = cw(0, 0), net = part(root, 9.2, 0.9, 0.04, nw[0], vh + 2.0, nw[1], 0x222222); net.rotation.y = Z.yaw; net.material = new T.MeshLambertMaterial({ color: 0x222222, transparent: true, opacity: 0.55 });
+        var bn = part(root, 9.2, 0.14, 0.06, nw[0], vh + 2.5, nw[1], 0xffffff); bn.rotation.y = Z.yaw;
+        var sgw = cw(-6.5, 0), sg = k.sign ? null : null;
+        var team = [], ball = new T.Mesh(new T.SphereGeometry(0.28, 12, 8), M(0xffe23a)); root.add(ball);
+        [[-2, -5], [2, -3], [-2, 3], [2, 5]].forEach(function (q, i) { var pp = person(seed++); var w = cw(q[0], q[1]); pp.home = [q[0], q[1]]; pp.cw = cw; pp.side = q[1] < 0 ? -1 : 1; pp.g.position.set(w[0], vh, w[1]); pp.g.rotation.y = Z.yaw + (q[1] < 0 ? 0 : Math.PI); pp.act = 'volley'; pp.vh = vh; team.push(pp); all.push(pp); });
+        // stands + crowd
+        for (var c2 = 0; c2 < 10; c2++) { var lz2 = -7 + c2 * 1.55, w2 = cw(-7.2 - (c2 % 2) * 0.9, lz2), pp2 = person(seed++); pp2.g.position.set(w2[0], vh + (c2 % 2) * 0.5, w2[1]); pp2.g.rotation.y = Z.yaw + Math.PI / 2; pp2.act = 'cheer'; pp2.base = vh + (c2 % 2) * 0.5; all.push(pp2); }
+        var bw = cw(-7.6, 0), bench = part(root, 1.8, 0.5, 16, bw[0], vh + 0.25, bw[1], 0x9a6a3e); bench.rotation.y = Z.yaw;
+        FX.volley = { team: team, ball: ball, cw: cw, vh: vh, t0: 0, from: 0, to: 2, dur: 1.3 };
+        return;
+      }
+      var n = Z.kind === 'cheer' ? 10 : 6;
+      for (var i = 0; i < n; i++) { var sp = spot(Z, i + zi * 17), pp = person(seed++); pp.g.position.set(sp[0], sp[1], sp[2]); pp.base = sp[1]; pp.g.rotation.y = hash(i, zi) * 6.28;
+        var kind = Z.kind;
+        if (kind === 'walk' && i % 3 === 2) kind = 'sun';
+        if (kind === 'sun') { pp.act = 'sun'; pp.g.rotation.set(-Math.PI / 2, 0, hash(i, 2) * 6.28, 'YXZ'); pp.g.position.y = sp[1] + 0.2; towel(sp[0], sp[1], sp[2], SH[i % SH.length], pp.g.rotation.z); if (i % 2 === 0) umbrella(sp[0] + 1.3, sp[1], sp[2] + 0.4, SH[(i + 3) % SH.length]); }
+        else if (kind === 'castle') { pp.act = 'dig'; pp.g.position.y = sp[1] - 0.45; pp.lL.rotation.x = pp.lR.rotation.x = -1.5; var fwd = pp.g.rotation.y, cx = sp[0] + Math.sin(fwd) * 0.9, cz = sp[2] + Math.cos(fwd) * 0.9; pp.dig = [cx, sp[1], cz];
+          if (i % 2 === 0) { part(root, 1.1, 0.6, 1.1, cx, sp[1] + 0.3, cz, 0xead098); part(root, 0.4, 0.5, 0.4, cx - 0.3, sp[1] + 0.85, cz - 0.3, 0xe2c890); part(root, 0.4, 0.5, 0.4, cx + 0.3, sp[1] + 0.85, cz + 0.3, 0xe2c890); part(root, 0.3, 0.3, 0.3, cx, sp[1] + 1.0, cz, 0xead098); }
+          else { var bk = part(root, 0.4, 0.45, 0.4, cx, sp[1] + 0.22, cz, SH[i % SH.length]); } }
+        else if (kind === 'cheer') { pp.act = 'cheer'; pp.g.rotation.y = Z.yaw + Math.PI / 2 + (hash(i, 4) - 0.5) * 0.6; }
+        else { pp.act = 'walk'; var s2 = spot(Z, i + 50 + zi * 9); pp.p0 = sp; pp.p1 = s2; pp.u = hash(i, 8); }
+        all.push(pp); }
+      // a couple of swimmers off the beach
+      for (var w = 0; w < 3; w++) { var a = hash(w, zi) * 6.28, x = Z.x + Math.cos(a) * (Z.r + 8), z = Z.z + Math.sin(a) * (Z.r + 8); if (TR.h(x, z) > -1.3) continue; var sw = person(seed++); sw.act = 'swim'; sw.cx = x; sw.cz = z; sw.g.position.set(x, -1.75, z); all.push(sw); }
+    });
+    // boats around the island
+    var cx = (TR.x0 + TR.x1) / 2, cz = (TR.z0 + TR.z1) / 2, rx = (TR.x1 - TR.x0) / 2 - 90, rz = (TR.z1 - TR.z0) / 2 - 90;
+    for (var b = 0; b < 4; b++) { var g = new T.Group(), sail = b % 2 === 1, col = [0xffffff, 0xff4f3a, 0x3ac8ff, 0xffd23f][b];
+      part(g, 2.6, 1.0, 7, 0, 0.2, 0, col); part(g, 2.0, 0.6, 2.0, 0, 0.2, 3.9, col).rotation.y = 0.785; part(g, 2.7, 0.25, 7.1, 0, -0.15, 0, 0x2a4a8a);
+      if (sail) { part(g, 0.18, 7, 0.18, 0, 4, 0.3, 0x8a5a2a); var sg2 = new T.Mesh(new T.ConeGeometry(2.4, 6, 3), M(0xfff6e8)); sg2.scale.set(0.12, 1, 1); sg2.position.set(0, 4.2, -0.8); g.add(sg2); }
+      else { part(g, 1.8, 1.2, 2.2, 0, 1.3, -0.8, 0xe8f4ff); part(g, 1.9, 0.2, 2.3, 0, 1.95, -0.8, 0x2a2a2a); }
+      g.scale.set(1.4, 1.4, 1.4); root.add(g); boats.push({ g: g, ph: b * 1.57 + 0.3, sp: (sail ? 0.012 : 0.022) * (b % 3 ? 1 : -1) }); }
+    var sandMat = M(0xe8c888), cubes = [];
+    function sandBurst(x, y, z, n, up) { for (var i = 0; i < n; i++) { var c = cubes.length < 70 ? null : cubes.shift(); if (!c) { c = new T.Mesh(box, sandMat); root.add(c); } var s = 0.08 + Math.random() * 0.1; c.scale.set(s, s, s); c.position.set(x, y, z); c.visible = true; c.userData = { vx: (Math.random() - 0.5) * 3, vy: (up || 3) * (0.6 + Math.random() * 0.6), vz: (Math.random() - 0.5) * 3, gy: y - 0.3, life: 1.6 }; cubes.push(c); } }
+    return function (dt, t, R) {
+      dt = Math.min(dt, 0.05);
+      all.forEach(function (p) { var tt = t + p.ph;
+        if (p.act === 'walk') { p.u += dt * 0.06; var f = (Math.sin(p.u * 3.1416) + 1) / 2, x = p.p0[0] + (p.p1[0] - p.p0[0]) * f, z = p.p0[2] + (p.p1[2] - p.p0[2]) * f, dir = Math.cos(p.u * 3.1416) > 0 ? 1 : -1;
+          p.g.position.set(x, p.p0[1] + (p.p1[1] - p.p0[1]) * f + Math.abs(Math.sin(tt * 7)) * 0.05, z); p.g.rotation.y = Math.atan2((p.p1[0] - p.p0[0]) * dir, (p.p1[2] - p.p0[2]) * dir); var sw = Math.sin(tt * 7) * 0.6; p.lL.rotation.x = sw; p.lR.rotation.x = -sw; p.aL.rotation.x = -sw * 0.8; p.aR.rotation.x = sw * 0.8; }
+        else if (p.act === 'sun') { p.aR.rotation.x = -0.3 + Math.sin(tt * 0.5) * 0.2; p.aL.rotation.z = Math.sin(tt * 0.3) * 0.2 - 0.3; }
+        else if (p.act === 'dig') { var sw2 = Math.sin(tt * 5); p.aL.rotation.x = -1.1 + sw2 * 0.6; p.aR.rotation.x = -1.1 - sw2 * 0.6; if (Math.random() < dt * 2.5) sandBurst(p.dig[0], p.dig[1] + 0.15, p.dig[2], 4, 3); }
+        else if (p.act === 'cheer') { var j = Math.max(0, Math.sin(tt * 6)); p.g.position.y = p.base + j * 0.35; p.aL.rotation.z = -2.6 - j * 0.4; p.aR.rotation.z = 2.6 + j * 0.4; p.aL.rotation.x = p.aR.rotation.x = 0; }
+        else if (p.act === 'swim') { var a = tt * 0.25; p.g.position.set(p.cx + Math.cos(a) * 4, -1.75 + Math.sin(tt * 2) * 0.06, p.cz + Math.sin(a) * 4); p.g.rotation.y = -a; p.aL.rotation.x = tt * 4; p.aR.rotation.x = tt * 4 + 3.14; }
+      });
+      // volleyball rally
+      var V = FX.volley; if (V) { var u = (t - V.t0) / V.dur;
+        if (u >= 1) { V.t0 = t; V.from = V.to; var other = V.team[V.from].side; var opts = V.team.map(function (p, i) { return i; }).filter(function (i) { return V.team[i].side !== other; }); V.to = opts[(Math.random() * opts.length) | 0]; V.dur = 1.1 + Math.random() * 0.5; V.aim = [V.team[V.to].home[0] + (Math.random() - 0.5) * 3, V.team[V.to].home[1] + (Math.random() - 0.5) * 2]; if (Math.random() < 0.25) sandBurst.apply(null, V.lastAt || [0, 0, 0, 0]); u = 0; }
+        var A0 = V.team[V.from], ax = A0.g.position, aim = V.aim || A0.home, bw = V.cw(aim[0], aim[1]), bx = ax.x + (bw[0] - ax.x) * u, bz = ax.z + (bw[1] - ax.z) * u;
+        V.ball.position.set(bx, V.vh + 2.6 + Math.sin(u * Math.PI) * 4.2 - (u > 0.9 ? (u - 0.9) * 6 : 0), bz);
+        V.team.forEach(function (p, i) { var tgt = i === V.to ? V.aim || p.home : p.home, w = V.cw(tgt[0], tgt[1]); p.g.position.x += (w[0] - p.g.position.x) * Math.min(1, dt * 2.5); p.g.position.z += (w[1] - p.g.position.z) * Math.min(1, dt * 2.5);
+          var jump = i === V.to && u > 0.8 ? Math.sin((u - 0.8) / 0.2 * Math.PI) * 0.8 : 0; p.g.position.y = p.vh + jump; var up = i === V.to && u > 0.7; p.aL.rotation.z = up ? -2.8 : -0.2; p.aR.rotation.z = up ? 2.8 : 0.2; var sw3 = Math.sin(t * 8 + i) * 0.3; p.lL.rotation.x = sw3; p.lR.rotation.x = -sw3; if (i === V.to) V.lastAt = [p.g.position.x, p.vh + 0.1, p.g.position.z, 6]; });
+      }
+      boats.forEach(function (b) { b.ph += b.sp * dt * 6; var x = cx + Math.cos(b.ph) * rx, z = cz + Math.sin(b.ph) * rz; b.g.position.set(x, -1 + Math.sin(t * 1.4 + b.ph * 9) * 0.15, z); b.g.rotation.y = Math.atan2(-Math.sin(b.ph) * rx * Math.sign(b.sp), Math.cos(b.ph) * rz * Math.sign(b.sp)); b.g.rotation.z = Math.sin(t * 1.1 + b.ph) * 0.05; });
+      for (var i = cubes.length - 1; i >= 0; i--) { var c = cubes[i], d = c.userData; if (!c.visible) continue; d.vy -= 14 * dt; c.position.x += d.vx * dt; c.position.y += d.vy * dt; c.position.z += d.vz * dt; c.rotation.x += dt * 5; c.rotation.y += dt * 4; d.life -= dt; if (c.position.y < d.gy) { c.position.y = d.gy; d.vx *= 0.5; d.vz *= 0.5; d.vy = 0; } if (d.life <= 0) c.visible = false; }
+    };
   }
   // the sea: one big plane with holes where the underwater passage dives in/out
   function seaPlane(k, T, pts, holes) {
@@ -13735,13 +13851,17 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     });
 
     // checkpoint markers (flags) + pickups
+    var cpTex = makeCpTexture(), cpGeo = new THREE.PlaneGeometry(2.4, 1.3, 10, 1);
     (lvl.checkpoints || []).forEach(function (c) {
-      var pole = new THREE.Mesh(new THREE.BoxGeometry(0.15, 3, 0.15), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+      var pole = new THREE.Mesh(new THREE.BoxGeometry(0.16, 4.6, 0.16), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+      var cy = Math.cos(c.yaw || 0), sy = Math.sin(c.yaw || 0);
       [-1, 1].forEach(function (s) {
-        var pp = pole.clone(); pp.position.set(c.x + s * (c.w / 2), c.y - c.h / 2 + 1.5, c.z); ctx.scene.add(pp);
-        var fl = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.05), new THREE.MeshLambertMaterial({ color: 0x5ee35a }));
-        fl.position.set(c.x + s * (c.w / 2) - s * 0.4, c.y - c.h / 2 + 2.7, c.z); ctx.scene.add(fl);
-        c._flags = (c._flags || []).concat([fl]);
+        var px = c.x + s * (c.w / 2) * cy, pz = c.z - s * (c.w / 2) * sy, base = c.y - c.h / 2;
+        var pp = pole.clone(); pp.position.set(px, base + 2.3, pz); ctx.scene.add(pp);
+        var top = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffd23f, emissive: 0x553300 })); top.position.set(px, base + 4.65, pz); ctx.scene.add(top);
+        var fl = new THREE.Mesh(cpGeo.clone(), new THREE.MeshLambertMaterial({ map: cpTex, color: 0xffffff, side: THREE.DoubleSide, emissive: 0x222222 }));
+        var g = new THREE.Group(); g.position.set(px, base + 3.85, pz); g.rotation.y = (c.yaw || 0); fl.position.x = -s * 1.25; if (s > 0) fl.scale.x = 1; g.add(fl); ctx.scene.add(g);
+        fl.userData.wave = s; c._flags = (c._flags || []).concat([fl]);
       });
     });
     var pickGeo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
@@ -13796,6 +13916,16 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     $('rgA').classList.toggle('full', ra >= 100); $('rgB').classList.toggle('full', rb >= 100);
   }
 
+  function makeCpTexture() {
+    var cv = document.createElement('canvas'); cv.width = 512; cv.height = 280; var g = cv.getContext('2d');
+    var gr = g.createLinearGradient(0, 0, 512, 280); gr.addColorStop(0, '#2a1a6a'); gr.addColorStop(1, '#0a3a6a'); g.fillStyle = gr; g.fillRect(0, 0, 512, 280);
+    for (var i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#ffffff' : '#111111'; g.fillRect(i * 64, 0, 64, 18); g.fillStyle = i % 2 ? '#111111' : '#ffffff'; g.fillRect(i * 64, 262, 64, 18); }
+    var cols = ['#ff3a5a', '#ff9a1a', '#ffe23a', '#5aff6a', '#3ae0ff', '#7a6aff', '#ff4ad8'], n = 0;
+    function word(txt, y, size) { g.font = '900 ' + size + 'px Impact, Arial Black, sans-serif'; var w = g.measureText(txt).width, x = 256 - w / 2;
+      for (var k = 0; k < txt.length; k++) { var ch = txt[k], cw = g.measureText(ch).width; g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText(ch, x, y); g.fillStyle = cols[n++ % cols.length]; g.fillText(ch, x, y); x += cw; } }
+    g.textBaseline = 'middle'; word('COOL ASS', 92, 92); word('CHECKPOINT', 196, 82);
+    var t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+  }
   function makeQTexture() {
     var c = document.createElement('canvas'); c.width = c.height = 64;
     var g = c.getContext('2d');
@@ -15848,6 +15978,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       }
     });
     // checkpoint flags wave
+    (R.lvl.checkpoints || []).forEach(function (c) { (c._flags || []).forEach(function (f, j) { var pa = f.geometry.attributes.position; for (var vi = 0; vi < pa.count; vi++) { var x0 = pa.getX(vi), u = Math.abs(x0 - f.userData.wave * 1.2) / 2.4; pa.setZ(vi, Math.sin(ts * 5 + x0 * 2.2 + j) * 0.18 * u); } pa.needsUpdate = true; }); });
     // level hook
     if (R.sun) {
       var hp = R.rig.position();
