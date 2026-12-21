@@ -1356,7 +1356,7 @@
     Net.send(m); spawnGod(Net.id, m);
   }
   // ---------------- power-up abilities (R) : charge, dash, bite, vine, flap ----------------
-  var ABIL = { muscle: 'COUP (clic) / CHARGE (clic maintenu)', turbo: 'DASH ÉTINCELANT', loup: 'MORSURE', liane: 'LANCER LA LIANE', oiseau: 'BATTRE DES AILES (Espace)' };
+  var ABIL = { muscle: 'COUP (clic) / 2 GROSSES CHARGES (clic maintenu)', turbo: 'DASH ÉTINCELANT', loup: 'MORSURE', liane: 'LANCER LA LIANE', oiseau: 'BATTRE DES AILES (Espace)' };
   function powOn(k) { var R = game.race; return !!(R && R.active[k] != null && R.active[k] > raceTime()); }
   function abilityKind() { var ks = ['loup', 'oiseau', 'liane', 'muscle', 'turbo']; for (var i = 0; i < ks.length; i++) if (powOn(ks[i])) return ks[i]; return null; }
   function others(R) {
@@ -1370,7 +1370,7 @@
     var R = game.race, k = abilityKind(), t = raceTime(); if (!k) return false;
     if (R.rig.knocked > 0 || (R.abCd || 0) > t) return true;
     var f = R.rig.forward(), c = R.rig.chestPosition();
-    if (k === 'muscle') { if (R.charge) return true; R.charge = { t: 0, wind: 0.55, dur: 1.9, dir: { x: f.x, z: f.z }, hit: {}, air: false }; R.abCd = t + 99; sfx('growl'); sfx('riser'); flashNote('ÇA CHARGE…'); }
+    if (k === 'muscle') { if (R.charge) return true; R.charge = { t: 0, wind: 0.55, dur: 2.6, dir: { x: f.x, z: f.z }, hit: {}, air: false }; R.abCd = t + 99; sfx('growl'); sfx('riser'); flashNote('ÇA CHARGE…'); }
     else if (k === 'turbo') { R.dash = { t: 0, hit: {} }; R.abCd = t + 1.0; sfx('dash'); flashNote('DASH !'); R.rig.addVel(new CANNON.Vec3(f.x * 12, 2.5, f.z * 12)); }
     else if (k === 'loup') {
       R.abCd = t + 1.6; R.rig.addVel(new CANNON.Vec3(f.x * 9, 4.5, f.z * 9)); sfx('growl'); R.biteAnim = t + 0.4;
@@ -1452,16 +1452,16 @@
     if (R.charge && R.charge.wind > 0) { var CW = R.charge; CW.wind -= dt; rig.freezeT = Math.max(rig.freezeT || 0, 0.05); if (R.auras[Net.id] && R.auras[Net.id].k === 'muscle') R.auras[Net.id].swell = t + 0.1; else R.auras[Net.id] = { k: 'charge', until: t + 0.1 };
       var fp = rig.position(); if (Math.random() < 0.8) { var aa = Math.random() * 6.283; part({ x: fp.x + Math.sin(aa) * 1.6, y: fp.y - 0.7, z: fp.z + Math.cos(aa) * 1.6 }, 0xff3a1a, 0.35, 0.3, { x: -Math.sin(aa) * 5, y: 1.5, z: -Math.cos(aa) * 5 }, true); }
       R.shake = Math.max(R.shake || 0, 0.15); if (CW.wind <= 0) { sfx('boom'); R.shake = 0.6; impactFrame(false); flashNote('CHARGE !!!'); spawnRing({ x: fp.x, y: fp.y - 0.85, z: fp.z }, 0xff3a1a); } }
-    else if (R.charge) { var C = R.charge; C.t += dt; var sp = Math.min(24, 13 + C.t * 9);
+    else if (R.charge) { var C = R.charge; C.t += dt; var sp = Math.min(28, 14 + C.t * 10);
       // one long, heavy charge: the direction only turns slowly toward where you steer
       var ca = Math.atan2(C.dir.x, C.dir.z), ta = Math.atan2(f.x, f.z), dA = Math.atan2(Math.sin(ta - ca), Math.cos(ta - ca)); ca += Math.max(-0.8 * dt, Math.min(0.8 * dt, dA)); C.dir.x = Math.sin(ca); C.dir.z = Math.cos(ca); var cf = C.dir;
       rig.addVel(new CANNON.Vec3((cf.x * sp - v.x) * 0.55, 0, (cf.z * sp - v.z) * 0.55)); rig.yaw = ca;
       if (Math.random() < 0.7) part({ x: c.x, y: c.y - 0.8, z: c.z }, 0x8a5a3a, 0.6, 0.5, { x: -cf.x * 4, y: 1, z: -cf.z * 4 });
       if (!rig.grounded) C.air = true; else if (C.air) { C.air = false; groundSmash(rig.position(), cf); }
       var BR = R.lvl.breakables; if (BR) for (var bi = 0; bi < BR.length; bi++) { var Bk = BR[bi]; if (Bk.broken) continue; var bx = c.x + cf.x * 0.9 - Bk.x, bz = c.z + cf.z * 0.9 - Bk.z; if (bx * bx + bz * bz < (Bk.r + 0.7) * (Bk.r + 0.7) && Math.abs(c.y - Bk.y) < Bk.h + 1.2) { smashBreak(Bk.id, cf, true); C.t = Math.max(0, C.t - 0.25); } }
-      if (C.t > 0.3 && (v.x * cf.x + v.z * cf.z) < sp * 0.3) { wallSmash(c, cf); R.charge = null; R.abCd = t + 2; rig.applyHit(new CANNON.Vec3(-cf.x * 7, 6, -cf.z * 7), 1.4); }
+      if (C.t > 0.3 && (v.x * cf.x + v.z * cf.z) < sp * 0.3) { wallSmash(c, cf); R.charge = null; R.chargesLeft = (R.chargesLeft == null ? 2 : R.chargesLeft) - 1; R.abCd = R.chargesLeft > 0 ? t + 1.5 : t + 999; rig.applyHit(new CANNON.Vec3(-cf.x * 7, 6, -cf.z * 7), 1.4); }
       others(R).forEach(function (o) { if (C.hit[o.id]) return; var q = o.rig.position(), d = Math.hypot(q.x - c.x, q.z - c.z); if (d < 1.9 && Math.abs(q.y - c.y) < 1.8) { C.hit[o.id] = 1; var sd = ((q.x - c.x) * -f.z + (q.z - c.z) * f.x) > 0 ? 1 : -1; hitOther(o, { x: f.x * 16 - f.z * sd * 9, y: 10, z: f.z * 16 + f.x * sd * 9 }, 2.2); sfx('boom'); R.shake = 0.6; impactFrame(false); } });
-      if (R.charge && (C.t > C.dur || rig.knocked > 0)) { R.charge = null; R.abCd = t + 2; } }
+      if (R.charge && (C.t > C.dur || rig.knocked > 0)) { R.charge = null; R.chargesLeft = (R.chargesLeft == null ? 2 : R.chargesLeft) - 1; R.abCd = R.chargesLeft > 0 ? t + 1.5 : t + 999; } }
     if (R.dash) { var D = R.dash; D.t += dt; rig.addVel(new CANNON.Vec3((f.x * 24 - v.x) * 0.6, 0, (f.z * 24 - v.z) * 0.6));
       for (var i = 0; i < 3; i++) part({ x: c.x + (Math.random() - 0.5) * 0.6, y: c.y + (Math.random() - 0.5) * 0.8, z: c.z + (Math.random() - 0.5) * 0.6 }, [0xffffff, 0xffd23f, 0x3ae0ff][i], 0.35, 0.4, { x: (Math.random() - 0.5) * 3, y: (Math.random() - 0.5) * 3, z: (Math.random() - 0.5) * 3 });
       if ((D.g = (D.g || 0) + dt) > 0.04) { D.g = 0; ghost(rig, Math.random() < 0.5 ? 0xffd23f : 0x9ff4ff); }
@@ -1832,7 +1832,7 @@
     } else {
       ['loup', 'oiseau', 'liane', 'muscle', 'turbo'].forEach(function (q) { if (q !== p) delete R.active[q]; });
       R.active[p] = t + POWERS[p].dur; R.abCd = 0; R.charge = null;
-      if (p === 'muscle') { R.megaHits = 99; R.shake = 0.25; }
+      if (p === 'muscle') { R.chargesLeft = 2; R.megaHits = 99; R.shake = 0.25; }
       flashNote(POWERS[p].name + ' !');
       R.auras[Net.id] = { k: p, until: t + POWERS[p].dur };
     }

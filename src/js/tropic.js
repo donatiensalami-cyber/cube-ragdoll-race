@@ -41,9 +41,9 @@
     function rect(lx0, lx1, lz0, lz1) { var a = k.tp(lx0, lz0), b = k.tp(lx1, lz0), cc = k.tp(lx0, lz1), d = k.tp(lx1, lz1); return { x0: Math.min(a[0], b[0], cc[0], d[0]), x1: Math.max(a[0], b[0], cc[0], d[0]), z0: Math.min(a[1], b[1], cc[1], d[1]), z1: Math.max(a[1], b[1], cc[1], d[1]) }; }
     function sandFloor(z0, z1, y, w, lx) { k.solid([w || W, 1.2, z1 - z0], [lx || 0, y - 0.6, (z0 + z1) / 2], SAND, { tex: 'sand' }); k.footprint.push(k.tBox({ x: lx || 0, z: (z0 + z1) / 2, w: w || W, d: z1 - z0 })); }
     function plankFloor(z0, z1, y, w, lx) { k.solid([w || W, 0.5, z1 - z0], [lx || 0, y - 0.25, (z0 + z1) / 2], PLANK, { tex: 'planks' }); }
-    function rails(z0, z1, y, w, h) { if ((h || 1.6) < 4) return; /* open edges: falling is the fun */ w = w || W; [-1, 1].forEach(function (s) { k.solid([0.4, h || 1.6, z1 - z0], [s * (w / 2 + 0.2), y + (h || 1.6) / 2, (z0 + z1) / 2], 0, { invisible: true }); }); }
+    function rails(z0, z1, y, w, h) { return; /* open edges: falling is the fun */ w = w || W; [-1, 1].forEach(function (s) { k.solid([0.4, h || 1.6, z1 - z0], [s * (w / 2 + 0.2), y + (h || 1.6) / 2, (z0 + z1) / 2], 0, { invisible: true }); }); }
     function rope(z0, z1, y, w) { w = w || W; [-1, 1].forEach(function (s) { for (var z = z0; z <= z1; z += 3) k.deco([0.22, 1.1, 0.22], [s * (w / 2 + 0.2), y + 0.55, z], 0x8a5a2a, { tex: 'planks' }); k.deco([0.08, 0.08, z1 - z0], [s * (w / 2 + 0.2), y + 1.0, (z0 + z1) / 2], 0xe8d8b0); }); }
-    function rockWall(z0, z1, y, side, h, w) { w = w || W; k.solid([1.4, h || 2.2, z1 - z0], [side * (w / 2 + 0.7), y + (h || 2.2) / 2 - 0.2, (z0 + z1) / 2], 0x9a8a72, { tex: 'concrete' }); }
+    function rockWall(z0, z1, y, side, h, w) { return; w = w || W; k.solid([1.4, h || 2.2, z1 - z0], [side * (w / 2 + 0.7), y + (h || 2.2) / 2 - 0.2, (z0 + z1) / 2], 0x9a8a72, { tex: 'concrete' }); }
     var blob = k.geo('tblob', function () { return new T.IcosahedronGeometry(1, 0); }), cyl = k.geo('tcyl6', function () { return new T.CylinderGeometry(0.5, 0.6, 1, 7); }), cone = k.geo('tcone6', function () { return new T.ConeGeometry(1, 1, 7); });
     function palm(lx, lz, y, s, crown) { // curved trunk + fronds (deco)
       s = s || 1; var lean = (hash(lx, lz) - 0.5) * 0.5;
@@ -299,21 +299,27 @@
     var sea = seaPlane(k, T, pts, holes);
     // power-ups: ONE box per spot, spread along the whole route (often enough to matter, never two side by side,
     // so holding two at once for a god power means carrying the first through a whole section)
-    (function () { var r = k.route, n = r.length, used = {}, side = 1, rr = k.rng, fr = []; for (var f0 = 0.03; f0 < 0.97; f0 += 0.03) fr.push(f0);
-      // + extra crates at random spots each game (seeded: same layout for every player), never right next to another one
-      for (var tries = 0, add = 0; add < 14 && tries < 400; tries++) { var nf = 0.03 + rr() * 0.93; if (fr.every(function (q) { return Math.abs(q - nf) > 0.012; })) { fr.push(nf); add++; } }
-      fr.sort(function (a, b) { return a - b; });
-      fr.forEach(function (f) { for (var i = Math.floor(f * n); i < n; i++) { var q = r[i]; if (!q.wp || (q.w || 0) < 8 || used[i] || k.powerups.some(function (e) { return Math.hypot(e.x - q.x, e.z - q.z) < 6; })) continue; used[i] = 1; var cy = Math.cos(q.yaw || 0), sy = Math.sin(q.yaw || 0), o = side * (0.8 + rr() * 2.4); side = rr() < 0.7 ? -side : side;
-        if ((q.w || 0) >= 10 && rr() < 0.6) [-3.2, 0, 3.2].forEach(function (o3) { k.powerups.push({ x: q.x + o3 * cy, y: q.y - 2 + 1.0, z: q.z - o3 * sy }); }); // a row: several players grab one at once
-        else k.powerups.push({ x: q.x + o * cy, y: q.y - 2 + 1.0, z: q.z - o * sy }); break; } }); })();
+    (function () { var r = k.route, n = r.length, rr = k.rng;
+      // a row of crates every few metres along every flat, walkable stretch of the route (lots of them: party chaos)
+      function row(x, y, z, yaw, w) { var cy = Math.cos(yaw || 0), sy = Math.sin(yaw || 0);
+        if (k.powerups.some(function (e) { return Math.hypot(e.x - x, e.z - z) < 3.4; })) return;
+        (w >= 14 ? [-4.5, -1.5, 1.5, 4.5] : w >= 9 ? [-3.2, 0, 3.2] : [-1.4, 1.4]).forEach(function (o3) { k.powerups.push({ x: x + o3 * cy, y: y - 2 + 1.0, z: z - o3 * sy }); }); }
+      for (var i = 1; i < n - 2; i++) { var a = r[i], b = r[i + 1]; if (!a.wp || !b.wp || (a.w || 0) < 4.5 || (b.w || 0) < 4.5 || Math.abs((b.y || 0) - (a.y || 0)) > 0.6) continue;
+        var L = Math.hypot(b.x - a.x, b.z - a.z); if (L > 60) continue;
+        for (var d = 2 + rr() * 4; d < L - 1; d += 6 + rr() * 5) { var u = d / L; row(a.x + (b.x - a.x) * u, a.y + ((b.y || 0) - (a.y || 0)) * u, a.z + (b.z - a.z) * u, a.yaw, Math.min(a.w || 0, b.w || 0)); } }
+      r.forEach(function (q, i) { if (i > 0 && i < n - 1 && q.wp && (q.w || 0) >= 4.5) row(q.x, q.y, q.z, q.yaw, q.w || 0); });
+    })();
     var LIFE = beachLife(k, T, FX, TR);
     var inst = k.instance(c.spawn, fin, -3, { startGate: c.startGate, puzzleArea: c.puzzleArea });
-    inst.pickRespawn = 10;
+    inst.pickRespawn = 7;
     inst.kit = k; inst.beatDeco = k.beatDeco || []; inst.funName = 'Île Tropicale';
     inst.breakables = BRK;
     inst.breakIt = function (id) { var B = BRK[id]; if (!B || B.broken) return null; var out = []; BRK.forEach(function (o) { if (o.g === B.g && !o.broken) { o.broken = true; if (o.b.world) o.b.world.remove(o.b); else if (k.ctx.world.bodies.indexOf(o.b) >= 0) k.ctx.world.remove(o.b); o.m.visible = false; if (o.m.parent) o.m.parent.remove(o.m); out.push(o); } }); return out; };
     function inR(L, x, z) { for (var i = 0; i < L.length; i++) { var r = L[i]; if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return true; } return false; }
-    inst.killAt = function (x, z) { if (inR(tubeRects, x, z)) return -16; if (inR(waterKill, x, z)) return -1.6; return -4; };
+    inst.killAt = function (x, z) { if (inR(tubeRects, x, z)) return -16; if (inR(waterKill, x, z)) return -1.6;
+      // no shortcuts: wander more than 8 m past the edge of the course and you go back to your checkpoint
+      var off = 1e9; for (var i = 0; i < pts.length; i++) { var q = pts[i], d = Math.hypot(q.x - x, q.z - z) - q.w / 2; if (d < off) { off = d; if (off < 8) break; } }
+      if (off > 8) return 1e4; return -4; };
     var fogSave = null;
     inst.onFrame = function (R, dt, t, cam, H) { frameFx(R, dt, t, cam, H); LIFE(dt, t, R); };
 
@@ -321,7 +327,7 @@
     var hitCd = {};
     function rigs(R) { var out = [{ id: 'me', rig: R.rig, me: true }]; if (hostish() && R.botsInit && window.Bots) Bots.list().forEach(function (b) { out.push({ id: b.id, rig: b.rig }); }); return out; }
     function allPos(R) { var out = [R.rig.position()]; Object.keys(R.remotes || {}).forEach(function (id) { try { out.push(R.remotes[id].position()); } catch (e) { } }); if (R.botsInit && window.Bots) Bots.list().forEach(function (b) { out.push(b.rig.position()); }); return out; }
-    function hit(o, v, stun, t, msg, H, cdKey) { var key = o.id + (cdKey || ''); if (hitCd[key] > t) return; hitCd[key] = t + 0.9; if (o.rig.mods && o.rig.mods.shield) return; o.rig.applyHit(o.me ? v : new C.Vec3(v.x, v.y, v.z), stun); if (o.me) { H.flash(msg); H.sfx('hit'); H.shake(0.3); } }
+    function hit(o, v, stun, t, msg, H, cdKey) { var key = o.id + (cdKey || ''); if (hitCd[key] > t) return; hitCd[key] = t + 0.9; if (o.rig.mods && o.rig.mods.shield) return; o.rig.applyHit(o.me ? v : new C.Vec3(v.x, v.y, v.z), stun); if (o.me) { H.sfx('hit'); H.shake(0.3); } }
     function frameFx(R, dt, t, cam, H) {
       var list = rigs(R);
       // crabs: pinch on contact, claws snap
@@ -364,8 +370,7 @@
       var ts = FX.tsu; if (ts) { var u2 = (t + 6) % ts.per, me = R.rig.position(), lm = toL(ts.A, me.x, me.z), near = lm[1] > -40 && lm[1] < ts.L + 10;
         var wx; if (u2 < 4) wx = 80; else if (u2 < 6.2) wx = 80 - (u2 - 4) / 2.2 * 100; else wx = -20 - (u2 - 6.2) * 30;
         ts.wv.position.set(wx, u2 < 4 ? ts.y - 20 + Math.min(1, u2 / 4) * 20 : ts.y - 1, ts.L / 2); ts.wv.visible = wx > -60;
-        if (near && u2 > 1 && u2 < 4) { H.center('TSUNAMI ! MONTE SUR UNE TOUR !'); if (!ts.warned || ts.warned < t - ts.per + 5) { ts.warned = t; H.sfx('riser'); H.shake(0.3); } }
-        else if (near && u2 >= 4 && u2 < 4.1) H.center('');
+        if (near && u2 > 1 && u2 < 4) { if (!ts.warned || ts.warned < t - ts.per + 5) { ts.warned = t; H.sfx('riser'); H.shake(0.3); } }
         if (u2 >= 4 && u2 < 6.4) list.forEach(function (o) { var q = o.rig.position(), l = toL(ts.A, q.x, q.z); if (l[1] < -2 || l[1] > ts.L + 2) return; if (Math.abs(l[0] - wx) < 4 && q.y < ts.y + 2.4) { var v = toWv(ts.A, -16, -30); hit(o, { x: v[0], y: 16, z: v[1] }, 2.6, t, 'EMPORTÉ PAR LE TSUNAMI !', H, 'tsu'); if (o.me) H.shake(0.9); } });
         if (near && u2 >= 4 && u2 < 6.2) H.shake(0.15); }
     }
