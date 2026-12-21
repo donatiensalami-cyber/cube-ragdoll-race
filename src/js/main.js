@@ -2976,6 +2976,7 @@
     aura: function (id, k, d) { var R = game.race; if (R) R.auras[id] = { k: k, until: raceTime() + d }; },
     center: function (t) { $('center').textContent = t; setTimeout(function () { if ($('center').textContent === t) $('center').textContent = ''; }, 2500); },
     cam: function (fn) { var R = game.race; if (R) R.sbCam = fn; },
+    givePow: function (p) { var R = game.race; if (!R) return; if (!R.power) R.power = p; else R.power2 = p; updatePowerHud(); sfx('pick'); },
     tint: function (id, col, k) { var rg = rigOf(id); if (rg) tintRig(rg, col, k); }, bulk: function (id, k) { var rg = rigOf(id); if (rg && rg.setBulk) rg.setBulk(k); },
     note: function (t) { flashNote(t); }, pop: function (p, c) { spawnPop(p, c); }, sfx: function (k) { sfx(k); } };
   function giveSelf(p) { var R = game.race; R.power = p; usePower(); }
