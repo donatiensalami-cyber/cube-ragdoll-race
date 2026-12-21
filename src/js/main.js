@@ -1509,7 +1509,7 @@
     function tryRig(rg, isMe) { if (!rg) return; var q = rg.position(), dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz); if (d < r && Math.abs(q.y - y) < 5) { var v = fn(dx, dz, d); v = { x: v.x * 1.3, y: v.y * 1.2, z: v.z * 1.3 }; rg.applyHit(isMe ? v : new CANNON.Vec3(v.x, v.y, v.z), 2.2); hit = true; if (isMe) { impactFrame(true); R.shake = 1.1; flashNote(GODS[R._godK || 'lance'].name + ' !! (revanche dans 2 s)'); sfx('knock'); R.revengeT = raceTime() + 4.7; } } }
     if (from !== Net.id && !R.rig.mods.shield && !(R._godHitT > raceTime())) { var w0 = hit; tryRig(R.rig, true); if (hit) R._godHitT = raceTime() + 4; hit = hit || w0; }
     if ((game.solo || Net.isHost) && R.botsInit && window.Bots) Bots.list().forEach(function (b) { if (b.id !== from && !(b._godHit > raceTime())) { var was = hit; hit = false; tryRig(b.rig, false); if (hit) b._godHit = raceTime() + 1.2; hit = hit || was; } });
-    if (window.Sandbox && Sandbox.mobs) Sandbox.mobs().forEach(function (mb) { var was = hit; hit = false; tryRig(mb.rig, false); if (hit) Sandbox.hurtMob(mb, { x: 0, z: 0 }, 8); hit = hit || was; });
+    if (window.Sandbox && Sandbox.mobs) Sandbox.mobs(true).forEach(function (mb) { var was = hit; hit = false; tryRig(mb.rig, false); if (hit) Sandbox.hurtMob(mb, { x: 0, z: 0 }, 8); hit = hit || was; });
     return hit;
   }
   function spawnGod(from, m) {
@@ -2936,21 +2936,30 @@
     var v = R.rig.velocity(), hs = Math.sqrt(v.x * v.x + v.z * v.z);
     var rh = R.rhythm && R.mode === 'race', acc = (hs - (R._hs0 || 0)) / Math.max(dt, 0.001); R._hs0 = hs; R._acc = (R._acc || 0) + (Math.max(0, acc) - (R._acc || 0)) * Math.min(1, dt * 5);
     var vtop = 8.5 * (R.rig.mods.speed || 1), kTop = Math.max(0, Math.min(1, (hs - vtop * 0.93) / (vtop * 0.12)));
-    var k = Math.min(1, kTop + R.speedFlash * 1.2 + (R.beatBoostT > 0 ? 0.25 : 0));
+    // speed feel ramps in smoothly from 60 % of top speed (no flicker), then streams outward
+    var kRun = Math.max(0, Math.min(1, (hs - vtop * 0.6) / (vtop * 0.45))); kRun = kRun * kRun * (3 - 2 * kRun);
+    var kT = Math.min(1, kRun * 0.75 + kTop * 0.35 + R.speedFlash * 1.2 + (R.beatBoostT > 0 ? 0.25 : 0));
+    R._sfk = (R._sfk || 0) + (kT - (R._sfk || 0)) * Math.min(1, dt * (kT > (R._sfk || 0) ? 5 : 2.5)); var k = R._sfk;
     var cv = $('speedfx');
     if (!sfxC) { sfxC = cv; sfxG = cv.getContext('2d'); }
-    if (k > 0.02) {
+    if (k > 0.03) {
       if (cv.width !== innerWidth >> 1) { cv.width = innerWidth >> 1; cv.height = innerHeight >> 1; }
-      var W = cv.width, H = cv.height, cx = W / 2, cy = H * 0.45;
+      var W = cv.width, H = cv.height, cx = W / 2, cy = H * 0.46, M = Math.hypot(W, H) * 0.5;
       sfxG.clearRect(0, 0, W, H);
-      sfxG.strokeStyle = rh ? 'rgba(220,250,255,0.7)' : 'rgba(255,255,255,0.55)'; sfxG.lineWidth = rh ? 2 : 1.5;
-      for (var i = 0; i < (rh ? 70 : 34); i++) {
-        var a = Math.random() * Math.PI * 2, r0 = ((rh ? 0.3 : 0.42) + Math.random() * 0.25) * Math.max(W, H), r1 = r0 + (0.08 + Math.random() * 0.2) * Math.max(W, H) * k;
-        sfxG.beginPath(); sfxG.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); sfxG.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); sfxG.stroke();
+      var vg = sfxG.createRadialGradient(cx, cy, M * 0.45, cx, cy, M * 1.05); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(8,12,20,' + (0.42 * k).toFixed(3) + ')'); sfxG.fillStyle = vg; sfxG.fillRect(0, 0, W, H);
+      var NP = rh ? 70 : 52; if (!R._sfp) R._sfp = [];
+      sfxG.lineCap = 'round';
+      for (var i = 0; i < NP; i++) {
+        var q = R._sfp[i]; if (!q) { q = R._sfp[i] = { a: Math.random() * 6.283, r: 0.3 + Math.random() * 0.8, s: 0.6 + Math.random() * 0.8, l: 0.06 + Math.random() * 0.12, w: 0.6 + Math.random() * 1.4 }; }
+        q.r += dt * q.s * (0.5 + 2.2 * k); if (q.r > 1.15) { q.a = Math.random() * 6.283; q.r = 0.32 + Math.random() * 0.15; q.s = 0.6 + Math.random() * 0.8; }
+        var al = k * Math.min(1, (q.r - 0.32) * 3) * Math.min(1, (1.15 - q.r) * 4) * (rh ? 0.8 : 0.6); if (al <= 0.01) continue;
+        var ca = Math.cos(q.a), sa = Math.sin(q.a) * 0.8, r0 = q.r * M, r1 = r0 + q.l * M * (0.4 + 1.4 * k);
+        sfxG.strokeStyle = rh ? 'rgba(220,250,255,' + al.toFixed(3) + ')' : 'rgba(255,255,255,' + al.toFixed(3) + ')'; sfxG.lineWidth = q.w * (rh ? 1.4 : 1);
+        sfxG.beginPath(); sfxG.moveTo(cx + ca * r0, cy + sa * r0); sfxG.lineTo(cx + ca * r1, cy + sa * r1); sfxG.stroke();
       }
-      cv.style.opacity = (0.25 + 0.6 * k).toFixed(2);
+      cv.style.opacity = 1;
     } else cv.style.opacity = 0;
-    var fov = 65 + (rh ? 20 : 12) * kTop + 6 * R.speedFlash + (R.dropFov || 0);
+    var fov = 65 + (rh ? 20 : 12) * kTop * 0.6 + (rh ? 8 : 9) * kRun + 6 * R.speedFlash + (R.dropFov || 0);
     R.spdShake = rh ? kTop * 0.05 : 0;
     if (R && R.godFov) { var gk = (performance.now() - R.godFov) / 1900; if (gk < 1) fov += Math.sin(gk * Math.PI) * 22; else R.godFov = 0; }
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix();
@@ -3095,7 +3104,7 @@
     } else R.sjStart = 0;
     var inp = { moveX: mx, moveZ: mz, jump: !!edges.jump, jumpHeld: !!keys.Space, punch: !!edges.punch, grab: !!(keys.KeyV || mouseGrab) };
     if (game.race) game.race.inpJumpHeld = inp.jumpHeld;
-    R.rig.aimYaw = R.rig && !R.charge && !powOn('oiseau') && !(R.lvl && R.lvl.sandbox && window.Sandbox && Sandbox.driving && Sandbox.driving()) ? camYaw + Math.PI : null; // the body faces where the camera looks; strafing leans it
+    if (R.rig) R.rig.aimYaw = null; // the whole body turns toward where the player is going
     if (R.mode === 'ring') inp.grab = false;
     if (fightMe) {
       // hold away from the opponent = guard (slower); stunned = no control

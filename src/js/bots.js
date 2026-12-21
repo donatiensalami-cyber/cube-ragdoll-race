@@ -30,8 +30,8 @@
     for (var i = 0; i < n; i++) {
       var ox = offs[i % offs.length], oz = i >= 2 ? -1.8 : 0;
       var s = { x: sp.x + ox * Math.cos(yaw) - oz * Math.sin(yaw), y: sp.y, z: sp.z - ox * Math.sin(yaw) - oz * Math.cos(yaw) };
-      var look = window.Rig.normLook ? null : null;
-      var rig = Rig.createLocal(R.ctx, { color: opts.colors && opts.colors[i] != null ? opts.colors[i] : COLORS[i % COLORS.length], name: names[i], seedKey: 'bot' + i + names[i], spawn: s, yaw: yaw });
+      var look = lvl.poorLook ? lvl.poorLook(i) : undefined;
+      var rig = Rig.createLocal(R.ctx, { color: opts.colors && opts.colors[i] != null ? opts.colors[i] : COLORS[i % COLORS.length], name: names[i], seedKey: 'bot' + i + names[i], spawn: s, yaw: yaw, look: look });
       rig.ladders = lvl.ladders || [];
       var pz = persos[i % persos.length], P = pz.mk(Math.random); P.k = pz.k; P.e = pz.e; P.label = pz.label;
       list.push({ P: P, idleT: -2 - Math.random() * 4, hopT: 0, swT: 1 + Math.random() * 2, swDir: 0, swLeft: 0, hesT: 0, id: 'bot' + i, name: names[i], color: COLORS[i % COLORS.length], rig: rig, rng: rnd(((opts.seed || 1) * 31 + i * 977) >>> 0),
