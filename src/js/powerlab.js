@@ -19,11 +19,11 @@
     [50, 100].forEach(function (cz) { k.checkpoint(0, cz, 0, W - 2); });
     var fin = k.tBox({ x: 0, y: 2, z: L, w: W - 2, h: 4, d: 2 }); fin.yaw = 0;
     var inst = k.instance({ x: 0, y: 1.5, z: 3, yaw: 0 }, fin, -20, {});
-    inst.kit = k; inst.powerPool = ['feu', 'glace']; inst.noEmpty = true; inst.noCollapse = true; inst.noMecha = true; inst.pickRespawn = 3; inst.funName = 'Labo';
+    inst.kit = k; inst.powerPool = ['turbo', 'saut', 'muscle', 'bouclier', 'onde', 'meteore', 'orbes', 'eclair', 'pluie', 'loup', 'oiseau', 'liane', 'mdma', 'feu', 'glace']; inst.noEmpty = true; inst.noCollapse = true; inst.noMecha = true; inst.pickRespawn = 3; inst.funName = 'Labo';
     return inst;
   }
   window.Levels = window.Levels || [];
   window.Levels.push({ id: 'labo', bpm: 120, name: 'Labo des pouvoirs', rname: 'Labo des pouvoirs', size: 'petite', classic: true,
-    description: 'Map test : des caisses partout qui donnent la boule de feu sensuelle ou le cône de glace. Maintiens E pour charger, relâche pour tirer.',
+    description: 'Map test : des caisses partout avec tous les pouvoirs du jeu, pour les tester. Flamèche et glace : maintiens E pour charger, relâche pour tirer.',
     build: build });
 })();
