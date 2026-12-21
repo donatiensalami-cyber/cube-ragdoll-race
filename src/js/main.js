@@ -794,7 +794,7 @@
       $('duelSub').textContent = isFighter(Net.id) ? 'Il t\'a cherché, règle-lui son compte !' : 'Tout le monde regarde…';
       updateDuelHud();
     }
-    if (!ring && !zones && !game.test && window.Intro && m.startAt - Net.now() > 6000) Intro.start(R, m.rhythm ? 'serum' : 'fly', ZH);
+    if (!ring && !zones && !game.test && window.Intro && m.startAt - Net.now() > 6000) Intro.start(R, m.rhythm ? 'serum' : 'drop', ZH);
     if (zones) { Zones.begin(R, m, ZH); $('helpbar').textContent = 'Reste dans les cercles · Clic/F attaquer · R super · E échanger avec ton pote · Espace sauter'; }
     // controls reminder during everyone's first race
     if (!ring && !zones && !game.spec && !game.tutoShown) { game.tutoShown = true; R.tutoUntil = performance.now() + 18000; $('tuto').classList.add('on'); }
@@ -854,7 +854,7 @@
   function choosePuzzle(nPlayers) {
     if (game.spec) return null; // watching bots: no QTE
     if (window.__forcePuzzle !== undefined) return window.__forcePuzzle;
-    if (Math.random() < 0.5) return null; // half the time: straight into the race
+    return null; // start puzzles removed: the start is the sky-drop intro now
     var kind = 'qte';
     var seq = [], len = 6 + (nPlayers > 2 ? 1 : 0);
     for (var i = 0; i < len; i++) seq.push((Math.random() * 4) | 0);

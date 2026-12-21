@@ -558,16 +558,19 @@
     var rayFrom = new CANNON.Vec3(), rayTo = new CANNON.Vec3(), rayRes = new CANNON.RaycastResult();
     function groundCheck() {
       var p = bodies[P.pelvis].position, f = rig.forward();
-      var best = 99, bestBody = null;
+      var best = 99, bestBody = null, bn = null;
       var offs = [[0, 0], [f.x * 0.2, f.z * 0.2], [-f.x * 0.2, -f.z * 0.2]];
       for (var k = 0; k < offs.length; k++) {
         rayFrom.set(p.x + offs[k][0], p.y, p.z + offs[k][1]);
         rayTo.set(rayFrom.x, p.y - 2.0, rayFrom.z);
         rayRes.reset();
         world.raycastClosest(rayFrom, rayTo, { collisionFilterMask: 1, skipBackfaces: true }, rayRes);
-        if (rayRes.hasHit && rayRes.distance < best) { best = rayRes.distance; bestBody = rayRes.body; }
+        if (rayRes.hasHit && rayRes.distance < best) { best = rayRes.distance; bestBody = rayRes.body; bn = rayRes.hitNormalWorld.clone(); }
       }
       rig.groundDist = best; rig.groundBody = bestBody;
+      // slope along the motion: > 0 downhill, < 0 uphill (sine of the slope angle)
+      var vv = bodies[P.pelvis].velocity, hv = Math.sqrt(vv.x * vv.x + vv.z * vv.z);
+      rig.slope = bn && bn.y > 0.5 && hv > 0.5 ? (bn.x * vv.x + bn.z * vv.z) / hv : 0;
     }
 
     rig.climb = null; rig.climbCd = 0; rig.ladders = []; rig.upperT = 0; rig.flinchT = 0; rig.blockPose = false;
@@ -711,7 +714,10 @@
       else if (mlen <= 0.1) rig.ramp = Math.max(0, (rig.ramp || 0) - dt * 2.5);
       if (hs0 < 1.5 && rig.grounded) rig.ramp = Math.min(rig.ramp || 0, 0.25 + hs0 * 0.2);
       if (rig.slowT > 0) { rig.slowT -= dt; rig.ramp = Math.min(rig.ramp || 0, 0.3); }
-      var speed = 8.5 * rig.mods.speed * (rig.slowT > 0 ? 0.42 : 1) * (0.5 + 0.5 * (rig.ramp || 0)) * (rig.grabbedBy ? 0.45 : rig.grab ? 0.6 : 1);
+      var slp = rig.grounded ? (rig.slope || 0) : 0;
+      rig.sliding = rig.grounded && slp > 0.14 && hs0 > 3 && !rig.climb && !(rig.knocked > 0) ? Math.min(1, (rig.sliding || 0) + dt * 6) : rig.grounded && slp > 0.08 && rig.sliding ? rig.sliding : 0;
+      var slopeK = slp < -0.08 ? Math.max(0.55, 1 + (slp + 0.08) * 1.4) : rig.sliding ? 1.25 : 1;
+      var speed = slopeK * 8.5 * rig.mods.speed * (rig.slowT > 0 ? 0.42 : 1) * (0.5 + 0.5 * (rig.ramp || 0)) * (rig.grabbedBy ? 0.45 : rig.grab ? 0.6 : 1);
       var gv = gb && gb.type === CANNON.Body.KINEMATIC ? gb.velocity : null;
       var tvx = mx * speed + (gv && rig.grounded ? gv.x : 0);
       var tvz = mz * speed + (gv && rig.grounded ? gv.z : 0);
@@ -811,7 +817,7 @@
       var lean = rig.grounded ? 0.08 + 0.24 * sprint : 0.05;
       var twist = rig.grounded ? 0.32 * sinp * sprint : 0;
       drive(P.torso, qy.mult(qY(CANNON, twist)).mult(qX(CANNON, lean)).mult(qZ(CANNON, 0.06 * cosp * sprint)), 170, 14);
-      drive(P.pelvis, qy.mult(qY(CANNON, -twist * 0.6)), 220, 18);
+      drive(P.pelvis, qy, 1400, 60); var pw0 = bodies[P.pelvis].angularVelocity; pw0.x *= 0.5; pw0.z *= 0.5;
       var bob = rig.grounded ? 0.12 * Math.sin(ph * 2) * sprint : 0;
       drive(P.head, qy.mult(qX(CANNON, -lean * 0.6 + bob)).mult(qZ(CANNON, 0.12 * Math.sin(ph) * sprint)), 40, 3.6);
 
@@ -883,6 +889,13 @@
         drive(P.uArmL, qy.mult(qX(CANNON, -0.9 + bounceG)).mult(qZ(CANNON, 0.25)), 300, 20);
         drive(P.uArmR, qy.mult(qX(CANNON, -0.9 - bounceG)).mult(qZ(CANNON, -0.25)), 300, 20);
         drive(P.lArmL, qy.mult(qX(CANNON, -2.5)), 260, 18); drive(P.lArmR, qy.mult(qX(CANNON, -2.5)), 260, 18);
+      } else if (rig.sliding) {
+        // downhill: surf slide, leaning back, arms out for balance
+        var wob = Math.sin(t * 7) * 0.12;
+        drive(P.torso, qy.mult(qX(CANNON, -0.32)).mult(qY(CANNON, 0.45)).mult(qZ(CANNON, wob * 0.5)), 420, 24);
+        drive(P.head, qy.mult(qX(CANNON, 0.2)), 60, 5);
+        drive(P.uArmL, qy.mult(qZ(CANNON, 1.45 + wob)), 500, 22); drive(P.uArmR, qy.mult(qZ(CANNON, -1.45 + wob)), 500, 22);
+        drive(P.lArmL, qy.mult(qZ(CANNON, 1.7)), 200, 12); drive(P.lArmR, qy.mult(qZ(CANNON, -1.7)), 200, 12);
       } else if (!rig.grounded) {
         // windmill flail on the way up, arms out on the way down
         var fl = t * 16;
@@ -937,6 +950,12 @@
       b.quaternion.set(qT.x, qT.y, qT.z, qT.w); b.angularVelocity.set(0, 0, 0);
     }
     function frac(x) { return x - Math.floor(x); }
+    var fRes = new CANNON.RaycastResult(), fA = new CANNON.Vec3(), fB = new CANNON.Vec3();
+    function footY(x, z, gy) { // actual floor under the foot (slopes, steps), never deeper than the body's own ground
+      fA.set(x, gy + 0.6, z); fB.set(x, gy - 0.6, z); fRes.reset();
+      world.raycastClosest(fA, fB, { collisionFilterMask: 1, skipBackfaces: true }, fRes);
+      return fRes.hasHit ? fRes.hitPointWorld.y + 0.035 : gy + 0.035;
+    }
     function legsPostStep() {
       if (rig.knocked > 0) { legs.forEach(function (l) { l.foot = null; l.stance = false; }); return; }
       var pb = bodies[P.pelvis];
@@ -962,12 +981,15 @@
         } else {
           var hipG = new T3.Vector3(H.x, gy + 0.02, H.z).addScaledVector(right, -l.side * 0.03);
           if (!l.foot) l.foot = hipG.clone();
-          if (gait.freq > 0) {
+          if (rig.sliding) { // surf stance: one foot forward, one back, both gliding on the slope
+            F = hipG.clone().addScaledVector(fwd, l.side * 0.3).addScaledVector(right, -l.side * 0.1); F.y = footY(F.x, F.z, gy) + 0.02;
+            l.plant = F.clone(); l.stance = true; l.foot = F;
+          } else if (gait.freq > 0) {
             var u = frac(rig.cyc + l.off), D = gait.duty;
             var T = 1 / gait.freq;
             if (u < D) { // stance: foot stays where it landed (moves only with a moving floor)
-              if (!l.stance) { l.plant = l.foot.clone(); l.plant.y = gy + 0.02; l.stance = true; }
-              l.plant.x += gait.gvx * dt; l.plant.z += gait.gvz * dt; l.plant.y = gy + 0.02;
+              if (!l.stance) { l.plant = l.foot.clone(); l.plant.y = footY(l.plant.x, l.plant.z, gy) + 0.02; l.stance = true; }
+              l.plant.x += gait.gvx * dt; l.plant.z += gait.gvz * dt; l.plant.y = footY(l.plant.x, l.plant.z, gy) + 0.02;
               F = l.plant.clone();
             } else { // swing toward where the hip will be at mid next stance
               var sw = (u - D) / (1 - D);
@@ -976,15 +998,15 @@
               var tgt = hipG.clone(); tgt.x += gait.vx * ahead; tgt.z += gait.vz * ahead;
               var e = sw * sw * (3 - 2 * sw);
               F = l.lift.clone().lerp(tgt, e);
-              F.y = gy + 0.02 + Math.sin(Math.PI * sw) * (0.1 + 0.28 * gait.sprint);
+              F.y = footY(F.x, F.z, gy) + 0.02 + Math.sin(Math.PI * sw) * (0.1 + 0.28 * gait.sprint);
             }
           } else {
             // standing: keep feet planted, re-step only if the body drifted away
             if (!l.plant || l.plant.distanceTo(hipG) > 0.28) l.plant = hipG.clone();
-            l.plant.y = gy + 0.02;
+            l.plant.y = footY(l.plant.x, l.plant.z, gy) + 0.02;
             F = l.plant.clone(); l.stance = true;
           }
-          l.foot = F;
+          if (!rig.sliding) l.foot = F;
         }
         // 2-bone IK, knee bends forward
         var d = F.clone().sub(H), dist = d.length();
@@ -1012,7 +1034,7 @@
           var E = S.clone().addScaledVector(up, 0.32);
           setBone(a[0], S, up, fwd, 0.16); setBone(a[1], E, lo, fwd, 0.155);
         });
-      } else if (rig.grounded && gait.hs > 1.2 && rig.punchT <= -0.08 && !(rig.windT > 0) && !rig.grab && !rig.grabbedBy && !rig.climb && !rig.blockPose && !(rig.upperT > 0) && !(rig.flinchT > 0) && !rig.holdArm) {
+      } else if (rig.grounded && !rig.sliding && gait.hs > 1.2 && rig.punchT <= -0.08 && !(rig.windT > 0) && !rig.grab && !rig.grabbedBy && !rig.climb && !rig.blockPose && !(rig.upperT > 0) && !(rig.flinchT > 0) && !rig.holdArm) {
         var ph2 = rig.cyc * Math.PI * 2, spr = gait.sprint, amp = (0.5 + 0.7 * spr) * (stl && stl.amp || 1), lead2 = Math.sin(ph2 + 0.35) * amp;
         var elb = 1.05 + 0.55 * spr, qyaw = new T3.Quaternion().setFromAxisAngle(new T3.Vector3(0, 1, 0), rig.yaw), ax = new T3.Vector3(1, 0, 0);
         [[P.uArmL, P.lArmL, 1, -lead2], [P.uArmR, P.lArmR, -1, lead2]].forEach(function (a) {

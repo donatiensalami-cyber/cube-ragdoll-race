@@ -11,6 +11,7 @@
   function start(R, kind, H) {
     stop();
     I = { R: R, kind: kind, H: H, objs: [], subs: [], shown: false };
+    if (kind === 'drop') { I.drop = []; I.crowd = crowd(R); }
     if (kind === 'fly') {
       var sp = R.lvl.spawn || { x: 0, y: 0, z: 0 }, pts = [{ x: sp.x, y: sp.y, z: sp.z }];
       (R.lvl.route || R.lvl.checkpoints || []).forEach(function (p) { pts.push({ x: p.x, y: p.y, z: p.z }); });
@@ -31,6 +32,55 @@
     if (window.Bots) Bots.list().forEach(function (b) { L.push(b.rig); });
     Object.keys(R.remotes || {}).forEach(function (id) { var r = R.remotes[id]; if (r.hasPose && r.hasPose()) L.push(r); });
     return L;
+  }
+  // ---- classic start: everyone drops from the sky onto the start pen, a crowd cheers ----
+  var box = new T.BoxGeometry(1, 1, 1), mats = {};
+  function M(c) { return mats[c] || (mats[c] = new T.MeshLambertMaterial({ color: c })); }
+  function bx(par, w, h, d, x, y, z, c) { var m = new T.Mesh(box, M(c)); m.scale.set(w, h, d); m.position.set(x, y, z); par.add(m); return m; }
+  function fan(i) {
+    var SK = [0xffd8b0, 0xe8b088, 0xb07850, 0x7a4a2a], SH = [0xff4f6a, 0x3ac8ff, 0xffd23f, 0x7dff6a, 0xff8a1a, 0xb86aff, 0xffffff], sk = SK[i % 4], g = new T.Group(), aL = new T.Group(), aR = new T.Group();
+    bx(g, 0.22, 0.72, 0.24, -0.14, 0.36, 0, 0x2a3a5a); bx(g, 0.22, 0.72, 0.24, 0.14, 0.36, 0, 0x2a3a5a); bx(g, 0.56, 0.68, 0.3, 0, 1.08, 0, SH[(i * 3) % SH.length]); bx(g, 0.42, 0.42, 0.42, 0, 1.66, 0, sk); bx(g, 0.44, 0.13, 0.44, 0, 1.9, 0, [0x2a1a0a, 0xe8c858, 0x1a1a1a][i % 3]);
+    aL.position.set(-0.37, 1.38, 0); aR.position.set(0.37, 1.38, 0); bx(aL, 0.17, 0.62, 0.17, 0, -0.3, 0, sk); bx(aR, 0.17, 0.62, 0.17, 0, -0.3, 0, sk); g.add(aL); g.add(aR);
+    if (i % 3 === 0) { var sign = bx(aR, 0.9, 0.55, 0.05, 0, -0.75, 0.1, [0xffd23f, 0xff4f6a, 0x3ac8ff][i % 3]); }
+    return { g: g, aL: aL, aR: aR, ph: i * 1.37 };
+  }
+  function crowd(R) {
+    var sp = R.lvl.spawn || { x: 0, y: 0, z: 0 }, g = new T.Group(), fans = [], yaw = R.lvl.spawnYaw || 0;
+    // bleachers both sides of the start pen + a row behind it
+    [-1, 1].forEach(function (s) {
+      for (var r = 0; r < 2; r++) { var bh = 4.0 + r * 0.9; bx(g, 1.4, bh, 14, s * (10.4 + r * 1.4), bh / 2, -8.5, r ? 0xff4f6a : 0x3ac8ff);
+        for (var i = 0; i < 7; i++) { var f = fan(fans.length); f.g.position.set(s * (10.4 + r * 1.4), bh, -14 + i * 1.9 + r * 0.6); f.g.rotation.y = -s * Math.PI / 2; f.base = f.g.position.y; g.add(f.g); fans.push(f); } }
+    });
+    var ban = new T.Mesh(new T.PlaneGeometry(10, 1.4), new T.MeshBasicMaterial({ map: bannerTex(), side: T.DoubleSide })); ban.position.set(0, 7.2, -15.6); g.add(ban);
+    [-5, 5].forEach(function (x) { bx(g, 0.2, 7.6, 0.2, x, 3.8, -15.6, 0xffffff); });
+    g.position.set(sp.x, (sp.y || 0) - 0.95, sp.z + 13.6); R.ctx.scene.add(g);
+    var C = { g: g, fans: fans, R: R };
+    (function loop() { if (!window.__game || window.__game.race !== R || !g.parent) return; var t = performance.now() / 1000;
+      fans.forEach(function (f) { var j = Math.max(0, Math.sin(t * 7 + f.ph)); f.g.position.y = f.base + j * 0.3; f.aL.rotation.z = -2.5 - j * 0.5; f.aR.rotation.z = 2.5 + j * 0.5; });
+      requestAnimationFrame(loop); })();
+    return C;
+  }
+  function bannerTex() { var c = document.createElement('canvas'); c.width = 512; c.height = 72; var g = c.getContext('2d'); g.fillStyle = '#111'; g.fillRect(0, 0, 512, 72);
+    var cols = ['#ff3a5a', '#ff9a1a', '#ffe23a', '#5aff6a', '#3ae0ff', '#b86aff'], txt = 'ALLEZ LES RAGDOLLS !', x = 18; g.font = '900 48px Impact, Arial Black, sans-serif'; g.textBaseline = 'middle';
+    for (var i = 0; i < txt.length; i++) { g.fillStyle = cols[i % cols.length]; g.fillText(txt[i], x, 38); x += g.measureText(txt[i]).width; } return new T.CanvasTexture(c); }
+  function dropCam(cam, u) {
+    var R = I.R, H = I.H, sp = R.lvl.spawn || { x: 0, y: 0, z: 0 };
+    if (!I.shown) { I.shown = true; H.center(R.L && R.L.name ? R.L.name : ''); H.sfx('riser');
+      var mine = []; if (R.rig && !R.spec) mine.push(R.rig); if (window.Bots && (!window.Net || Net.isHost || (window.__game && __game.solo))) Bots.list().forEach(function (bb) { mine.push(bb.rig); }); mine.forEach(function (r) { var p = r.position(); I.drop.push({ r: r, x: p.x, y: p.y, z: p.z, yaw: r.yaw || 0, landed: false }); }); }
+    var hold = u < 0.3;
+    I.drop.forEach(function (d, i) { var r = d.r;
+      if (hold) r.respawn({ x: d.x, y: d.y + 28 + i * 1.5, z: d.z }, d.yaw);
+      else if (!d.landed) { var p = r.position(); if (Math.random() < 0.5) H.part({ x: p.x, y: p.y + 0.5, z: p.z }, 0xffffff, 0.25, 0.4, { x: 0, y: 3, z: 0 });
+        if (p.y < d.y + 0.6) { d.landed = true; H.spawnRing({ x: p.x, y: d.y - 0.8, z: p.z }, 0xffd23f); for (var k = 0; k < 18; k++) { var a = Math.random() * 6.28; H.part({ x: p.x, y: d.y - 0.6, z: p.z }, [0xff3a5a, 0xffe23a, 0x3ae0ff, 0x7dff6a][k % 4], 0.3, 0.7, { x: Math.cos(a) * 4, y: 3 + Math.random() * 4, z: Math.sin(a) * 4 }); }
+          if (r.addVel) r.addVel(new CANNON.Vec3(0, 7, 0)); H.sfx('boing'); H.shake(0.35); } } });
+    if (u > 0.3 && !I.said1) { I.said1 = true; H.center('ILS TOMBENT DU CIEL'); }
+    if (u > 0.72 && !I.said2) { I.said2 = true; H.center('SPLAT !'); }
+    var who = R.spec && window.Bots ? (Bots.list()[R.specIdx || 0] || {}).rig : R.rig, f = who && who.forward ? who.forward() : { x: 0, z: 1 };
+    var c = who ? who.position() : sp, k = ease(clamp((u - 0.25) / 0.6));
+    cam.position.set(sp.x + f.x * 10 - f.z * 6, sp.y + 6 + (1 - k) * 2, sp.z + f.z * 10 + f.x * 6);
+    var ty = u < 0.3 ? sp.y + 26 : Math.max(sp.y, c.y);
+    cam.lookAt(sp.x, ty, sp.z);
+    return true;
   }
   // a cartoon syringe: glass tube, glowing liquid, plunger, needle (local -y = needle tip)
   function syringe() {
@@ -53,6 +103,7 @@
     if (!I) return false;
     var R = I.R, H = I.H, t = H.raceTime(), u = clamp((t - (END - LEN)) / LEN);
     if (t >= END) { finish(); return false; }
+    if (I.kind === 'drop') return dropCam(cam, u);
     if (I.kind === 'fly') {
       if (!I.shown) { I.shown = true; H.center(R.L && R.L.name ? R.L.name : ''); H.sfx('riser'); }
       var s = ease(u) * I.total, p = at(s), q = at(s + 14), dx = q.x - p.x, dz = q.z - p.z, dl = Math.hypot(dx, dz) || 1;
