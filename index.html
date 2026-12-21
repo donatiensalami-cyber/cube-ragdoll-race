@@ -6232,7 +6232,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     function rect(lx0, lx1, lz0, lz1) { var a = k.tp(lx0, lz0), b = k.tp(lx1, lz0), cc = k.tp(lx0, lz1), d = k.tp(lx1, lz1); return { x0: Math.min(a[0], b[0], cc[0], d[0]), x1: Math.max(a[0], b[0], cc[0], d[0]), z0: Math.min(a[1], b[1], cc[1], d[1]), z1: Math.max(a[1], b[1], cc[1], d[1]) }; }
     function sandFloor(z0, z1, y, w, lx) { k.solid([w || W, 1.2, z1 - z0], [lx || 0, y - 0.6, (z0 + z1) / 2], SAND, { tex: 'sand' }); k.footprint.push(k.tBox({ x: lx || 0, z: (z0 + z1) / 2, w: w || W, d: z1 - z0 })); }
     function plankFloor(z0, z1, y, w, lx) { k.solid([w || W, 0.5, z1 - z0], [lx || 0, y - 0.25, (z0 + z1) / 2], PLANK, { tex: 'planks' }); }
-    function rails(z0, z1, y, w, h) { w = w || W; [-1, 1].forEach(function (s) { k.solid([0.4, h || 1.6, z1 - z0], [s * (w / 2 + 0.2), y + (h || 1.6) / 2, (z0 + z1) / 2], 0, { invisible: true }); }); }
+    function rails(z0, z1, y, w, h) { if ((h || 1.6) < 4) return; /* open edges: falling is the fun */ w = w || W; [-1, 1].forEach(function (s) { k.solid([0.4, h || 1.6, z1 - z0], [s * (w / 2 + 0.2), y + (h || 1.6) / 2, (z0 + z1) / 2], 0, { invisible: true }); }); }
     function rope(z0, z1, y, w) { w = w || W; [-1, 1].forEach(function (s) { for (var z = z0; z <= z1; z += 3) k.deco([0.22, 1.1, 0.22], [s * (w / 2 + 0.2), y + 0.55, z], 0x8a5a2a, { tex: 'planks' }); k.deco([0.08, 0.08, z1 - z0], [s * (w / 2 + 0.2), y + 1.0, (z0 + z1) / 2], 0xe8d8b0); }); }
     function rockWall(z0, z1, y, side, h, w) { w = w || W; k.solid([1.4, h || 2.2, z1 - z0], [side * (w / 2 + 0.7), y + (h || 2.2) / 2 - 0.2, (z0 + z1) / 2], 0x9a8a72, { tex: 'concrete' }); }
     var blob = k.geo('tblob', function () { return new T.IcosahedronGeometry(1, 0); }), cyl = k.geo('tcyl6', function () { return new T.CylinderGeometry(0.5, 0.6, 1, 7); }), cone = k.geo('tcone6', function () { return new T.ConeGeometry(1, 1, 7); });
@@ -6304,7 +6304,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     cp(); sign('LES VAGUES : CACHE-TOI DERRIÈRE LES ROCHERS', '#2a8ab8');
     (function () {
       var y = P.y, L = 52, WW = 12; frame(); sandFloor(0, L, y, WW); k.deco([WW / 2, 0.03, L], [WW / 4, y + 0.01, L / 2], 0xd8b878, { kind: 'flat' });
-      rockWall(0, L, y, -1, 2.4, WW); rails(0, L, y, WW, 1.4); sample(L, 'g', y, y, WW);
+      sample(L, 'g', y, y, WW); // no wall on the sea side: the wave can sweep you off
       var rocks = [[3.2, 9], [-1.2, 18], [3.4, 27], [0.6, 36], [3, 45]];
       rocks.forEach(function (r) { k.solid([2.6, 3.6, 1.8], [r[0], y + 1.7, r[1]], 0x8a7a68, { tex: 'concrete' }); k.addGeo('far|', blob, [r[0], y + 3.5, r[1]], [0.3, 0.7, 0], [1.5, 0.8, 1.1], 0x7a6a58); });
       var A = axes(), g = new T.Group(); g.position.set(A.o[0], 0, A.o[1]); g.rotation.y = P.yaw; k.root0.add(g);
