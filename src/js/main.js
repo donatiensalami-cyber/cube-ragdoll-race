@@ -2844,16 +2844,16 @@
   function flameMat(c, o, add) { return new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: add ? ADD : THREE.NormalBlending, depthWrite: false }); }
   function elemMesh(k, r) {
     var g = new THREE.Group(), L = [];
-    if (k === 'feu') { // flamèche: a slim pink wisp of flame, bright head and a long licking tail
-      var head = new THREE.Mesh(new THREE.IcosahedronGeometry(r * 0.32, 1), new THREE.MeshBasicMaterial({ color: 0xfff0f6 })); g.add(head);
-      var halo = new THREE.Mesh(new THREE.IcosahedronGeometry(r * 0.5, 1), flameMat(0xff4ab8, 0.7)); g.add(halo);
-      var tails = []; [[0.42, 3.2, 0xff4ab8, 0.75], [0.3, 2.4, 0xff8a3a, 0.85], [0.18, 1.6, 0xffd0e8, 0.95]].forEach(function (d, i) {
-        var cg = new THREE.ConeGeometry(r * d[0], r * d[1], 7); cg.translate(0, r * d[1] / 2, 0); var tm = new THREE.Mesh(cg, flameMat(d[2], d[3])); var pv = new THREE.Group(); pv.rotation.x = -Math.PI / 2; pv.add(tm); tm.rotation.y = 0;
-        var holder = new THREE.Group(); holder.add(pv); holder.rotation.y = Math.PI; g.add(holder); tails.push(holder); });
-      for (var w2 = 0; w2 < 4; w2++) { var cg3 = new THREE.ConeGeometry(r * 0.1, r * 1.4, 5); cg3.translate(0, r * 0.7, 0); var wm = new THREE.Mesh(cg3, flameMat(w2 % 2 ? 0xff6ad0 : 0xffb04a, 0.8)); var a3 = w2 / 4 * Math.PI * 2;
-        wm.position.set(Math.cos(a3) * r * 0.25, Math.sin(a3) * r * 0.25, -r * 0.2); wm.rotation.x = -Math.PI / 2 - Math.sin(a3) * 0.6; wm.rotation.y = Math.PI + Math.cos(a3) * 0.6; g.add(wm); tails.push(wm); }
-      g.add(glowSprite(0xa8306a, r * 1.8)); elemEyes(g, r * 0.5, r * 0.3);
-      g.userData.anim = function (t) { halo.scale.setScalar(1 + 0.15 * Math.sin(t * 31)); tails.forEach(function (tm, i) { tm.rotation.z = Math.sin(t * 14 + i * 1.9) * 0.25; tm.scale.set(1, 1, 0.8 + 0.35 * Math.abs(Math.sin(t * 19 + i))); }); };
+    if (k === 'feu') { // flamèche: a little arrow of fire — sharp white-hot tip, slim pink shaft, flickering flame fletching
+      var Lr = 1.1 + r * 0.9, th = 0.09 + r * 0.05, tails = [];
+      function cone(rad, len, col, op, zOff, back) { var cg = new THREE.ConeGeometry(rad, len, 6); cg.translate(0, len / 2, 0); var m = new THREE.Mesh(cg, col === 'w' ? new THREE.MeshBasicMaterial({ color: 0xfff4f8 }) : flameMat(col, op)); m.rotation.x = back ? -Math.PI / 2 : Math.PI / 2; m.position.z = zOff; g.add(m); return m; }
+      cone(th * 1.3, Lr * 0.35, 'w', 1, 0, false); // tip pointing forward (+z)
+      cone(th * 2.0, Lr * 0.45, 0xff3aa8, 0.85, 0.02, false).scale.set(1, 1, 1);
+      var shaft = new THREE.Mesh(new THREE.CylinderGeometry(th * 0.7, th * 0.45, Lr * 0.6, 6), flameMat(0xff7ac8, 0.9)); shaft.rotation.x = Math.PI / 2; shaft.position.z = -Lr * 0.3; g.add(shaft);
+      [[1.3, 1.3, 0xff4ab8, 0.7], [0.95, 1.0, 0xff9a3a, 0.8], [0.6, 0.75, 0xffd0e8, 0.9]].forEach(function (d) { var f = cone(th * d[0], Lr * d[1], d[2], d[3], -Lr * 0.45, true); tails.push(f); });
+      for (var w2 = 0; w2 < 3; w2++) { var a3 = w2 / 3 * Math.PI * 2, fl = cone(th * 0.45, Lr * 0.7, w2 % 2 ? 0xff6ad0 : 0xffb04a, 0.8, -Lr * 0.5, true); fl.position.x = Math.cos(a3) * th; fl.position.y = Math.sin(a3) * th; tails.push(fl); }
+      elemEyes(g, th * 4, th * 1.2);
+      g.userData.anim = function (t) { tails.forEach(function (tm, i) { tm.scale.set(1 + 0.2 * Math.sin(t * 23 + i), 0.7 + 0.5 * Math.abs(Math.sin(t * 17 + i * 1.7)), 1); tm.rotation.z = Math.sin(t * 12 + i) * 0.3; }); };
     } else { // ice: a cluster of jagged crystals
       var im = new THREE.MeshLambertMaterial({ color: 0xbaf0ff, emissive: 0x2a6a9a, transparent: true, opacity: 0.85 });
       for (var j = 0; j < 7; j++) { var cg2 = new THREE.ConeGeometry(r * (j ? 0.3 : 0.45), r * (j ? 1.6 : 2.6), 5); cg2.translate(0, r * (j ? 0.8 : 1.3), 0); var cm = new THREE.Mesh(cg2, im); cm.rotation.set((Math.random() - 0.5) * 1.6, Math.random() * 6, (Math.random() - 0.5) * 1.6); if (!j) cm.rotation.set(0, 0, 0); g.add(cm); }
@@ -2906,7 +2906,7 @@
       if (Math.random() < 0.5) part(C.g.position, C.k === 'feu' ? 0xff5ad8 : 0xbaf0ff, 0.4 + k2 * 0.5, 0.4, { x: (Math.random() - 0.5) * 2, y: 1.5, z: (Math.random() - 0.5) * 2 }); });
     var cand = [{ id: Net.id, rig: R.rig }]; Object.keys(R.remotes || {}).forEach(function (id) { cand.push({ id: id, rig: R.remotes[id] }); }); if (R.botsInit) Bots.list().forEach(function (b) { cand.push({ id: b.id, rig: b.rig }); });
     for (var i = (R.elems || []).length - 1; i >= 0; i--) { var E = R.elems[i], p = E.g.position; p.x += E.v.x * dt; p.z += E.v.z * dt; E.life -= dt;
-      if (E.k === 'feu') { E.g.children[0].scale.setScalar(1 + 0.08 * Math.sin(t * 30)); var sl = Math.hypot(E.v.x, E.v.z) || 1, wig = Math.cos(t * 11 + E.c * 7) * 3.2; p.x += -E.v.z / sl * wig * dt; p.z += E.v.x / sl * wig * dt; if (Math.random() < 0.7) part({ x: p.x + (Math.random() - 0.5) * 0.3, y: p.y + (Math.random() - 0.5) * 0.3, z: p.z + (Math.random() - 0.5) * 0.3 }, [0xff4ab8, 0xff9a2a, 0xffd0f0][(Math.random() * 3) | 0], 0.18 + E.r * 0.35, 0.45, { x: -E.v.x * 0.03, y: 1.5, z: -E.v.z * 0.03 }); }
+      if (E.k === 'feu') { E.g.children[0].scale.setScalar(1 + 0.08 * Math.sin(t * 30)); var sl = Math.hypot(E.v.x, E.v.z) || 1, wig = Math.cos(t * 11 + E.c * 7) * 3.2; p.x += -E.v.z / sl * wig * dt; p.z += E.v.x / sl * wig * dt; if (Math.random() < 0.7) part({ x: p.x + (Math.random() - 0.5) * 0.3, y: p.y + (Math.random() - 0.5) * 0.3, z: p.z + (Math.random() - 0.5) * 0.3 }, [0xff4ab8, 0xff9a2a, 0xffd0f0][(Math.random() * 3) | 0], 0.1 + E.r * 0.1, 0.35, { x: -E.v.x * 0.03, y: 1.5, z: -E.v.z * 0.03 }); }
       else { E.sd -= Math.hypot(E.v.x, E.v.z) * dt; while (E.sd <= 0) { E.sd += 0.55; var hh = 1.1 + E.c * 2.6, ww = 0.25 + E.c * 0.35; for (var n2 = 0; n2 < 3; n2++) iceSpike(R, p.x + (Math.random() - 0.5) * (0.8 + E.c), E.gy, p.z + (Math.random() - 0.5) * 0.5, hh * (0.5 + Math.random() * 0.6), ww); }
         if (Math.random() < 0.7) part({ x: p.x, y: E.gy + 0.3, z: p.z }, 0xeaffff, 0.6, 0.5, { x: (Math.random() - 0.5) * 3, y: 2.5, z: (Math.random() - 0.5) * 3 }); }
       if (E.g.userData.anim) E.g.userData.anim(t);

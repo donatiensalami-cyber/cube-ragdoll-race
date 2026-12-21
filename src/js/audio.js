@@ -99,18 +99,23 @@
       kick: { f0: 150, f1: 49, pd: 0.07, dec: 0.38, v: 0.95, click: 0.2 }, chord: 'piano', chordRx: 'piano', bass: 'deep', bassRx: 'offbeat', lead: 'pluck',
       perc: 'conga' }
     ,
-    // LE TRAIN: driving, bright groove; metal clanks like the rails, rolling bass
-    train: { name: 'Le Train', bpm: 128, swing: 0.14, key: 9, mode: 'major', seed: 131, ind: 0.3,
-      prog: [[9, 'maj9', 2], [4, 'd9', 2], [6, 'm9', 2], [2, 'maj9', 2]],
-      kick: { f0: 145, f1: 48, pd: 0.07, dec: 0.36, v: 0.88, click: 0.18 }, chord: 'stab', chordRx: 'garage', bass: 'deep', bassRx: 'rolling', lead: 'pluck',
-      perc: 'metal' },
+    // LE TRAIN: steampunk deep house — chuffing steam on the 8ths, brass-like saw riffs, clanking metal, funky organ chops
+    train: { name: 'Le Train — steampunk', bpm: 124, swing: 0.2, key: 2, mode: 'minor', seed: 131, ind: 0.25, steam: true, funk: true,
+      prog: [[2, 'm9', 2], [10, 'maj9', 1], [0, 'd9', 1], [7, 'm9', 2], [9, 'd9', 2]],
+      kick: { f0: 135, f1: 52, pd: 0.07, dec: 0.32, v: 0.85, click: 0.2 }, chord: 'organ', chordRx: 'funk', bass: 'deep', bassRx: 'funk', lead: 'saw',
+      perc: 'steam' },
+    // LA PLAGE: Italian piano house — bright piano stabs, octave disco bass, congas, sunny I-vi-IV-V
+    italo: { name: 'La Plage — italo house', bpm: 122, swing: 0.2, key: 5, mode: 'major', seed: 151, funk: true, dreamy: true,
+      prog: [[5, 'maj9', 1], [2, 'm9', 1], [10, 'maj9', 1], [0, 'd9', 1]],
+      kick: { f0: 130, f1: 52, pd: 0.075, dec: 0.32, v: 0.82, click: 0.14 }, chord: 'piano', chordRx: 'piano', bass: 'deep', bassRx: 'disco', lead: 'marimba',
+      perc: 'conga' },
     // LE LABO: playful lab bleeps, bubbly perc, bells
     labo: { name: 'Le Labo', bpm: 124, swing: 0.17, key: 1, mode: 'minor', seed: 141,
       prog: [[1, 'm9', 2], [9, 'maj9', 2], [6, '69', 2], [8, 'sus', 2]],
       kick: { f0: 140, f1: 48, pd: 0.075, dec: 0.36, v: 0.85, click: 0.15 }, chord: 'rhodes', chordRx: 'deep', bass: 'deep', bassRx: 'garage', lead: 'bell',
       perc: 'bubble' }
   };
-  var ALIAS = { sandbox: 'plage', tropique: 'plage', depot: 'rue', street: 'rue', 0: 'parc', 1: 'chantier', 2: 'docks', 3: 'toits', 4: 'rue', lobby: 'menu' };
+  var ALIAS = { sandbox: 'plage', tropique: 'italo', depot: 'rue', street: 'rue', 0: 'parc', 1: 'chantier', 2: 'docks', 3: 'toits', 4: 'rue', lobby: 'menu' };
 
   // rhythm templates: [step16, len16, octave(+12 per 1), opt]
   var BASS_RX = {
@@ -140,6 +145,7 @@
     metal: [[2, 'metal', 1], [7, 'metal', 1.5], [10, 'metal', 0.8], [11, 'rim', 1], [15, 'metal', 1.2]],
     chantier: [[3, 'metal', 1], [7, 'cow', 1], [11, 'metal', 1.3], [14, 'rim', 1]],
     tropic: [[3, 'steel', 1.5], [6, 'steel', 1], [7, 'conga', 1.33], [10, 'steel', 1.33], [12, 'conga', 1], [14, 'steel', 2]],
+    steam: [[2, 'metal', 1], [6, 'cow', 0.8], [7, 'metal', 1.5], [10, 'metal', 0.8], [13, 'cow', 1], [15, 'metal', 1.2]],
     bubble: [[1, 'bubble', 1], [6, 'bubble', 1.5], [9, 'bubble', 1.2], [13, 'bubble', 2], [15, 'rim', 1]]
   };
   // arrangement: L = layers. k kick, c clap, h hats, o open hats, s shaker, p perc, b bass, ch chords, pd pad,
@@ -215,7 +221,7 @@
     // intensity tone: lowpass + highshelf before the volume
     C.tone = ac.createBiquadFilter(); C.tone.type = 'lowpass'; C.tone.frequency.value = 12000; C.tone.Q.value = 0.5;
     C.shelf = ac.createBiquadFilter(); C.shelf.type = 'highshelf'; C.shelf.frequency.value = 6000; C.shelf.gain.value = -1.5;
-    C.bass = ac.createBiquadFilter(); C.bass.type = 'lowshelf'; C.bass.frequency.value = 110; C.bass.gain.value = -2.5;
+    C.bass = ac.createBiquadFilter(); C.bass.type = 'lowshelf'; C.bass.frequency.value = 110; C.bass.gain.value = -5;
     C.tone.connect(C.shelf); C.shelf.connect(C.bass); C.bass.connect(C.musicGain);
     C.duck = ac.createGain(); C.duck.gain.value = 1; C.duck.connect(C.tone);
     C.musicIn = C.duck;
@@ -318,6 +324,7 @@
     if ((L.o || I > 0.6) && s % 4 === 2) this.hat(ts, 0.55, true);
     if (d.ind && L.k && !nk) { if (s % 2 === 0 && s % 4 !== 0) this.hat(t, 0.25 * d.ind, false); if (d.ind >= 1 && (s === 7 || s === 11) && bar % 2 === 0) this.kick(t, 0.45); }
     if (d.funk && L.k && (s === 2 || s === 6 || s === 9 || s === 14)) { var fc = this.chordAt(bar).c[0]; this.lead(ts, bassNote(fc) + 36 + (s === 9 ? 7 : 0), this.s16 * 0.7, 0.55, 'clav'); }
+    if (d.steam && L.k && !nk && s % 2 === 0) this.chuff(ts, s % 4 === 2 ? 1 : 0.55);
     if ((L.s || I > 0.35) && (L.k || L.c)) this.shaker(ts, s % 2 ? 0.45 : 0.75);
     if (L.p || I > 0.5) {
       var pr = PERC[d.perc] || PERC.rim;
@@ -408,6 +415,15 @@
     var pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
     if (pan) { pan.pan.value = open ? -0.15 : 0.18; g.connect(pan); pan.connect(this.drums); } else g.connect(this.drums);
   };
+  // steam-engine chuff: a short filtered noise puff that sweeps down
+  Track.prototype.chuff = function (t, v) {
+    var ac = this.ac, n = this.noiseSrc(t, 0.2), bp = ac.createBiquadFilter(), g = ac.createGain();
+    bp.type = 'bandpass'; bp.Q.value = 1.4; bp.frequency.setValueAtTime(2400, t); bp.frequency.exponentialRampToValueAtTime(700, t + 0.14);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.11 * v, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    n.connect(bp); bp.connect(g);
+    var pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+    if (pan) { pan.pan.value = 0.3; g.connect(pan); pan.connect(this.drums); } else g.connect(this.drums);
+  };
   Track.prototype.shaker = function (t, v) {
     var ac = this.ac, n = this.noiseSrc(t, 0.08), hp = ac.createBiquadFilter(), g = ac.createGain();
     hp.type = 'bandpass'; hp.frequency.value = 6500; hp.Q.value = 1.2;
@@ -455,7 +471,7 @@
   Track.prototype.bass = function (t, midi, len, v, step) {
     var ac = this.ac, f = mtof(midi), type = this.def.bass, g = ac.createGain(), lp = ac.createBiquadFilter();
     var sub = ac.createOscillator(), sg = ac.createGain();
-    sub.type = 'sine'; sub.frequency.value = f; sg.gain.value = type === 'acid' ? 0.35 : 0.62;
+    sub.type = 'sine'; sub.frequency.value = f; sg.gain.value = type === 'acid' ? 0.3 : 0.42;
     sub.connect(sg); sg.connect(g);
     var o = ac.createOscillator();
     o.type = type === 'sub' ? 'triangle' : 'sawtooth'; o.frequency.value = f;

@@ -4,7 +4,7 @@ window.MySongs = (function () {
   'use strict';
   var list = [], db = null, cur = null, playing = false, last = -1, pool = null;
   // the game's own tracks per map (files in music/); the player's own songs, if any, take priority
-  var MAPS = { tropique: ['broski', 'etage25'], train: ['terminal'], labo: ['plaines', 'discomfort'] };
+  var MAPS = {};
   function open(cb) { if (db) return cb(db); try { var rq = indexedDB.open('plugg_songs', 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('s', { autoIncrement: true }); }; rq.onsuccess = function () { db = rq.result; cb(db); }; rq.onerror = function () { cb(null); }; } catch (e) { cb(null); } }
   function load(done) { open(function (d) { if (!d) return done && done(); var out = [], tx = d.transaction('s', 'readonly'), cr = tx.objectStore('s').openCursor(); cr.onsuccess = function () { var c = cr.result; if (c) { out.push(c.value); c.continue(); } else { list = out; done && done(); } }; }); }
   function add(files, done) { open(function (d) { if (!d) return; var tx = d.transaction('s', 'readwrite'), st = tx.objectStore('s'); [].forEach.call(files, function (f) { st.add({ name: f.name, blob: f }); }); tx.oncomplete = function () { load(done); }; }); }
