@@ -23,8 +23,8 @@
   var POWERS = {
     turbo: { name: 'Turbo', icon: '»', dur: 4 },
     saut: { name: 'Super saut', icon: '↑', dur: 6 },
-    muscle: { name: 'Hyper musclé', icon: '', dur: 8 },
-    bouclier: { name: 'Bouclier', icon: '◆', dur: 6 },
+    muscle: { name: 'Hyper musclé', icon: '', dur: 12 },
+    bouclier: { name: 'Armure', icon: '◆', dur: 6 },
     onde: { name: 'Onde de choc', icon: '', dur: 0 },
     meteore: { name: 'Météorite', icon: '', dur: 0 },
     orbes: { name: 'Boules d\'énergie', icon: 'o', dur: 0 },
@@ -514,6 +514,7 @@
           if (R.mode === 'ring') { receiveFightHit(from, m); break; }
           if (R.grabbedBy && !m.throw) clearGrabbed();
           var hv = m.v, hs = m.stun;
+          if (R.rig.mods.shield && hv && !m.reflect) { Net.sendTo(from, { type: 'hit', v: { x: -hv.x * 1.2, y: Math.max(6, Math.abs(hv.y)), z: -hv.z * 1.2 }, stun: 1.3, reflect: 1 }); armorZap(R.rig); flashNote('RENVOYÉ !'); }
           if (R.rig.mods.muscle && hv) { hv = { x: hv.x * 0.35, y: hv.y * 0.35, z: hv.z * 0.35 }; hs = (hs || 0) * 0.3; }
           var ok = R.rig.applyHit(hv, hs);
           if (ok) rev('hit', { a: from, b: Net.id, kind: m.tase ? 'tase' : m.bat ? 'bat' : m.boom ? 'boom' : m.throw ? 'throw' : m.mega ? 'mega' : 'punch' });
@@ -581,6 +582,8 @@
         if (R && R.remotes[from] && 'wpn' in m) holdMesh(R.remotes[from], m.wpn || null);
         if (R && m.zap) spawnZap({ x: m.zap[0], y: m.zap[1], z: m.zap[2] }, { x: m.zap[3], y: m.zap[4], z: m.zap[5] });
         if (R && m.blast) { if (R.rcs[from]) { R.ctx.scene.remove(R.rcs[from].m); delete R.rcs[from]; } explodeAt({ x: m.blast[0], y: m.blast[1], z: m.blast[2] }); }
+        if (R && m.brk != null && R.lvl.breakIt) smashBreak(m.brk, { x: m.d ? m.d[0] : 0, z: m.d ? m.d[1] : 1 }, false);
+        if (R && m.crater) { var cg = { x: m.crater[0], y: m.crater[1], z: m.crater[2] }; spawnRing(cg, 0x2bff88); sfx('boom'); for (var ci = 0; ci < 16; ci++) { var ca = Math.random() * 6.283; part({ x: cg.x, y: cg.y + 0.2, z: cg.z }, [0x8a6a4a, 0xc8a878][ci % 2], 0.35, 0.9, { x: Math.sin(ca) * 5, y: 5, z: Math.cos(ca) * 5 }); } }
         if (R && (m.rope || m.ropeTo) && R.remotes[from]) {
           var rfrom = R.remotes[from], rpt = m.rope ? { x: m.rope[0], y: m.rope[1], z: m.rope[2] } : null, rto = m.ropeTo;
           addRope(function () { return rfrom.handsPosition(); }, function () {
@@ -1251,6 +1254,7 @@
     var h = '', p = R.power, p2 = R.power2, g = godOf(p, p2), ab = abilityKind();
     if (p) h += '<div><span class="kc">E</span>' + esc(POWERS[p].name) + (p2 ? ' <small>puis ' + esc(POWERS[p2].name) + '</small>' : '') + '</div>';
     if (g) h += '<div class="kg"><span class="kc">G</span>POUVOIR DE DIEU : ' + GODS[g].name + '</div>';
+    if (powOn('saut')) h += '<div class="ka"><span class="kc">ESPACE (maintenir)</span>SUPER SAUT CHARGÉ</div>';
     if (ab) h += '<div class="ka"><span class="kc">' + (ab === 'oiseau' ? 'ESPACE' : ab === 'liane' ? 'CLIC DROIT' : 'CLIC') + '</span>' + ABIL[ab] + ' <small>' + Math.ceil(R.active[ab] - t) + ' s</small></div>';
     if (h !== R._kh) { R._kh = h; $('keyHud').innerHTML = h; }
   }
@@ -1284,7 +1288,7 @@
     Net.send(m); spawnGod(Net.id, m);
   }
   // ---------------- power-up abilities (R) : charge, dash, bite, vine, flap ----------------
-  var ABIL = { muscle: 'CHARGE', turbo: 'DASH ÉTINCELANT', loup: 'MORSURE', liane: 'LANCER LA LIANE', oiseau: 'BATTRE DES AILES (Espace)' };
+  var ABIL = { muscle: 'CHARGE (1 seule)', turbo: 'DASH ÉTINCELANT', loup: 'MORSURE', liane: 'LANCER LA LIANE', oiseau: 'BATTRE DES AILES (Espace)' };
   function powOn(k) { var R = game.race; return !!(R && R.active[k] != null && R.active[k] > raceTime()); }
   function abilityKind() { var ks = ['loup', 'oiseau', 'liane', 'muscle', 'turbo']; for (var i = 0; i < ks.length; i++) if (powOn(ks[i])) return ks[i]; return null; }
   function others(R) {
@@ -1298,7 +1302,7 @@
     var R = game.race, k = abilityKind(), t = raceTime(); if (!k) return false;
     if (R.rig.knocked > 0 || (R.abCd || 0) > t) return true;
     var f = R.rig.forward(), c = R.rig.chestPosition();
-    if (k === 'muscle') { R.muscleLvl = (R.muscleLvl || 0) + 1; R.charge = { t: 0, dur: 1.1, v0: 11 + R.muscleLvl * 2.5, hit: {} }; R.abCd = t + 1.4; sfx('boom'); R.shake = 0.4; flashNote('CHARGE !' + (R.muscleLvl > 1 ? ' x' + R.muscleLvl : '')); }
+    if (k === 'muscle') { if (R.charge) return true; R.charge = { t: 0, dur: 1.9, dir: { x: f.x, z: f.z }, hit: {}, air: false }; R.abCd = t + 99; sfx('boom'); sfx('growl'); R.shake = 0.5; impactFrame(false); flashNote('CHARGE !!!'); }
     else if (k === 'turbo') { R.dash = { t: 0, hit: {} }; R.abCd = t + 1.0; sfx('dash'); flashNote('DASH !'); R.rig.addVel(new CANNON.Vec3(f.x * 12, 2.5, f.z * 12)); }
     else if (k === 'loup') {
       R.abCd = t + 1.6; R.rig.addVel(new CANNON.Vec3(f.x * 9, 4.5, f.z * 9)); sfx('growl'); R.biteAnim = t + 0.4;
@@ -1311,25 +1315,82 @@
     else if (k === 'oiseau') flap();
     return true;
   }
+  var VINE_R = 16;
+  function vineTarget() { // camera aim + a generous cone toward players, short reach
+    var R = game.race, rig = R.rig, h = rig.fistPosition(), dir = aimDir(), origin = new THREE.Vector3(h.x, h.y + 0.2, h.z), best = null, bs = 1e9, pt = null;
+    others(R).forEach(function (o) { var q = o.rig.chestPosition(), v = new THREE.Vector3(q.x - origin.x, q.y - origin.y, q.z - origin.z), tt = v.dot(dir); if (tt < 1 || tt > VINE_R) return; var off = v.clone().addScaledVector(dir, -tt).length(), sc = off / (0.8 + tt * 0.2); if (sc < 1 && sc + tt * 0.01 < bs) { bs = sc + tt * 0.01; best = o; } });
+    if (!best) { hookRay.set(origin, dir); hookRay.far = VINE_R; var hits = hookRay.intersectObjects(R.camBlockers, false); for (var i = 0; i < hits.length; i++) if (hits[i].distance > 1.2) { pt = hits[i].point.clone(); break; } }
+    return { origin: origin, dir: dir, best: best, pt: pt };
+  }
+  function vineReticle(R, on) {
+    if (!R._vr) { var m = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.5, 24), new THREE.MeshBasicMaterial({ color: 0x3aff6a, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthTest: false, depthWrite: false })); m.renderOrder = 999; R.ctx.scene.add(m); R._vr = m; }
+    var m = R._vr; if (!on) { m.visible = false; return; }
+    if (((R._vrN = (R._vrN || 0) + 1) % 3) !== 0 && m.visible) { m.lookAt(camera.position); return; }
+    var VT = vineTarget(), q = VT.best ? VT.best.rig.chestPosition() : VT.pt;
+    if (!q) { m.visible = false; return; }
+    m.visible = true; m.position.set(q.x, q.y, q.z); m.lookAt(camera.position); var z = VT.best ? 1.6 + 0.2 * Math.sin(performance.now() / 80) : 1; m.scale.set(z, z, z); m.material.color.setHex(VT.best ? 0xff3a6a : 0x3aff6a);
+  }
   function fireVine() {
-    var R = game.race, rig = R.rig, h = rig.fistPosition(), dir = aimDir(), origin = new THREE.Vector3(h.x, h.y + 0.2, h.z), best = null, bt = 34, get = null;
-    others(R).forEach(function (o) { var q = o.rig.chestPosition(), v = new THREE.Vector3(q.x - origin.x, q.y - origin.y, q.z - origin.z), tt = v.dot(dir); if (tt < 1 || tt > bt) return; if (v.clone().addScaledVector(dir, -tt).length() < 1.4 + tt * 0.06) { bt = tt; best = o; } });
+    var R = game.race, rig = R.rig, VT = vineTarget(), origin = VT.origin, dir = VT.dir, best = VT.best, get = null;
     if (best) get = function () { return best.rig.chestPosition(); };
-    else { hookRay.set(origin, dir); hookRay.far = 38; var hits = hookRay.intersectObjects(R.camBlockers, false); for (var i = 0; i < hits.length; i++) if (hits[i].distance > 1.2) { var pt = hits[i].point.clone(); get = function () { return pt; }; break; } }
+    else if (VT.pt) { var pt = VT.pt; get = function () { return pt; }; }
     sfx('hook');
-    if (!get) { flashNote('LIANE… rien à attraper'); var miss = origin.clone().addScaledVector(dir, 30); addRope(function () { return rig.fistPosition(); }, function () { return miss; }, 0.3, null, 0x3aa83a); return; }
+    if (!get) { flashNote('LIANE… trop loin'); var miss = origin.clone().addScaledVector(dir, VINE_R); addRope(function () { return rig.fistPosition(); }, function () { return miss; }, 0.3, null, 0x3aa83a); return; }
     var p0 = get(), dur = Math.min(1.8, 0.6 + origin.distanceTo(new THREE.Vector3(p0.x, p0.y, p0.z)) / 20);
     R.hook = { pt: p0, get: get, t: 0, next: 0, dur: dur, vine: true };
     addRope(function () { return rig.fistPosition(); }, get, dur, function () { return !R.hook; }, 0x3aa83a);
     if (best) { flashNote('LIANE SUR ' + (R.names[best.id] || '?') + ' !'); Net.send({ type: 'fx', ropeTo: best.id, dur: dur }); } else Net.send({ type: 'fx', rope: [p0.x, p0.y, p0.z], dur: dur });
   }
   function flap() { var R = game.race, v = R.rig.velocity(); R.rig.addVel(new CANNON.Vec3(0, 8.5 - v.y, 0)); R.rig.airT = Math.max(R.rig.airT || 0, 0.2); R.flapT = raceTime() + 0.25; sfx('flap'); var c = R.rig.chestPosition(); for (var i = 0; i < 4; i++) part(c, [0xff3a3a, 0x3a8aff, 0xffd23f][i % 3], 0.3, 0.5, { x: (Math.random() - 0.5) * 3, y: -2, z: (Math.random() - 0.5) * 3 }); }
+  function superLand(ch) { // super jump landing: a little crater, voxel debris, knock the ones too close
+    var R = game.race, p = R.rig.position(), rad = 2.2 + 1.6 * ch, g = { x: p.x, y: p.y - 0.85, z: p.z };
+    var cr = new THREE.Mesh(new THREE.CircleGeometry(rad * 0.75, 20), new THREE.MeshBasicMaterial({ color: 0x3a2a1a, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); cr.rotation.x = -Math.PI / 2; cr.position.set(g.x, g.y + 0.03, g.z); R.ctx.scene.add(cr);
+    var lip = new THREE.Mesh(new THREE.RingGeometry(rad * 0.7, rad * 0.9, 20), new THREE.MeshBasicMaterial({ color: 0x8a6a4a, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide })); lip.rotation.x = -Math.PI / 2; lip.position.set(g.x, g.y + 0.05, g.z); R.ctx.scene.add(lip);
+    var t0 = performance.now(); (function fade() { var k = (performance.now() - t0) / 4000; if (k >= 1 || !game.race) { R.ctx.scene.remove(cr); R.ctx.scene.remove(lip); cr.geometry.dispose(); lip.geometry.dispose(); return; } if (k > 0.6) { cr.material.opacity = 0.55 * (1 - k) / 0.4; lip.material.opacity = 0.6 * (1 - k) / 0.4; } requestAnimationFrame(fade); })();
+    for (var i = 0; i < 14 + ch * 12; i++) { var a = Math.random() * 6.283, sp = 3 + Math.random() * 4; part({ x: g.x + Math.sin(a) * 0.6, y: g.y + 0.2, z: g.z + Math.cos(a) * 0.6 }, [0x8a6a4a, 0xc8a878, 0x5a4a3a][i % 3], 0.35, 0.9, { x: Math.sin(a) * sp, y: 4 + Math.random() * 4, z: Math.cos(a) * sp }); }
+    spawnRing(g, 0x2bff88); sfx('boom'); R.shake = 0.35 + 0.35 * ch;
+    others(R).forEach(function (o) { var q = o.rig.position(), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz); if (d < rad && Math.abs(q.y - p.y) < 1.6) { var k2 = (1 - d / rad) * 0.6 + 0.4, inv = 1 / Math.max(d, 0.3); hitOther(o, { x: dx * inv * 9 * k2, y: 7 * k2, z: dz * inv * 9 * k2 }, 1.1); } });
+    Net.send({ type: 'fx', crater: [g.x, g.y, g.z, rad] });
+  }
+  function debris(p, dir, cols, n, big) { // flying voxel chunks (visual only)
+    var R = game.race, g = new THREE.BoxGeometry(1, 1, 1), list = [];
+    for (var i = 0; i < n; i++) { var s2 = (big ? 0.3 : 0.15) + Math.random() * (big ? 0.35 : 0.15), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: cols[i % cols.length] })); m.scale.setScalar(s2); m.position.set(p.x + (Math.random() - 0.5) * 1.2, p.y + (Math.random() - 0.3) * 1.2, p.z + (Math.random() - 0.5) * 1.2); R.ctx.scene.add(m);
+      list.push({ m: m, vx: dir.x * (6 + Math.random() * 8) + (Math.random() - 0.5) * 7, vy: 3 + Math.random() * 7, vz: dir.z * (6 + Math.random() * 8) + (Math.random() - 0.5) * 7, rx: Math.random() * 10, ry: Math.random() * 10 }); }
+    var t0 = performance.now(), last = t0; (function step() { var now = performance.now(), d = Math.min(0.05, (now - last) / 1000); last = now; var k = (now - t0) / 2200;
+      list.forEach(function (o) { o.vy -= 22 * d; o.m.position.x += o.vx * d; o.m.position.y += o.vy * d; o.m.position.z += o.vz * d; if (o.m.position.y < p.y - 1.4) { o.m.position.y = p.y - 1.4; o.vy *= -0.3; o.vx *= 0.7; o.vz *= 0.7; } o.m.rotation.x += o.rx * d; o.m.rotation.y += o.ry * d; if (k > 0.7) o.m.scale.multiplyScalar(0.94); });
+      if (k >= 1 || !game.race) { list.forEach(function (o) { R.ctx.scene.remove(o.m); o.m.material.dispose(); }); g.dispose(); return; } requestAnimationFrame(step); })();
+  }
+  function smashBreak(id, dir, send) {
+    var R = game.race; if (!R.lvl.breakIt) return; var gone = R.lvl.breakIt(id); if (!gone || !gone.length) return;
+    gone.forEach(function (o) { var i = R.camBlockers.indexOf(o.m); if (i >= 0) R.camBlockers.splice(i, 1); debris(o, dir, [o.col, 0x8a5a2a, 0xf0d49a], 7, true); });
+    sfx('boom'); sfx('bat'); R.shake = Math.max(R.shake || 0, 0.7); impactFrame(true); if (window.adPop) adPop('CRAAAC !');
+    if (send) Net.send({ type: 'fx', brk: id, d: [dir.x, dir.z] });
+  }
+  function wallSmash(c, dir) { // charge into a solid wall: it cracks, chunks fly, you bounce off
+    var p = { x: c.x + dir.x * 0.9, y: c.y, z: c.z + dir.z * 0.9 };
+    debris(p, { x: -dir.x * 0.6, z: -dir.z * 0.6 }, [0x9a9a9a, 0x6a6a6a, 0xc8b89a], 16, false);
+    var R = game.race, cr = new THREE.Mesh(new THREE.CircleGeometry(1.1, 7), new THREE.MeshBasicMaterial({ color: 0x2a2420, transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); cr.position.set(c.x + dir.x * 0.45, c.y, c.z + dir.z * 0.45); cr.lookAt(c.x, c.y, c.z); R.ctx.scene.add(cr);
+    setTimeout(function () { R.ctx.scene.remove(cr); cr.geometry.dispose(); }, 4000);
+    sfx('boom'); sfx('knock'); R.shake = 0.9; impactFrame(true); flashNote('BOUM ! LE MUR EN PREND UN COUP');
+    Net.send({ type: 'fx', crater: [p.x, p.y - 0.8, p.z, 1] });
+  }
+  function groundSmash(p, dir) { var g = { x: p.x, y: p.y - 0.85, z: p.z }; debris(g, { x: dir.x * 0.4, z: dir.z * 0.4 }, [0x8a6a4a, 0xc8a878, 0x5a4a3a], 12, false); spawnRing(g, 0xff3a1a); sfx('boom'); game.race.shake = 0.5; }
   function abilityStep(dt) {
     var R = game.race; if (!R || R.mode !== 'race' || R.spec || raceTime() < 0) return; var rig = R.rig, t = raceTime();
     var v = rig.velocity(), f = rig.forward(), c = rig.chestPosition();
-    if (R.charge) { var C = R.charge; C.t += dt; var sp = C.v0 + C.t * 13; rig.addVel(new CANNON.Vec3((f.x * sp - v.x) * 0.5, 0, (f.z * sp - v.z) * 0.5)); if (Math.random() < 0.6) part({ x: c.x, y: c.y - 0.8, z: c.z }, 0x8a5a3a, 0.6, 0.5, { x: -f.x * 4, y: 1, z: -f.z * 4 });
+    vineReticle(R, powOn('liane'));
+    if (R.sjAir && t - R.sjAir.t0 > 0.3 && rig.grounded) { var SJ = R.sjAir; R.sjAir = null; superLand(SJ.c); }
+    if (R.sjAir && rig.knocked > 0) R.sjAir = null;
+    if (R.charge) { var C = R.charge; C.t += dt; var sp = Math.min(24, 13 + C.t * 9);
+      // one long, heavy charge: the direction only turns slowly toward where you steer
+      var ca = Math.atan2(C.dir.x, C.dir.z), ta = Math.atan2(f.x, f.z), dA = Math.atan2(Math.sin(ta - ca), Math.cos(ta - ca)); ca += Math.max(-0.8 * dt, Math.min(0.8 * dt, dA)); C.dir.x = Math.sin(ca); C.dir.z = Math.cos(ca); var cf = C.dir;
+      rig.addVel(new CANNON.Vec3((cf.x * sp - v.x) * 0.55, 0, (cf.z * sp - v.z) * 0.55)); rig.yaw = ca;
+      if (Math.random() < 0.7) part({ x: c.x, y: c.y - 0.8, z: c.z }, 0x8a5a3a, 0.6, 0.5, { x: -cf.x * 4, y: 1, z: -cf.z * 4 });
+      if (!rig.grounded) C.air = true; else if (C.air) { C.air = false; groundSmash(rig.position(), cf); }
+      var BR = R.lvl.breakables; if (BR) for (var bi = 0; bi < BR.length; bi++) { var Bk = BR[bi]; if (Bk.broken) continue; var bx = c.x + cf.x * 0.9 - Bk.x, bz = c.z + cf.z * 0.9 - Bk.z; if (bx * bx + bz * bz < (Bk.r + 0.7) * (Bk.r + 0.7) && Math.abs(c.y - Bk.y) < Bk.h + 1.2) { smashBreak(Bk.id, cf, true); C.t = Math.max(0, C.t - 0.25); } }
+      if (C.t > 0.3 && (v.x * cf.x + v.z * cf.z) < sp * 0.3) { wallSmash(c, cf); R.charge = null; R.active.muscle = t; rig.applyHit(new CANNON.Vec3(-cf.x * 7, 6, -cf.z * 7), 1.4); }
       others(R).forEach(function (o) { if (C.hit[o.id]) return; var q = o.rig.position(), d = Math.hypot(q.x - c.x, q.z - c.z); if (d < 1.9 && Math.abs(q.y - c.y) < 1.8) { C.hit[o.id] = 1; var sd = ((q.x - c.x) * -f.z + (q.z - c.z) * f.x) > 0 ? 1 : -1; hitOther(o, { x: f.x * 16 - f.z * sd * 9, y: 10, z: f.z * 16 + f.x * sd * 9 }, 2.2); sfx('boom'); R.shake = 0.6; impactFrame(false); } });
-      if (C.t > C.dur || rig.knocked > 0) R.charge = null; }
+      if (R.charge && (C.t > C.dur || rig.knocked > 0)) { R.charge = null; R.active.muscle = t; } }
     if (R.dash) { var D = R.dash; D.t += dt; rig.addVel(new CANNON.Vec3((f.x * 24 - v.x) * 0.6, 0, (f.z * 24 - v.z) * 0.6));
       for (var i = 0; i < 3; i++) part({ x: c.x + (Math.random() - 0.5) * 0.6, y: c.y + (Math.random() - 0.5) * 0.8, z: c.z + (Math.random() - 0.5) * 0.6 }, [0xffffff, 0xffd23f, 0x3ae0ff][i], 0.35, 0.4, { x: (Math.random() - 0.5) * 3, y: (Math.random() - 0.5) * 3, z: (Math.random() - 0.5) * 3 });
       if ((D.g = (D.g || 0) + dt) > 0.04) { D.g = 0; ghost(rig, Math.random() < 0.5 ? 0xffd23f : 0x9ff4ff); }
@@ -1641,7 +1702,7 @@
       flashNote('Onde de choc…');
     } else {
       ['loup', 'oiseau', 'liane', 'muscle', 'turbo'].forEach(function (q) { if (q !== p) delete R.active[q]; });
-      R.active[p] = t + POWERS[p].dur;
+      R.active[p] = t + POWERS[p].dur; R.abCd = 0; R.charge = null;
       if (p === 'muscle') { R.megaHits = 99; R.shake = 0.25; }
       flashNote(POWERS[p].name + ' !');
       R.auras[Net.id] = { k: p, until: t + POWERS[p].dur };
@@ -1670,7 +1731,7 @@
     var bb = R.beatBoostT > 0 ? 1 + 0.12 * R.beatCombo : 1;
     if (R.beatPenT > 0) bb *= 0.82;
     R.rig.mods.speed = (R.mode !== 'race' ? 1 : R.rhythm ? 1.22 : 0.85) * (on('turbo') ? 1.55 : 1) * (wtfOn('cafe') ? 1.5 : 1) * bb * (R.wingsT > 0 ? 2 : 1) * (R.rig._draftB > t ? 1.35 : 1);
-    R.rig.mods.jump = on('saut') ? 2.1 : on('loup') ? 2.5 : 1;
+    R.rig.mods.jump = on('saut') ? 1 : on('loup') ? 2.5 : 1;
     if (on('loup')) R.rig.mods.speed *= 1.12;
     if (on('muscle')) R.rig.mods.speed *= 1 + 0.08 * (R.muscleLvl || 0); else R.muscleLvl = 0;
     var gr = !!godOf(R.power, R.power2); R.godReady = R.godReady || {}; R.godReady[Net.id] = gr ? 1e9 : 0; if (gr !== !!R._gr) { R._gr = gr; Net.send({ type: 'fx', godready: gr }); }
@@ -2547,8 +2608,25 @@
     return (rg._mats = a);
   }
   function tintRig(rg, col, k) { rgMats(rg).forEach(function (mt) { if (!mt.userData.e0) mt.userData.e0 = mt.emissive.clone(); mt.emissive.copy(mt.userData.e0).lerp(_xc.set(col), k); }); }
+  var ARM_MAT = null, ARM_EDGE = null;
+  function wearArmor(rg, K, t) {
+    if (!ARM_MAT) { ARM_MAT = new THREE.MeshPhongMaterial({ color: 0x1a4a9a, emissive: 0x0a2a6a, specular: 0x9fe8ff, shininess: 90 }); ARM_EDGE = new THREE.LineBasicMaterial({ color: 0x6af0ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }); }
+    if (!rg._armor) {
+      rg._armor = [];
+      ['torso', 'pelvis', 'head', 'uArmL', 'uArmR', 'lArmL', 'lArmR', 'thighL', 'thighR', 'shinL', 'shinR'].forEach(function (n) { var src = rg.meshes[Rig.P[n]]; if (!src || !src.geometry) return;
+        var m = new THREE.Mesh(src.geometry, ARM_MAT); m.scale.setScalar(n === 'head' ? 1.14 : 1.12); var e = new THREE.LineSegments(new THREE.EdgesGeometry(src.geometry), ARM_EDGE); m.add(e);
+        if (n === 'head') { var vis = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.05), new THREE.MeshBasicMaterial({ color: 0x6af0ff })); vis.position.set(0, 0.03, 0.2); m.add(vis); }
+        if (n === 'torso') { var core = new THREE.Mesh(new THREE.CircleGeometry(0.08, 6), new THREE.MeshBasicMaterial({ color: 0xaaf8ff, side: THREE.DoubleSide })); core.position.set(0, 0.05, 0.17); m.add(core); m.userData.core = core; }
+        game.race.ctx.scene.add(m); rg._armor.push({ m: m, src: src, n: n }); });
+    }
+    var hit = rg._armZap && performance.now() < rg._armZap;
+    ARM_EDGE.opacity = 0.6 + 0.4 * Math.sin(t * 6); ARM_MAT.emissive.setHex(hit ? 0x3a9aff : 0x0a2a6a);
+    rg._armor.forEach(function (a) { a.m.visible = K > 0.05; a.m.position.copy(a.src.position); a.m.quaternion.copy(a.src.quaternion); var sc = (a.n === 'head' ? 1.14 : 1.12) * (0.6 + 0.4 * K); a.m.scale.set(sc * a.src.scale.x, sc * a.src.scale.y, sc * a.src.scale.z); if (a.m.userData.core) a.m.userData.core.scale.setScalar(1 + 0.3 * Math.sin(t * 10)); });
+  }
+  function dropArmor(rg) { if (rg._armor) { rg._armor.forEach(function (a) { if (a.m.parent) a.m.parent.remove(a.m); a.m.children.forEach(function (c) { if (c.isLineSegments) c.geometry.dispose(); }); }); rg._armor = null; } }
+  function armorZap(rg) { rg._armZap = performance.now() + 250; var c = rg.chestPosition(); spawnRing(c, 0x6af0ff); sfx('hit'); for (var i = 0; i < 10; i++) part({ x: c.x, y: c.y, z: c.z }, 0x9ff4ff, 0.2, 0.3, { x: (Math.random() - 0.5) * 10, y: (Math.random() - 0.5) * 10, z: (Math.random() - 0.5) * 10 }, true); }
   function scaleParts(rg, list, sx, sy, sz) { list.forEach(function (n) { var m = rg.meshes[Rig.P[n]]; if (m) m.scale.set(sx, sy, sz); }); }
-  function resetXf(rg) { if (rg._xf === 'loup' && rg.setBulk) rg.setBulk(0); dropCostume(rg); tintRig(rg, 0, 0); rg.meshes.forEach(function (m) { m.scale.set(1, 1, 1); }); if (rg._halo) { rg._halo.parent && rg._halo.parent.remove(rg._halo); rg._halo = null; } rg._xf = null; }
+  function resetXf(rg) { if (rg._xf === 'loup' && rg.setBulk) rg.setBulk(0); dropCostume(rg); dropArmor(rg); tintRig(rg, 0, 0); rg.meshes.forEach(function (m) { m.scale.set(1, 1, 1); }); if (rg._halo) { rg._halo.parent && rg._halo.parent.remove(rg._halo); rg._halo = null; } rg._xf = null; }
   function ghost(rg, col) { // afterimage of the whole body
     var R = game.race, mat = ghostMats[col] || (ghostMats[col] = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
     var g = new THREE.Group(); rg.meshes.forEach(function (m) { var c = new THREE.Mesh(m.geometry, mat.clone()); c.position.copy(m.position); c.quaternion.copy(m.quaternion); c.scale.copy(m.scale); g.add(c); });
@@ -2565,7 +2643,7 @@
     if (rg._xf !== k) { if (rg._xf) resetXf(rg); rg._xf = k; // transformation burst
       spawnRing({ x: pp.x, y: pp.y - 0.6, z: pp.z }, col); spawnRing({ x: ch.x, y: ch.y, z: ch.z }, 0xffffff);
       for (var i = 0; i < 26; i++) { var a = Math.random() * 6.283, v = 3 + Math.random() * 4; part({ x: ch.x, y: ch.y, z: ch.z }, i % 2 ? col : 0xffffff, 0.45, 0.6, { x: Math.cos(a) * v, y: Math.random() * 5, z: Math.sin(a) * v }, true); }
-      if (rg === R.rig) { sfx('boing'); sfx(k === 'loup' ? 'howl' : k === 'oiseau' ? 'piaf' : 'wow'); if (window.adPop) adPop(({ turbo: 'TURBO!!', saut: 'SUPER JUMP!', muscle: 'HYPER MUSCLÉ!', bouclier: 'BLINDÉ!', loup: 'LOUP-GAROU!!', oiseau: 'PIAF MODE', liane: 'TARZAN!', wings: 'IT\'S A BIRD!', charge: 'CHARGING…' })[k]); }
+      if (rg === R.rig) { sfx('boing'); sfx(k === 'loup' ? 'howl' : k === 'oiseau' ? 'piaf' : 'wow'); if (window.adPop) adPop(({ turbo: 'TURBO!!', saut: 'SUPER JUMP!', muscle: 'HYPER MUSCLÉ!', bouclier: 'ARMURE ACTIVÉE!', loup: 'LOUP-GAROU!!', oiseau: 'PIAF MODE', liane: 'TARZAN!', wings: 'IT\'S A BIRD!', charge: 'CHARGING…' })[k]); }
     }
     var pulse = 0.5 + 0.5 * Math.sin(t * (k === 'muscle' ? 14 : 8));
     tintRig(rg, col, K * (0.45 + 0.3 * pulse));
@@ -2592,9 +2670,9 @@
       if (rg.setBulk) rg.setBulk(K * (1.55 + 0.1 * pulse));
       scaleParts(rg, ['head'], 1 - 0.15 * K, 1 - 0.15 * K, 1 - 0.15 * K);
       au.dT = (au.dT || 0) + dt; if (au.dT > 0.55) { au.dT = 0; spawnRing({ x: pp.x, y: pp.y - 0.85, z: pp.z }, 0x8a5a3a); }
-    } else if (k === 'bouclier') { // chrome armour look
-      scaleParts(rg, ['torso', 'uArmL', 'uArmR', 'thighL', 'thighR'], 1 + 0.12 * K, 1 + 0.04 * K, 1 + 0.12 * K);
-      if (tick && Math.random() < 0.3) part({ x: ch.x + (Math.random() - 0.5) * 1.4, y: ch.y + (Math.random() - 0.5) * 1.4, z: ch.z + (Math.random() - 0.5) * 1.4 }, 0xffffff, 0.25, 0.3);
+    } else if (k === 'bouclier') { // blue tech armour: plates on every limb + glowing cyan seams
+      wearArmor(rg, K, t);
+      if (tick && Math.random() < 0.15) part({ x: ch.x + (Math.random() - 0.5) * 0.9, y: ch.y + (Math.random() - 0.5) * 1.2, z: ch.z + (Math.random() - 0.5) * 0.9 }, 0x6ae8ff, 0.18, 0.3, { x: 0, y: 1, z: 0 }, true);
     } else if (k === 'wings' || k === 'charge') { // halo / swelling with energy
       if (k === 'charge') { var sw = 1 + 0.25 * K + 0.08 * Math.sin(t * 40); rg.meshes.forEach(function (m) { m.scale.set(sw, sw, sw); }); }
       else {
@@ -2666,9 +2744,7 @@
         if (tick && Math.random() < 0.35) part({ x: ch.x + (Math.random() - 0.5) * 0.7, y: ch.y + 0.3, z: ch.z + (Math.random() - 0.5) * 0.7 }, 0xffffff, 0.35, 0.5, { x: 0, y: 1.2, z: 0 }); // steam
         if (left < 0.05 && rg.setBulk) rg.setBulk(0);
       } else if (au.k === 'bouclier') {
-        if (!au.objs) { au.objs = [new THREE.Mesh(new THREE.IcosahedronGeometry(1.3, 1), new THREE.MeshBasicMaterial({ color: 0x7fd8ff, wireframe: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }))]; R.ctx.scene.add(au.objs[0]); }
-        var sh = au.objs[0]; sh.position.set(ch.x, ch.y - 0.2, ch.z); sh.rotation.y = t * 1.6; sh.rotation.x = t * 0.7;
-        sh.material.opacity = 0.35 + 0.25 * Math.sin(t * 9) + (au.until - t < 1.5 ? 0.3 * Math.sin(t * 30) : 0);
+        // the tech armour (wearArmor) is the visual now
       } else if (au.k === 'wings') {
         if (!au.objs) {
           au.objs = [0, 1].map(function () {
@@ -2830,6 +2906,10 @@
     note: function (t) { flashNote(t); }, pop: function (p, c) { spawnPop(p, c); }, sfx: function (k) { sfx(k); } };
   function giveSelf(p) { var R = game.race; R.power = p; usePower(); }
   function forceWtf(kind) { var R = game.race; if (R.wtf) endWtf(); startWtf(kind, raceTime() + 0.5); }
+  Object.keys(GODS).forEach(function (k) { TEST_ACTIONS['god_' + k] = function () { var R = game.race, p = R.rig.position(), m = { type: 'god', k: k, x: p.x, y: p.y, z: p.z, yaw: camYaw + Math.PI, at: raceTime() + 0.35, pr: routeProgress(p) };
+    if (!(R.lvl.route && R.lvl.route.length > 2) || game.sandbox || R.lvl.sandbox) { var fx = Math.sin(camYaw + Math.PI), fz = Math.cos(camYaw + Math.PI), pts = []; for (var i = 0; i < 12; i++) pts.push({ x: p.x + fx * (i * 5 - 5), y: p.y + 2, z: p.z + fz * (i * 5 - 5) }); m.route = pts; m.pr = 0; }
+    Net.send(m); spawnGod(Net.id, m); }; });
+  TEST_ACTIONS.god_bot = function () { if (!window.Bots || !Bots.list().length) return; var b = Bots.list()[(Math.random() * Bots.list().length) | 0], ks = Object.keys(GODS), bp = b.rig.position(), f = b.rig.forward(), pts = []; for (var i = 0; i < 12; i++) pts.push({ x: bp.x + f.x * (i * 5 - 5), y: bp.y + 2, z: bp.z + f.z * (i * 5 - 5) }); window.__sbFx.godAs(b.id, ks[(Math.random() * ks.length) | 0], pts); };
   document.addEventListener('click', function (e) { var bt = e.target.closest && e.target.closest('[data-test]'); if (!bt || !game.race) return; e.stopPropagation(); TEST_ACTIONS[bt.dataset.test](); bt.blur(); });
   function stepRace(frameDt) {
     var R = game.race;
@@ -2842,7 +2922,8 @@
       window.__botHitBot = function (a, r2) { sfx('hit'); spawnPop(r2.chestPosition(), 0xffffff); if (Math.random() < 0.3) toast(esc(a.name) + ' distribue des patates '); };
       R.onBotFinish = function (b, t) { R.finishTimes[b.id] = t; toast(esc(b.name) + ' a fini ! ' + fmt(t)); };
       window.__botHitMe = function (b, v) {
-        if (!R.rig || R.rig.mods.shield || R.finished) return;
+        if (!R.rig || R.finished) return;
+        if (R.rig.mods.shield) { b.rig.applyHit(new CANNON.Vec3(-v.x * 1.3, Math.max(6, Math.abs(v.y)), -v.z * 1.3), 1.3); armorZap(R.rig); flashNote('RENVOYÉ À ' + b.name + ' !'); return; }
         var k = R.rig.mods.muscle ? 0.35 : 1;
         if (R.rig.applyHit(new CANNON.Vec3(v.x * k, v.y * k, v.z * k), 0.9 * k)) { R.shake = 0.3; sfx('hit'); flashNote(b.name + ' t\'a frappé !'); spawnPop(R.rig.chestPosition(), 0xffffff); }
       };
@@ -2887,6 +2968,15 @@
       edges.punch = false; edges.power = false;
     }
     if (edges.punch && sideTap && performance.now() - sideTap.t < 350) { R.rig.punchSide = sideTap.s; sideTap = null; }
+    if (powOn('saut') && R.mode === 'race' && !preStart && !R.spec && !R.grabbedBy) { // chargeable super jump: hold Space, release to launch
+      var nowS = performance.now();
+      if (edges.jump && R.rig.grounded && !R.sjStart) { R.sjStart = nowS; edges.jump = false; }
+      if (R.sjStart) {
+        var chg = Math.min(1, (nowS - R.sjStart) / 850);
+        if (keys.Space && R.rig.grounded) { mx *= 0.35; mz *= 0.35; if (Math.random() < 0.4) { var fp = R.rig.position(); part({ x: fp.x + (Math.random() - 0.5) * 0.8, y: fp.y - 0.8, z: fp.z + (Math.random() - 0.5) * 0.8 }, 0x2bff88, 0.25 + chg * 0.3, 0.4, { x: 0, y: 1 + chg * 3, z: 0 }, true); } flashNote('SUPER SAUT ' + '|'.repeat(1 + Math.round(chg * 9))); }
+        else { R.sjStart = 0; var vv = R.rig.velocity(), ff = R.rig.forward(), up = 8 + 6.5 * chg; R.rig.addVel(new CANNON.Vec3(ff.x * (1.5 + 2.5 * chg), up - vv.y, ff.z * (1.5 + 2.5 * chg))); R.rig.airT = Math.max(R.rig.airT || 0, 0.25); R.sjAir = { c: chg, t0: raceTime() }; sfx('boing'); spawnRing(R.rig.position(), 0x2bff88); edges.jump = false; }
+      }
+    } else R.sjStart = 0;
     var inp = { moveX: mx, moveZ: mz, jump: !!edges.jump, jumpHeld: !!keys.Space, punch: !!edges.punch, grab: !!(keys.KeyV || mouseGrab) };
     if (game.race) game.race.inpJumpHeld = inp.jumpHeld;
     if (R.mode === 'ring') inp.grab = false;

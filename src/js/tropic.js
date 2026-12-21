@@ -25,6 +25,13 @@
 
     // ---------- helpers (local frame: +z forward) ----------
     function frame() { k.setXf(P.x, P.z, P.yaw); }
+    // breakables (local coords of the current frame): a hyper-muscle charge smashes them
+    var BRK = [], BG = 0;
+    function brk(lx, ly, lz, w, h, d, g, col, tex) { var b = new C.Body({ mass: 0, material: k.mat() }); b.addShape(new C.Box(new C.Vec3(w / 2, h / 2, d / 2))); b.position.set(lx, ly, lz); k._body(b);
+      var m = new T.Mesh(new T.BoxGeometry(w, h, d), k.kmat(col, tex)); m.position.copy(b.position); m.quaternion.copy(b.quaternion); m.castShadow = true; k.root0.add(m);
+      BRK.push({ id: BRK.length, g: g, b: b, m: m, x: b.position.x, y: b.position.y, z: b.position.z, r: Math.max(w, d) / 2 + 0.2, h: h / 2, col: col, broken: false }); }
+    function crateWall(x0, x1, y, z) { var g = BG++, n = Math.max(3, Math.round((x1 - x0) / 1.4)), cw = (x1 - x0) / n; for (var c = 0; c < n; c++) for (var r = 0; r < 2; r++) brk(x0 + cw * (c + 0.5), y + 0.6 + r * 1.2, z, cw - 0.04, 1.18, 0.9, g, r ? 0xc8945a : 0xa8763e, 'planks'); }
+    function cratePile(x, y, z) { var g = BG++; [[3, 0], [2, 1], [1, 2]].forEach(function (rw) { for (var c = 0; c < rw[0]; c++) brk(x + (c - (rw[0] - 1) / 2) * 1.25, y + 0.6 + rw[1] * 1.2, z, 1.2, 1.2, 1.2, g, 0xd8a868, 'crate'); }); }
     function adv(len) { P.x += Math.sin(P.yaw) * len; P.z += Math.cos(P.yaw) * len; P.d += len; }
     function axes() { var o = k.tp(0, 0), a = k.tp(1, 0), b = k.tp(0, 1); return { o: o, ex: [a[0] - o[0], a[1] - o[1]], ez: [b[0] - o[0], b[1] - o[1]], yaw: P.yaw }; }
     function toL(A, x, z) { var dx = x - A.o[0], dz = z - A.o[1]; return [dx * A.ex[0] + dz * A.ex[1], dx * A.ez[0] + dz * A.ez[1]]; }
@@ -97,6 +104,7 @@
         m.fn = LK.fPath(C, (function (z, ph, sp, amp) { return function (t) { var u = Math.sin(t * sp + ph), dash = Math.max(0, Math.sin(t * 0.5 + ph * 2)) > 0.92 ? 1.8 : 1; return [Math.max(-amp, Math.min(amp, u * amp * dash)), y + 0.45 + Math.abs(Math.sin(t * 9 + ph)) * 0.08, z, 0, Math.sin(t * 2 + ph) * 0.3, 0]; }; })(z, ph, sp, amp));
         FX.crabs.push({ m: m });
       }
+      crateWall(1.5, WW / 2, y, 37);
       wp(y, WW, 0, 14); wp(y, WW, 0, 28);
       adv(L);
     })();
@@ -126,6 +134,7 @@
         var col = new T.Mesh(new T.CylinderGeometry(0.75, 0.95, 1, 12, 1, true), new T.MeshLambertMaterial({ color: 0x7ae8ff, transparent: true, opacity: 0.8, emissive: 0x1a6a8a, side: T.DoubleSide })); col.visible = false; col.userData.noCamBlock = true; k.root0.add(col);
         FX.geysers.push({ x: w[0], z: w[1], y: y, ph: (r * 1.3 + cc * 2.1) % 3.2, col: col });
       }
+      crateWall(-WW / 2, -1.5, y, 28);
       wp(y, WW, 0, 15); adv(L);
     })();
     turn(55, 36);
@@ -274,6 +283,7 @@
       var crest = new T.Mesh(new T.BoxGeometry(3, 1.2, L + 40), new T.MeshLambertMaterial({ color: 0xffffff, emissive: 0x909090 })); crest.position.set(-6, 13.5, 0); wv.add(crest);
       wv.position.set(80, y - 20, L / 2); body.userData.noCamBlock = lip.userData.noCamBlock = crest.userData.noCamBlock = true;
       FX.tsu = { A: A, y: y, L: L, wv: wv, per: 20, towers: towers };
+      crateWall(0.5, WW / 2, y, 26); crateWall(-WW / 2, -0.5, y, 46); cratePile(0, y, 66); crateWall(0.5, WW / 2, y, 84);
       wp(y, WW, 0, 30); wp(y, WW, 0, 60); wp(y, WW, 0, 90);
       adv(L);
     })();
@@ -295,6 +305,8 @@
     var LIFE = beachLife(k, T, FX, TR);
     var inst = k.instance(c.spawn, fin, -3, { startGate: c.startGate, puzzleArea: c.puzzleArea });
     inst.kit = k; inst.beatDeco = k.beatDeco || []; inst.funName = 'Île Tropicale';
+    inst.breakables = BRK;
+    inst.breakIt = function (id) { var B = BRK[id]; if (!B || B.broken) return null; var out = []; BRK.forEach(function (o) { if (o.g === B.g && !o.broken) { o.broken = true; if (o.b.world) o.b.world.remove(o.b); else if (k.ctx.world.bodies.indexOf(o.b) >= 0) k.ctx.world.remove(o.b); o.m.visible = false; if (o.m.parent) o.m.parent.remove(o.m); out.push(o); } }); return out; };
     function inR(L, x, z) { for (var i = 0; i < L.length; i++) { var r = L[i]; if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return true; } return false; }
     inst.killAt = function (x, z) { if (inR(tubeRects, x, z)) return -16; if (inR(waterKill, x, z)) return -1.6; return -4; };
     var fogSave = null;
