@@ -2867,13 +2867,13 @@
     m.position.set(x, y - 0.1, z); m.rotation.set((Math.random() - 0.5) * 0.5, Math.random() * 6, (Math.random() - 0.5) * 0.5); m.scale.y = 0.01; R.ctx.scene.add(m); (R.spikes || (R.spikes = [])).push({ m: m, t: 0 }); }
   function elemCharge(from, k) {
     var R = game.race; if (!R) return; R.elemChg = R.elemChg || {}; var old = R.elemChg[from]; if (old) R.ctx.scene.remove(old.g);
-    var g = elemMesh(k, 1); R.ctx.scene.add(g); R.elemChg[from] = { k: k, g: g, t0: performance.now() }; sfx('riser');
+    var g = elemMesh(k, 1); R.ctx.scene.add(g); R.elemChg[from] = { k: k, g: g, t0: performance.now() }; sfx(k === 'feu' ? 'flame' : 'ice');
   }
   function elemFire(from, m) {
     var R = game.race; if (!R) return; if (R.elemChg && R.elemChg[from]) { R.ctx.scene.remove(R.elemChg[from].g); delete R.elemChg[from]; }
     var c = m.c, r = (m.k === 'feu' ? 0.35 : 0.3) + c * (m.k === 'feu' ? 1.1 : 0.9), g = elemMesh(m.k, r); g.position.set(m.p[0], m.k === 'glace' ? m.gy : m.p[1], m.p[2]); R.ctx.scene.add(g);
     var sp = m.k === 'feu' ? 30 : 27; g.lookAt(m.p[0] + m.d[0], m.p[1], m.p[2] + m.d[1]);
-    (R.elems || (R.elems = [])).push({ k: m.k, from: from, c: c, r: r, g: g, v: { x: m.d[0] * sp, z: m.d[1] * sp }, life: m.k === 'glace' ? 1.3 + c * 0.6 : 2.4, hit: {}, gy: m.gy, sd: 0 }); sfx(m.k === 'feu' ? 'swing' : 'swing');
+    (R.elems || (R.elems = [])).push({ k: m.k, from: from, c: c, r: r, g: g, v: { x: m.d[0] * sp, z: m.d[1] * sp }, life: m.k === 'glace' ? 1.3 + c * 0.6 : 2.4, hit: {}, gy: m.gy, sd: 0 }); sfx(m.k === 'feu' ? 'flame' : 'ice'); sfx('swing');
   }
   // charring: every material of the rig darkens toward black (originals kept to restore)
   function charRig(A, u) { var rg = A.rig; if (!rg.meshes) return; if (!A.orig) { A.orig = []; var seen = []; rg.meshes.forEach(function (m) { m.traverse(function (o) { var ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(function (mt) { if (mt.color && seen.indexOf(mt) < 0 && !mt.transparent) { seen.push(mt); A.orig.push([mt, mt.color.clone(), mt.emissive ? mt.emissive.clone() : null]); } }); }); }); }
@@ -2885,8 +2885,8 @@
     var dl = dir ? Math.hypot(dir.x, dir.z) || 1 : 1;
     var A = { id: id, rig: rig, k: k, t0: t, dur: dur, until: t + dur + (k === 'feu' ? 3 : 0), auth: auth, hop: 0, dx: dir ? dir.x / dl : 0, dz: dir ? dir.z / dl : 1, tilt: 0, sv: 6 + 5 * c };
     if (auth && k === 'glace' && rig.knock) rig.knock(dur);
-    if (k === 'glace') { A.m = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.3, 1.5), new THREE.MeshLambertMaterial({ color: 0xbaf0ff, emissive: 0x2a5a7a, transparent: true, opacity: 0.55 })); R.ctx.scene.add(A.m); sfx('knock'); }
-    else sfx('pick');
+    if (k === 'glace') { A.m = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.3, 1.5), new THREE.MeshLambertMaterial({ color: 0xbaf0ff, emissive: 0x2a5a7a, transparent: true, opacity: 0.55 })); R.ctx.scene.add(A.m); sfx('ice'); sfx('knock'); }
+    else { sfx('flame'); sfx('hit'); }
     if (auth && rig.addVel) rig.freezeT = Math.max(rig.freezeT || 0, dur);
     if (mine) { flashNote(k === 'feu' ? 'TU BRÛLES !!!' : 'GELÉ !'); R.shake = 0.3; }
     (R.afflict || (R.afflict = [])).push(A);

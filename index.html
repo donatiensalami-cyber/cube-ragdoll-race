@@ -10222,6 +10222,8 @@ window.MySongs = (function () {
       src.connect(f); f.connect(g); g.connect(dest); src.start(s, Math.random() * 1.5); src.stop(s + dur + 0.05); return { g: g, f: f };
     }
     function thump(f0, f1, dur, peak, at) { return osc('sine', f0, f1, dur, peak, at, 0.002); }
+    // crackle: n tiny random clicks spread over dur (fire, ice, sparks, debris)
+    function crackle(n, dur, peak, f, at) { for (var ci = 0; ci < n; ci++) noise('bandpass', f * (0.6 + Math.random() * 0.9), f * 0.5, 2.5, 0.012 + Math.random() * 0.025, peak * (0.4 + Math.random() * 0.6), (at || 0) + Math.random() * dur); }
     function voice(at) { // cartoon "ooh~ / ahh~": sawtooth glottis through two vowel formants, with vibrato
       var V = [[[420, 820], [760, 1200]], [[300, 870], [420, 820]], [[760, 1200], [500, 1000]], [[350, 1900], [700, 1100]]][Math.random() * 4 | 0];
       var s = t + at, dur = 0.45 + Math.random() * 0.35, f0 = 210 + Math.random() * 120, up = Math.random() < 0.5;
@@ -10236,42 +10238,34 @@ window.MySongs = (function () {
     }
     switch (name) {
       case 'step': noise('bandpass', 1100 + Math.random() * 700, 350, 1.4, 0.07, 0.22); thump(95 + Math.random() * 30, 50, 0.06, 0.32); noise('highpass', 3000, 2000, 1, 0.03, 0.05); break;
-      case 'jump': noise('bandpass', 500, 1800, 1.5, 0.16, 0.12); osc('triangle', 260, 520, 0.12, 0.08); break;
-      case 'land': thump(120, 45, 0.16, 0.5); noise('lowpass', 1400, 300, 0.8, 0.14, 0.25); break;
+      case 'jump': noise('bandpass', 700, 1300, 1.2, 0.13, 0.35); noise('lowpass', 500, 200, 0.8, 0.08, 0.35); break; // push-off scuff + cloth
+      case 'land': thump(90, 40, 0.14, 0.45); noise('lowpass', 1200, 250, 0.8, 0.12, 0.25); noise('bandpass', 2500, 1500, 1, 0.09, 0.07, 0.01); break;
       case 'punch': case 'windup': // wind-up whoosh (the punch leaves after a short delay)
         noise('bandpass', 300, 1500, 2.5, 0.2, 0.2, 0, 0.12); break;
       case 'whoosh': case 'dive': noise('bandpass', 1600, 350, 1.8, 0.28, 0.22, 0, 0.05); break;
       case 'hit': // fist on body: low thump + crack + cloth
         thump(150, 55, 0.18, 0.75); noise('bandpass', 2500, 900, 1.2, 0.07, 0.5); noise('lowpass', 900, 300, 1, 0.12, 0.35, 0.005);
-        if (Math.random() < 0.7 && (!A._vT || ac.currentTime - A._vT > 0.5)) { A._vT = ac.currentTime; voice(0.07 + Math.random() * 0.08); }
         rev(out, 0.4); break;
       case 'grab': noise('bandpass', 1400, 700, 2, 0.08, 0.25); thump(200, 140, 0.06, 0.15); break;
-      case 'throw': noise('bandpass', 600, 2400, 2, 0.35, 0.28, 0, 0.1); osc('triangle', 300, 120, 0.3, 0.06); break;
-      case 'knock': thump(95, 40, 0.3, 0.7); noise('lowpass', 700, 150, 1, 0.25, 0.4); break;
+      case 'throw': noise('bandpass', 500, 1800, 1.8, 0.32, 0.26, 0, 0.12); break;
+      case 'knock': thump(80, 35, 0.28, 0.65); noise('lowpass', 700, 150, 1, 0.25, 0.4); noise('bandpass', 1800, 800, 1.2, 0.1, 0.1, 0.06); thump(70, 35, 0.15, 0.3, 0.11); break; // body hits the ground, then rolls
       case 'ko': thump(80, 30, 0.6, 0.8); noise('lowpass', 2000, 100, 1, 0.5, 0.4);
-        [0, 0.14, 0.28].forEach(function (d, i) { osc('sine', 1700 - i * 150, 1600 - i * 150, 0.12, 0.08, 0.2 + d); }); rev(out, 0.6); break;
+        thump(60, 30, 0.3, 0.4, 0.16); rev(out, 0.3); break;
       case 'beep': osc('square', 660, 660, 0.14, 0.12); osc('sine', 1320, 1320, 0.1, 0.05); break;
       case 'go': osc('square', 990, 990, 0.45, 0.13); osc('sawtooth', 495, 495, 0.45, 0.07); osc('sine', 1980, 1980, 0.3, 0.05); rev(out, 0.5); break;
       case 'cp': [0, 0.08, 0.16].forEach(function (d, i) { osc('triangle', [784, 988, 1175][i], [784, 988, 1175][i], 0.3, 0.16, d); osc('sine', [1568, 1976, 2350][i], [1568, 1976, 2350][i], 0.2, 0.04, d); }); rev(out, 0.6); break;
       case 'finish': [523, 659, 784, 1047].forEach(function (f, i) { osc('square', f, f, i === 3 ? 0.7 : 0.16, 0.08, i * 0.1); osc('triangle', f * 2, f * 2, 0.3, 0.05, i * 0.1); });
         sfxPlay(C, 'cheer', { vol: vol * 0.8, delay: 0.25 }); rev(out, 0.6); break;
-      case 'bounce': osc('sine', 180, 720, 0.28, 0.35); osc('triangle', 90, 360, 0.25, 0.12); break;
+      case 'bounce': thump(110, 55, 0.22, 0.6); osc('triangle', 70, 95, 0.3, 0.06, 0.02); noise('lowpass', 900, 300, 1, 0.2, 0.15); break; // taut membrane thump
       case 'boom': case 'explosion':
-        thump(90, 28, 0.9, 1.0); noise('lowpass', 3500, 120, 0.7, 1.3, 0.8); noise('bandpass', 1800, 300, 1, 0.25, 0.5); rev(out, 0.8); break;
-      case 'power': osc('triangle', 300, 1200, 0.3, 0.12); osc('sine', 600, 2400, 0.3, 0.06, 0.05); noise('highpass', 4000, 8000, 1, 0.3, 0.05); rev(out, 0.5); break;
-      case 'pick': [0, 0.06].forEach(function (d, i) { osc('square', 880 * (i + 1), 1320 * (i + 1), 0.1, 0.07, d); }); osc('sine', 1760, 2640, 0.2, 0.08, 0.08); break;
-      case 'zap': case 'taser':
-        (function () { var oo = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), g = ac.createGain(), hp = ac.createBiquadFilter();
-          oo.type = 'sawtooth'; oo.frequency.value = 120 * rate; lfo.type = 'square'; lfo.frequency.value = 37; lg.gain.value = 90;
-          lfo.connect(lg); lg.connect(oo.frequency); hp.type = 'highpass'; hp.frequency.value = 900;
-          g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.25, t + 0.01); g.gain.setValueAtTime(0.25, t + 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-          oo.connect(hp); hp.connect(g); g.connect(dest); oo.start(t); lfo.start(t); oo.stop(t + 0.65); lfo.stop(t + 0.65); })();
-        noise('highpass', 5000, 3000, 1, 0.55, 0.12); break;
-      case 'hook': case 'grapple': osc('square', 180, 900, 0.18, 0.06); noise('bandpass', 2000, 4000, 4, 0.22, 0.12); osc('sine', 1400, 1400, 0.05, 0.1, 0.2); break;
+        thump(90, 28, 0.9, 1.0); noise('lowpass', 3500, 120, 0.7, 1.3, 0.8); noise('bandpass', 1800, 300, 1, 0.25, 0.5); crackle(14, 1.1, 0.12, 2500, 0.15); rev(out, 0.8); break;
+      case 'power': noise('bandpass', 300, 1400, 1.2, 0.45, 0.2, 0, 0.25); noise('lowpass', 400, 150, 1, 0.3, 0.2, 0.25); rev(out, 0.3); break; // a gust of air
+      case 'pick': [0, 0.07].forEach(function (d) { thump(240 + Math.random() * 60, 150, 0.06, 0.25, d); noise('bandpass', 1500, 900, 2, 0.05, 0.12, d); }); noise('bandpass', 3000, 2000, 1, 0.15, 0.04, 0.1); break; // wooden crate knocks + rattle
+      case 'zap': case 'taser': noise('highpass', 2500, 2500, 1, 0.5, 0.1); crackle(40, 0.5, 0.25, 3500); thump(120, 60, 0.1, 0.25); break; // electric arcs
+      case 'hook': case 'grapple': noise('bandpass', 1200, 3500, 3, 0.25, 0.15); noise('highpass', 4000, 4000, 4, 0.04, 0.15, 0.24); osc('triangle', 2400, 2300, 0.08, 0.04, 0.24); break; // rope zip + metal clink
       case 'swing': case 'batswing': noise('bandpass', 400, 2600, 2.2, 0.22, 0.35, 0, 0.12); break;
-      case 'bat': case 'homerun': // wooden crack + thump + crowd "ooh"
-        osc('square', 1900, 1200, 0.04, 0.25); noise('bandpass', 3200, 1800, 3, 0.09, 0.6); thump(160, 60, 0.2, 0.7); rev(out, 0.6);
-        sfxPlay(C, 'cheer', { vol: vol * 0.5, delay: 0.15 }); break;
+      case 'bat': case 'homerun': // wooden crack + heavy thump
+        noise('bandpass', 3200, 1800, 3, 0.09, 0.6); thump(140, 50, 0.22, 0.75); crackle(5, 0.08, 0.15, 3000); rev(out, 0.4); break;
       case 'seagull': case 'mouette':
         [0, 0.22, 0.4].forEach(function (d, i) {
           var s = t + d, oo = ac.createOscillator(), g = ac.createGain(), f = (1300 + Math.random() * 300) * rate, vib = ac.createOscillator(), vg = ac.createGain();
@@ -10297,7 +10291,7 @@ window.MySongs = (function () {
         }
         for (i = 0; i < 5; i++) { var f = 220 + Math.random() * 260; osc('sawtooth', f, f * (1.1 + Math.random() * 0.3), 0.5, 0.015, Math.random() * 0.4, 0.08); }
         rev(out, 0.7); break;
-      case 'splash': case 'plouf': noise('lowpass', 3000, 400, 1, 0.5, 0.45); thump(180, 60, 0.15, 0.3); noise('bandpass', 2500, 1200, 2, 0.6, 0.1, 0.1, 0.1); break;
+      case 'splash': case 'plouf': noise('lowpass', 4000, 500, 0.8, 0.45, 0.45); thump(120, 50, 0.12, 0.3); for (var bi = 0; bi < 7; bi++) osc('sine', 500 + Math.random() * 900, 900 + Math.random() * 900, 0.04, 0.04, 0.12 + Math.random() * 0.5); noise('highpass', 3000, 2000, 1, 0.7, 0.08, 0.15, 0.2); break; // water + bubbles + droplets
       case 'rcbeep': osc('square', 1500, 1500, 0.06, 0.06); osc('square', 1500, 1500, 0.06, 0.06, 0.1); break;
       case 'buzzer': osc('sawtooth', 110, 105, 0.7, 0.18); osc('square', 165, 160, 0.7, 0.08); break;
       case 'click': osc('square', 2200, 1800, 0.03, 0.08); break;
@@ -10310,9 +10304,11 @@ window.MySongs = (function () {
       case 'flap': noise('bandpass', 900, 380, 1.4, 0.13, 0.3); noise('bandpass', 700, 300, 1.4, 0.1, 0.2, 0.06); break;
       case 'howl': osc('sawtooth', 260, 560, 0.45, 0.09); osc('sawtooth', 560, 600, 0.5, 0.09, 0.42); osc('sawtooth', 600, 380, 0.6, 0.08, 0.9); osc('sine', 520, 600, 1.2, 0.1, 0.4); break;
       case 'growl': noise('lowpass', 300, 180, 2, 0.4, 0.4); osc('sawtooth', 90, 70, 0.4, 0.12); break;
-      case 'dash': noise('highpass', 2000, 7000, 1, 0.22, 0.3); osc('sine', 700, 2600, 0.18, 0.14); osc('triangle', 2600, 4200, 0.12, 0.08, 0.1); break;
-      case 'boing': osc('sine', 140, 600, 0.2, 0.25); osc('sine', 600, 300, 0.25, 0.12, 0.18); break;
-      case 'riser': noise('highpass', 400, 6000, 1, 1.6, 0.12, 0, 1.4); osc('sawtooth', 110, 880, 1.6, 0.03, 0, 1.4); break;
+      case 'dash': noise('bandpass', 600, 2400, 1.4, 0.3, 0.32, 0, 0.05); noise('lowpass', 600, 200, 1, 0.2, 0.15, 0.1); break;
+      case 'boing': thump(100, 45, 0.18, 0.5); noise('bandpass', 400, 2000, 1.4, 0.35, 0.25, 0.02, 0.08); break; // heavy push-off + rush of air
+      case 'riser': noise('bandpass', 300, 2500, 1, 1.4, 0.13, 0, 1.2); break; // wind building up
+      case 'flame': noise('lowpass', 600, 300, 0.7, 0.6, 0.2, 0, 0.08); crackle(16, 0.6, 0.12, 2200); break; // fire whoosh + crackles
+      case 'ice': noise('highpass', 3500, 2500, 1, 0.25, 0.12); crackle(18, 0.35, 0.18, 4500); thump(200, 120, 0.08, 0.2); break; // freezing crackle + crack
       case 'dropstab': osc('sawtooth', 220, 220, 0.25, 0.1); osc('sawtooth', 277, 277, 0.25, 0.08); osc('sawtooth', 330, 330, 0.25, 0.08); osc('sine', 55, 40, 0.4, 0.4); rev(out, 0.6); break;
       default: return false;
     }
@@ -17941,13 +17937,13 @@ window.MySongs = (function () {
     m.position.set(x, y - 0.1, z); m.rotation.set((Math.random() - 0.5) * 0.5, Math.random() * 6, (Math.random() - 0.5) * 0.5); m.scale.y = 0.01; R.ctx.scene.add(m); (R.spikes || (R.spikes = [])).push({ m: m, t: 0 }); }
   function elemCharge(from, k) {
     var R = game.race; if (!R) return; R.elemChg = R.elemChg || {}; var old = R.elemChg[from]; if (old) R.ctx.scene.remove(old.g);
-    var g = elemMesh(k, 1); R.ctx.scene.add(g); R.elemChg[from] = { k: k, g: g, t0: performance.now() }; sfx('riser');
+    var g = elemMesh(k, 1); R.ctx.scene.add(g); R.elemChg[from] = { k: k, g: g, t0: performance.now() }; sfx(k === 'feu' ? 'flame' : 'ice');
   }
   function elemFire(from, m) {
     var R = game.race; if (!R) return; if (R.elemChg && R.elemChg[from]) { R.ctx.scene.remove(R.elemChg[from].g); delete R.elemChg[from]; }
     var c = m.c, r = (m.k === 'feu' ? 0.35 : 0.3) + c * (m.k === 'feu' ? 1.1 : 0.9), g = elemMesh(m.k, r); g.position.set(m.p[0], m.k === 'glace' ? m.gy : m.p[1], m.p[2]); R.ctx.scene.add(g);
     var sp = m.k === 'feu' ? 30 : 27; g.lookAt(m.p[0] + m.d[0], m.p[1], m.p[2] + m.d[1]);
-    (R.elems || (R.elems = [])).push({ k: m.k, from: from, c: c, r: r, g: g, v: { x: m.d[0] * sp, z: m.d[1] * sp }, life: m.k === 'glace' ? 1.3 + c * 0.6 : 2.4, hit: {}, gy: m.gy, sd: 0 }); sfx(m.k === 'feu' ? 'swing' : 'swing');
+    (R.elems || (R.elems = [])).push({ k: m.k, from: from, c: c, r: r, g: g, v: { x: m.d[0] * sp, z: m.d[1] * sp }, life: m.k === 'glace' ? 1.3 + c * 0.6 : 2.4, hit: {}, gy: m.gy, sd: 0 }); sfx(m.k === 'feu' ? 'flame' : 'ice'); sfx('swing');
   }
   // charring: every material of the rig darkens toward black (originals kept to restore)
   function charRig(A, u) { var rg = A.rig; if (!rg.meshes) return; if (!A.orig) { A.orig = []; var seen = []; rg.meshes.forEach(function (m) { m.traverse(function (o) { var ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach(function (mt) { if (mt.color && seen.indexOf(mt) < 0 && !mt.transparent) { seen.push(mt); A.orig.push([mt, mt.color.clone(), mt.emissive ? mt.emissive.clone() : null]); } }); }); }); }
@@ -17959,8 +17955,8 @@ window.MySongs = (function () {
     var dl = dir ? Math.hypot(dir.x, dir.z) || 1 : 1;
     var A = { id: id, rig: rig, k: k, t0: t, dur: dur, until: t + dur + (k === 'feu' ? 3 : 0), auth: auth, hop: 0, dx: dir ? dir.x / dl : 0, dz: dir ? dir.z / dl : 1, tilt: 0, sv: 6 + 5 * c };
     if (auth && k === 'glace' && rig.knock) rig.knock(dur);
-    if (k === 'glace') { A.m = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.3, 1.5), new THREE.MeshLambertMaterial({ color: 0xbaf0ff, emissive: 0x2a5a7a, transparent: true, opacity: 0.55 })); R.ctx.scene.add(A.m); sfx('knock'); }
-    else sfx('pick');
+    if (k === 'glace') { A.m = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.3, 1.5), new THREE.MeshLambertMaterial({ color: 0xbaf0ff, emissive: 0x2a5a7a, transparent: true, opacity: 0.55 })); R.ctx.scene.add(A.m); sfx('ice'); sfx('knock'); }
+    else { sfx('flame'); sfx('hit'); }
     if (auth && rig.addVel) rig.freezeT = Math.max(rig.freezeT || 0, dur);
     if (mine) { flashNote(k === 'feu' ? 'TU BRÛLES !!!' : 'GELÉ !'); R.shake = 0.3; }
     (R.afflict || (R.afflict = [])).push(A);
