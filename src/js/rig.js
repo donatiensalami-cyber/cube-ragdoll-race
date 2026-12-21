@@ -315,12 +315,12 @@
     });
     // rounded joints so the limbs read as one body (shoulders, elbows, hips, knees, neck)
     var SPH = new THREE.SphereGeometry(1, 10, 8);
-    function ball(parent, r, y, mat) { var b = new THREE.Mesh(SPH, mat); b.scale.set(r, r, r); b.position.set(0, y, 0); b.castShadow = true; parent.add(b); return b; }
+    function ball(parent, r, y, mat) { var b = new THREE.Mesh(SPH, mat); b.scale.set(r, r, r); b.position.set(0, y, 0); b.castShadow = false; parent.add(b); return b; }
     [P.uArmL, P.uArmR].forEach(function (i) { ball(meshes[i], 0.068, 0.145, role.uarm); });
     [P.lArmL, P.lArmR].forEach(function (i) { ball(meshes[i], 0.06, 0.15, role.larm); });
     [P.thighL, P.thighR].forEach(function (i) { ball(meshes[i], 0.092, 0.175, meshes[i].material); });
     [P.shinL, P.shinR].forEach(function (i) { ball(meshes[i], 0.083, 0.185, look.bot === 'short' || look.bot === 'jupe' || look.top === 'robe' ? mats.skin : role.shin); });
-    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 10), mats.skin); neck.position.set(0, -0.17, 0); neck.castShadow = true; meshes[P.head].add(neck);
+    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 10), mats.skin); neck.position.set(0, -0.17, 0); neck.castShadow = false; meshes[P.head].add(neck);
     // legs
     [P.thighL, P.thighR].forEach(function (i, k) {
       if (look.bot === 'cargo') add(meshes[i], [0.02, 0.13, 0.12], [(k ? -1 : 1) * 0.095, -0.03, 0], mats.pantsD);

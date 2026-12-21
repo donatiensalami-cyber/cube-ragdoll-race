@@ -299,12 +299,12 @@
     var sea = seaPlane(k, T, pts, holes);
     // power-ups: ONE box per spot, spread along the whole route (often enough to matter, never two side by side,
     // so holding two at once for a god power means carrying the first through a whole section)
-    (function () { var r = k.route, n = r.length, used = {}, side = 1, rr = k.rng, fr = []; for (var f0 = 0.04; f0 < 0.96; f0 += 0.045) fr.push(f0);
+    (function () { var r = k.route, n = r.length, used = {}, side = 1, rr = k.rng, fr = []; for (var f0 = 0.03; f0 < 0.97; f0 += 0.03) fr.push(f0);
       // + extra crates at random spots each game (seeded: same layout for every player), never right next to another one
-      for (var tries = 0, add = 0; add < 10 && tries < 300; tries++) { var nf = 0.03 + rr() * 0.93; if (fr.every(function (q) { return Math.abs(q - nf) > 0.018; })) { fr.push(nf); add++; } }
+      for (var tries = 0, add = 0; add < 14 && tries < 400; tries++) { var nf = 0.03 + rr() * 0.93; if (fr.every(function (q) { return Math.abs(q - nf) > 0.012; })) { fr.push(nf); add++; } }
       fr.sort(function (a, b) { return a - b; });
-      fr.forEach(function (f) { for (var i = Math.floor(f * n); i < n; i++) { var q = r[i]; if (!q.wp || (q.w || 0) < 8 || used[i] || k.powerups.some(function (e) { return Math.hypot(e.x - q.x, e.z - q.z) < 8; })) continue; used[i] = 1; var cy = Math.cos(q.yaw || 0), sy = Math.sin(q.yaw || 0), o = side * (0.8 + rr() * 2.4); side = rr() < 0.7 ? -side : side;
-        if ((q.w || 0) >= 10 && rr() < 0.45) [-3.2, 0, 3.2].forEach(function (o3) { k.powerups.push({ x: q.x + o3 * cy, y: q.y - 2 + 1.0, z: q.z - o3 * sy }); }); // a row: several players grab one at once
+      fr.forEach(function (f) { for (var i = Math.floor(f * n); i < n; i++) { var q = r[i]; if (!q.wp || (q.w || 0) < 8 || used[i] || k.powerups.some(function (e) { return Math.hypot(e.x - q.x, e.z - q.z) < 6; })) continue; used[i] = 1; var cy = Math.cos(q.yaw || 0), sy = Math.sin(q.yaw || 0), o = side * (0.8 + rr() * 2.4); side = rr() < 0.7 ? -side : side;
+        if ((q.w || 0) >= 10 && rr() < 0.6) [-3.2, 0, 3.2].forEach(function (o3) { k.powerups.push({ x: q.x + o3 * cy, y: q.y - 2 + 1.0, z: q.z - o3 * sy }); }); // a row: several players grab one at once
         else k.powerups.push({ x: q.x + o * cy, y: q.y - 2 + 1.0, z: q.z - o * sy }); break; } }); })();
     var LIFE = beachLife(k, T, FX, TR);
     var inst = k.instance(c.spawn, fin, -3, { startGate: c.startGate, puzzleArea: c.puzzleArea });

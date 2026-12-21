@@ -783,7 +783,7 @@
       var dome = new THREE.Mesh(new THREE.SphereGeometry(0.29, 18, 14), PC.glass); g.add(dome);
       var core = new THREE.Mesh(new THREE.OctahedronGeometry(0.19, 0), new THREE.MeshBasicMaterial({ color: c, roughness: 0.2 })); core.scale.y = 1.5; g.add(core);
       var ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.018, 6, 32), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = Math.PI / 2; g.add(ring);
-      g.children.forEach(function (m) { m.castShadow = m !== dome && m !== ring; });
+      g.children.forEach(function (m) { m.castShadow = false; });
       g.userData.core = core; g.userData.ring = ring; return g;
     }
     var qTex = makeQTexture();
@@ -3302,7 +3302,7 @@
     // pickups
     R.pickups.forEach(function (pk) {
       var avail = t >= pk.availableAt;
-      pk.mesh.visible = avail;
+      var mp0 = R.rig.position(); pk.mesh.visible = avail && Math.abs(pk.x - mp0.x) + Math.abs(pk.z - mp0.z) < 90; // far crates are not drawn
       if (!avail) return;
       pk.mesh.rotation.y = ts * 0.8; var ud = pk.mesh.userData; if (ud.core) { ud.core.rotation.y = ts * 3; ud.core.position.y = Math.sin(ts * 2.4 + pk.i) * 0.05; ud.ring.position.y = Math.sin(ts * 1.7 + pk.i) * 0.25; ud.ring.scale.setScalar(1 + 0.08 * Math.sin(ts * 6)); }
       pk.mesh.position.y = pk.y + Math.sin(ts * 3 + pk.i) * 0.15;
@@ -3449,9 +3449,10 @@
   // ---------------- main loop ----------------
   var menuScene = buildMenuScene();
   if (window.Audio2) { try { Audio2.mountUI(document.body); Audio2.play('menu'); } catch (e) { console.error(e); } }
-  var last = performance.now();
+  var last = performance.now(), fcAcc = 1000, fcPrev = 0;
   function frame(now) {
     requestAnimationFrame(frame);
+    fcAcc += now - (fcPrev || now); fcPrev = now; if (fcAcc < 1000 / 60 - 1.5) return; fcAcc = Math.min(fcAcc - 1000 / 60, 1000 / 60); // locked to 60 FPS on 120/144 Hz screens
     var dt = Math.min((now - last) / 1000, 0.1); last = now;
     if (game.state === 'finale' && window.Finale && Finale.active()) { Finale.update(dt); return; }
     if (window.Skits && Skits.active()) { if (game.state === 'results') { Skits.update(dt); return; } Skits.stop(); $('results').style.visibility = ''; }

@@ -6496,12 +6496,12 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var sea = seaPlane(k, T, pts, holes);
     // power-ups: ONE box per spot, spread along the whole route (often enough to matter, never two side by side,
     // so holding two at once for a god power means carrying the first through a whole section)
-    (function () { var r = k.route, n = r.length, used = {}, side = 1, rr = k.rng, fr = []; for (var f0 = 0.04; f0 < 0.96; f0 += 0.045) fr.push(f0);
+    (function () { var r = k.route, n = r.length, used = {}, side = 1, rr = k.rng, fr = []; for (var f0 = 0.03; f0 < 0.97; f0 += 0.03) fr.push(f0);
       // + extra crates at random spots each game (seeded: same layout for every player), never right next to another one
-      for (var tries = 0, add = 0; add < 10 && tries < 300; tries++) { var nf = 0.03 + rr() * 0.93; if (fr.every(function (q) { return Math.abs(q - nf) > 0.018; })) { fr.push(nf); add++; } }
+      for (var tries = 0, add = 0; add < 14 && tries < 400; tries++) { var nf = 0.03 + rr() * 0.93; if (fr.every(function (q) { return Math.abs(q - nf) > 0.012; })) { fr.push(nf); add++; } }
       fr.sort(function (a, b) { return a - b; });
-      fr.forEach(function (f) { for (var i = Math.floor(f * n); i < n; i++) { var q = r[i]; if (!q.wp || (q.w || 0) < 8 || used[i] || k.powerups.some(function (e) { return Math.hypot(e.x - q.x, e.z - q.z) < 8; })) continue; used[i] = 1; var cy = Math.cos(q.yaw || 0), sy = Math.sin(q.yaw || 0), o = side * (0.8 + rr() * 2.4); side = rr() < 0.7 ? -side : side;
-        if ((q.w || 0) >= 10 && rr() < 0.45) [-3.2, 0, 3.2].forEach(function (o3) { k.powerups.push({ x: q.x + o3 * cy, y: q.y - 2 + 1.0, z: q.z - o3 * sy }); }); // a row: several players grab one at once
+      fr.forEach(function (f) { for (var i = Math.floor(f * n); i < n; i++) { var q = r[i]; if (!q.wp || (q.w || 0) < 8 || used[i] || k.powerups.some(function (e) { return Math.hypot(e.x - q.x, e.z - q.z) < 6; })) continue; used[i] = 1; var cy = Math.cos(q.yaw || 0), sy = Math.sin(q.yaw || 0), o = side * (0.8 + rr() * 2.4); side = rr() < 0.7 ? -side : side;
+        if ((q.w || 0) >= 10 && rr() < 0.6) [-3.2, 0, 3.2].forEach(function (o3) { k.powerups.push({ x: q.x + o3 * cy, y: q.y - 2 + 1.0, z: q.z - o3 * sy }); }); // a row: several players grab one at once
         else k.powerups.push({ x: q.x + o * cy, y: q.y - 2 + 1.0, z: q.z - o * sy }); break; } }); })();
     var LIFE = beachLife(k, T, FX, TR);
     var inst = k.instance(c.spawn, fin, -3, { startGate: c.startGate, puzzleArea: c.puzzleArea });
@@ -8071,12 +8071,12 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     });
     // rounded joints so the limbs read as one body (shoulders, elbows, hips, knees, neck)
     var SPH = new THREE.SphereGeometry(1, 10, 8);
-    function ball(parent, r, y, mat) { var b = new THREE.Mesh(SPH, mat); b.scale.set(r, r, r); b.position.set(0, y, 0); b.castShadow = true; parent.add(b); return b; }
+    function ball(parent, r, y, mat) { var b = new THREE.Mesh(SPH, mat); b.scale.set(r, r, r); b.position.set(0, y, 0); b.castShadow = false; parent.add(b); return b; }
     [P.uArmL, P.uArmR].forEach(function (i) { ball(meshes[i], 0.068, 0.145, role.uarm); });
     [P.lArmL, P.lArmR].forEach(function (i) { ball(meshes[i], 0.06, 0.15, role.larm); });
     [P.thighL, P.thighR].forEach(function (i) { ball(meshes[i], 0.092, 0.175, meshes[i].material); });
     [P.shinL, P.shinR].forEach(function (i) { ball(meshes[i], 0.083, 0.185, look.bot === 'short' || look.bot === 'jupe' || look.top === 'robe' ? mats.skin : role.shin); });
-    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 10), mats.skin); neck.position.set(0, -0.17, 0); neck.castShadow = true; meshes[P.head].add(neck);
+    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 10), mats.skin); neck.position.set(0, -0.17, 0); neck.castShadow = false; meshes[P.head].add(neck);
     // legs
     [P.thighL, P.thighR].forEach(function (i, k) {
       if (look.bot === 'cargo') add(meshes[i], [0.02, 0.13, 0.12], [(k ? -1 : 1) * 0.095, -0.03, 0], mats.pantsD);
@@ -14183,7 +14183,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
 // - blast(x,y,z,r,force,o): power-ups / charges break the blocks they hit and throw the loose debris around
 // API: Destruct.attach(R) once per race, Destruct.step(dt), Destruct.collapse(f), Destruct.blast(...), Destruct.reset()
 (function () {
-  var D = null, MAX_DEBRIS = 240;
+  var D = null, MAX_DEBRIS = 170;
 
   function attach(R) {
     if (D && D.R === R) return D;
@@ -15100,7 +15100,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       var dome = new THREE.Mesh(new THREE.SphereGeometry(0.29, 18, 14), PC.glass); g.add(dome);
       var core = new THREE.Mesh(new THREE.OctahedronGeometry(0.19, 0), new THREE.MeshBasicMaterial({ color: c, roughness: 0.2 })); core.scale.y = 1.5; g.add(core);
       var ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.018, 6, 32), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = Math.PI / 2; g.add(ring);
-      g.children.forEach(function (m) { m.castShadow = m !== dome && m !== ring; });
+      g.children.forEach(function (m) { m.castShadow = false; });
       g.userData.core = core; g.userData.ring = ring; return g;
     }
     var qTex = makeQTexture();
@@ -17619,7 +17619,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     // pickups
     R.pickups.forEach(function (pk) {
       var avail = t >= pk.availableAt;
-      pk.mesh.visible = avail;
+      var mp0 = R.rig.position(); pk.mesh.visible = avail && Math.abs(pk.x - mp0.x) + Math.abs(pk.z - mp0.z) < 90; // far crates are not drawn
       if (!avail) return;
       pk.mesh.rotation.y = ts * 0.8; var ud = pk.mesh.userData; if (ud.core) { ud.core.rotation.y = ts * 3; ud.core.position.y = Math.sin(ts * 2.4 + pk.i) * 0.05; ud.ring.position.y = Math.sin(ts * 1.7 + pk.i) * 0.25; ud.ring.scale.setScalar(1 + 0.08 * Math.sin(ts * 6)); }
       pk.mesh.position.y = pk.y + Math.sin(ts * 3 + pk.i) * 0.15;
@@ -17766,9 +17766,10 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   // ---------------- main loop ----------------
   var menuScene = buildMenuScene();
   if (window.Audio2) { try { Audio2.mountUI(document.body); Audio2.play('menu'); } catch (e) { console.error(e); } }
-  var last = performance.now();
+  var last = performance.now(), fcAcc = 1000, fcPrev = 0;
   function frame(now) {
     requestAnimationFrame(frame);
+    fcAcc += now - (fcPrev || now); fcPrev = now; if (fcAcc < 1000 / 60 - 1.5) return; fcAcc = Math.min(fcAcc - 1000 / 60, 1000 / 60); // locked to 60 FPS on 120/144 Hz screens
     var dt = Math.min((now - last) / 1000, 0.1); last = now;
     if (game.state === 'finale' && window.Finale && Finale.active()) { Finale.update(dt); return; }
     if (window.Skits && Skits.active()) { if (game.state === 'results') { Skits.update(dt); return; } Skits.stop(); $('results').style.visibility = ''; }

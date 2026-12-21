@@ -3,7 +3,7 @@
 // - blast(x,y,z,r,force,o): power-ups / charges break the blocks they hit and throw the loose debris around
 // API: Destruct.attach(R) once per race, Destruct.step(dt), Destruct.collapse(f), Destruct.blast(...), Destruct.reset()
 (function () {
-  var D = null, MAX_DEBRIS = 240;
+  var D = null, MAX_DEBRIS = 170;
 
   function attach(R) {
     if (D && D.R === R) return D;
