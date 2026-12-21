@@ -323,19 +323,19 @@
       var list = rigs(R);
       // crabs: pinch on contact, claws snap
       FX.crabs.forEach(function (cr, i) { var b = cr.m.body.position, ch = cr.m.mesh.children, sn = Math.sin(t * 10 + i) * 0.4; if (ch[2]) { ch[2].rotation.y = sn; ch[3].rotation.y = -sn; }
-        list.forEach(function (o) { var q = o.rig.position(), dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz); if (d < 1.6 && Math.abs(q.y - b.y) < 1.8) { var iv = 1 / Math.max(d, 0.3); hit(o, { x: dx * iv * 9, y: 7, z: dz * iv * 9 }, 0.9, t, 'PINCÉ PAR UN CRABE !', H, 'crab'); } }); });
+        list.forEach(function (o) { var q = o.rig.position(), dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz); if (d < 1.6 && Math.abs(q.y - b.y) < 1.8) { var iv = 1 / Math.max(d, 0.3); hit(o, { x: dx * iv * 15, y: 9, z: dz * iv * 15 }, 1.1, t, 'PINCÉ PAR UN CRABE !', H, 'crab'); } }); });
       // waves: sweep across from the sea side, rocks shelter you
       FX.waves.forEach(function (W2) { var u = (t % W2.per) / W2.per, x = W2.WW / 2 + 12 - u * 2.2 * (W2.WW + 12), on = u < 0.45; W2.mesh.position.set(x, W2.y + 3.0, W2.L / 2); W2.mesh.visible = on; W2.mesh.scale.y = on ? 1 : 0.01;
         if (!on) return;
         list.forEach(function (o) { var q = o.rig.position(), l = toL(W2.A, q.x, q.z); if (l[1] < 0 || l[1] > W2.L || Math.abs(l[0] - x) > 1.7 || q.y > W2.y + 6.5) return;
           for (var r = 0; r < W2.rocks.length; r++) { var rk = W2.rocks[r]; if (Math.abs(l[1] - rk[1]) < 1.3 && l[0] < rk[0] + 0.5) return; }
-          var v = toWv(W2.A, -11, -2); hit(o, { x: v[0], y: 4, z: v[1] }, 0.7, t, 'EMPORTÉ PAR LA VAGUE !', H, 'wave'); });
+          var v = toWv(W2.A, -21, -3); hit(o, { x: v[0], y: 8, z: v[1] }, 1.1, t, 'EMPORTÉ PAR LA VAGUE !', H, 'wave'); });
         if (Math.random() < 0.6) { var wp2 = W2.A; var lz = Math.random() * W2.L, pw = [wp2.o[0] + x * wp2.ex[0] + lz * wp2.ez[0], wp2.o[1] + x * wp2.ex[1] + lz * wp2.ez[1]]; H.part({ x: pw[0], y: W2.y + 6.1, z: pw[1] }, 0xffffff, 0.5, 0.5, { x: 0, y: 2, z: 0 }); } });
       // geysers: bubble, then a column that launches you
       FX.geysers.forEach(function (g) { var u = (t + g.ph) % 3.2, warn = u > 1.4 && u < 2.2, up = u >= 2.2 && u < 3.0;
         if (warn && Math.random() < 0.5) H.part({ x: g.x + (Math.random() - 0.5) * 0.8, y: g.y + 0.1, z: g.z + (Math.random() - 0.5) * 0.8 }, 0xbff4ff, 0.3, 0.4, { x: 0, y: 2, z: 0 });
         g.col.visible = up; if (up) { var h = Math.min(1, (u - 2.2) / 0.15) * 7; g.col.scale.set(1, h, 1); g.col.position.set(g.x, g.y + h / 2, g.z); if (Math.random() < 0.5) H.part({ x: g.x, y: g.y + h, z: g.z }, 0xffffff, 0.6, 0.6, { x: (Math.random() - 0.5) * 4, y: 3, z: (Math.random() - 0.5) * 4 });
-          list.forEach(function (o) { var q = o.rig.position(); if (Math.hypot(q.x - g.x, q.z - g.z) < 1.1 && q.y < g.y + 3) hit(o, { x: (Math.random() - 0.5) * 4, y: 17, z: (Math.random() - 0.5) * 4 }, 0.5, t, 'GEYSER !', H, 'gey'); }); } });
+          list.forEach(function (o) { var q = o.rig.position(); if (Math.hypot(q.x - g.x, q.z - g.z) < 1.1 && q.y < g.y + 3) hit(o, { x: (Math.random() - 0.5) * 6, y: 24, z: (Math.random() - 0.5) * 6 }, 0.8, t, 'GEYSER !', H, 'gey'); }); } });
       // collapsing pier: anyone standing on a plank starts its fall
       if (FX.planks.length) { var ps = allPos(R); FX.planks.forEach(function (pl) { if (pl.st.fall) return; for (var i = 0; i < ps.length; i++) { var q = ps[i]; if (Math.abs(q.x - pl.x) < pl.r && Math.abs(q.z - pl.z) < pl.r && q.y > pl.y - 0.2 && q.y < pl.y + 2.4) { pl.st.fall = t + (pl.delay || 0.4); if (i === 0) H.sfx('step'); break; } } }); }
       // underwater current: pushes you back
@@ -343,12 +343,12 @@
         if (Math.random() < 0.8) { var lz = cu.z0 + Math.random() * (cu.z1 - cu.z0), lx = (Math.random() - 0.5) * 8, pw = [cu.A.o[0] + lx * cu.A.ex[0] + lz * cu.A.ez[0], cu.A.o[1] + lx * cu.A.ex[1] + lz * cu.A.ez[1]], bv = toWv(cu.A, 0, -5); H.part({ x: pw[0], y: cu.D + Math.random() * 3, z: pw[1] }, 0xdff8ff, 0.18, 0.7, { x: bv[0], y: 0.5, z: bv[1] }); } });
       // clams: open... SNAP
       FX.clams.forEach(function (cl) { var u = (t * 0.6 + cl.ph) % 2, open = u < 1.5 ? Math.min(1, u / 0.3) : Math.max(0, 1 - (u - 1.5) / 0.08); cl.hinge.rotation.x = -open * 1.0;
-        if (u > 1.5 && u < 1.62) list.forEach(function (o) { var q = o.rig.position(); if (Math.hypot(q.x - cl.x, q.z - cl.z) < 2.1 && q.y < cl.y + 2.5) hit(o, { x: 0, y: 14, z: 0 }, 1.0, t, 'CROQUÉ PAR UNE PALOURDE !', H, 'clam'); }); });
+        if (u > 1.5 && u < 1.62) list.forEach(function (o) { var q = o.rig.position(); if (Math.hypot(q.x - cl.x, q.z - cl.z) < 2.1 && q.y < cl.y + 2.5) hit(o, { x: (Math.random() - 0.5) * 8, y: 20, z: (Math.random() - 0.5) * 8 }, 1.2, t, 'CROQUÉ PAR UNE PALOURDE !', H, 'clam'); }); });
       // TNT
       var tn = FX.tnt; if (tn) { var cyc = Math.floor(t / 5), u3 = t - cyc * 5; tn.mesh.visible = u3 > 0.5; tn.mesh.material.emissive.setHex(u3 > 3.4 && ((u3 * 8) | 0) % 2 ? 0xffffff : 0x000000); var sc3 = u3 > 4.6 ? 1 + (u3 - 4.6) * 0.8 : 1; tn.mesh.scale.set(sc3, sc3, sc3);
         if (tn.last !== cyc && t > 2) { tn.last = cyc; for (var e3 = 0; e3 < 26; e3++) H.part({ x: tn.x, y: tn.y, z: tn.z }, [0xff3a5a, 0xffe23a, 0x3ae0ff, 0x7dff6a, 0xff4ad8][e3 % 5], 0.5, 0.7, { x: (Math.random() - 0.5) * 12, y: Math.random() * 9, z: (Math.random() - 0.5) * 12 });
           var me3 = R.rig.position(); if (Math.hypot(me3.x - tn.x, me3.z - tn.z) < 14) { H.sfx('knock'); H.shake(0.5); }
-          list.forEach(function (o) { var q = o.rig.position(), dx = q.x - tn.x, dz = q.z - tn.z, d = Math.hypot(dx, dz); if (d < 3.6 && Math.abs(q.y - tn.y) < 2.6) { var iv = 1 / Math.max(d, 0.4); hit(o, { x: dx * iv * 11, y: 11, z: dz * iv * 11 }, 1.0, t, 'BOUM ! FEU D\'ARTIFICE !', H, 'tnt'); } }); } }
+          list.forEach(function (o) { var q = o.rig.position(), dx = q.x - tn.x, dz = q.z - tn.z, d = Math.hypot(dx, dz); if (d < 3.6 && Math.abs(q.y - tn.y) < 2.6) { var iv = 1 / Math.max(d, 0.4); hit(o, { x: dx * iv * 19, y: 15, z: dz * iv * 19 }, 1.4, t, 'BOUM ! FEU D\'ARTIFICE !', H, 'tnt'); } }); } }
       // fish
       FX.fish.forEach(function (f, i) { var a = t * f.sp + i; f.g.position.set(f.cx + Math.cos(a) * f.r, f.y + Math.sin(t * 1.3 + i) * 0.4, f.cz + Math.sin(a) * f.r); f.g.rotation.y = -a; });
       // sea shimmer
@@ -363,7 +363,7 @@
         ts.wv.position.set(wx, u2 < 4 ? ts.y - 20 + Math.min(1, u2 / 4) * 20 : ts.y - 1, ts.L / 2); ts.wv.visible = wx > -60;
         if (near && u2 > 1 && u2 < 4) { H.center('TSUNAMI ! MONTE SUR UNE TOUR !'); if (!ts.warned || ts.warned < t - ts.per + 5) { ts.warned = t; H.sfx('riser'); H.shake(0.3); } }
         else if (near && u2 >= 4 && u2 < 4.1) H.center('');
-        if (u2 >= 4 && u2 < 6.4) list.forEach(function (o) { var q = o.rig.position(), l = toL(ts.A, q.x, q.z); if (l[1] < -2 || l[1] > ts.L + 2) return; if (Math.abs(l[0] - wx) < 4 && q.y < ts.y + 2.4) { var v = toWv(ts.A, -6, -16); hit(o, { x: v[0], y: 7, z: v[1] }, 1.6, t, 'EMPORTÉ PAR LE TSUNAMI !', H, 'tsu'); if (o.me) H.shake(0.9); } });
+        if (u2 >= 4 && u2 < 6.4) list.forEach(function (o) { var q = o.rig.position(), l = toL(ts.A, q.x, q.z); if (l[1] < -2 || l[1] > ts.L + 2) return; if (Math.abs(l[0] - wx) < 4 && q.y < ts.y + 2.4) { var v = toWv(ts.A, -16, -30); hit(o, { x: v[0], y: 16, z: v[1] }, 2.6, t, 'EMPORTÉ PAR LE TSUNAMI !', H, 'tsu'); if (o.me) H.shake(0.9); } });
         if (near && u2 >= 4 && u2 < 6.2) H.shake(0.15); }
     }
     return inst;

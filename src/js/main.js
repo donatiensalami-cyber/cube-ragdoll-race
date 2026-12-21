@@ -102,17 +102,17 @@
   });
   window.addEventListener('keyup', function (e) { keys[e.code] = false; });
   window.addEventListener('blur', function () { keys = {}; });
-  var locked = false, dragging = false, lastMX = 0, lastMY = 0, mouseGrab = false;
+  var mouseL = false, locked = false, dragging = false, lastMX = 0, lastMY = 0, mouseGrab = false;
   canvas.addEventListener('mousedown', function (e) {
     if (game.state !== 'race') return;
     if (e.button === 0) {
       if (!locked && canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (er) { } }
-      if (locked) pressEdge('punch');
+      if (locked) { pressEdge('punch'); mouseL = true; }
     }
     if (e.button === 2) { if (locked) { mouseGrab = true; pressEdge('heavy'); pressEdge('grabE'); } else { dragging = true; lastMX = e.clientX; lastMY = e.clientY; } }
   });
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  window.addEventListener('mouseup', function (e) { dragging = false; if (e.button === 2) mouseGrab = false; });
+  window.addEventListener('mouseup', function (e) { dragging = false; if (e.button === 2) mouseGrab = false; if (e.button === 0) mouseL = false; });
   document.addEventListener('pointerlockchange', function () { locked = document.pointerLockElement === canvas; $('cross').style.display = locked ? 'block' : 'none'; });
   window.addEventListener('mousemove', function (e) {
     var dx = 0, dy = 0;
@@ -732,6 +732,7 @@
       mySpawn = { x: spot.x, y: spot.y, z: spot.z }; myYaw = spot.yaw || 0;
     }
     var rig = Rig.createLocal(ctx, { color: me.color, name: me.name, seedKey: Net.id + me.name, spawn: mySpawn, yaw: myYaw, look: resolveLook(Net.id, slot) });
+    rig.onHit = hitFeel;
 
     rig.ladders = lvl.ladders || [];
     if (window.Audio2 && Audio2.setBass) Audio2.setBass(0);
@@ -772,11 +773,26 @@
         fl.userData.wave = s; c._flags = (c._flags || []).concat([fl]);
       });
     });
-    var pickGeo = new THREE.BoxGeometry(0.8, 0.8, 0.8);
+    // power cell: brushed-metal cradle, glass dome, a glowing crystal core and an energy ring (no more "?" cubes)
+    var PC = { metal: new THREE.MeshStandardMaterial({ color: 0xd0d6dc, metalness: 0.3, roughness: 0.35 }), dark: new THREE.MeshStandardMaterial({ color: 0x4a525c, metalness: 0.2, roughness: 0.5 }),
+      glass: new THREE.MeshStandardMaterial({ color: 0xcfefff, metalness: 0.1, roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false }) };
+    var PCOL = [0xffb020, 0x3fd0ff, 0xff3a6a, 0x7dff6a];
+    function powerCell(i) {
+      var g = new THREE.Group(), c = PCOL[i % PCOL.length];
+      var base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.12, 20), PC.metal); base.position.y = -0.34; g.add(base);
+      var band = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 20), PC.dark); band.position.y = -0.26; g.add(band);
+      var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.1, 20), PC.metal); cap.position.y = 0.36; g.add(cap);
+      [0, 1, 2].forEach(function (k) { var a = k / 3 * Math.PI * 2, rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.66, 6), PC.metal); rod.position.set(Math.cos(a) * 0.3, 0.02, Math.sin(a) * 0.3); g.add(rod); });
+      var dome = new THREE.Mesh(new THREE.SphereGeometry(0.29, 18, 14), PC.glass); g.add(dome);
+      var core = new THREE.Mesh(new THREE.OctahedronGeometry(0.19, 0), new THREE.MeshBasicMaterial({ color: c, roughness: 0.2 })); core.scale.y = 1.5; g.add(core);
+      var ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.018, 6, 32), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = Math.PI / 2; g.add(ring);
+      g.children.forEach(function (m) { m.castShadow = m !== dome && m !== ring; });
+      g.userData.core = core; g.userData.ring = ring; return g;
+    }
     var qTex = makeQTexture();
     (lvl.powerups || []).forEach(function (p, i) {
-      var mesh = new THREE.Mesh(pickGeo, new THREE.MeshLambertMaterial({ map: qTex, emissive: 0x553300, transparent: true }));
-      mesh.position.set(p.x, p.y, p.z); mesh.castShadow = true;
+      var mesh = powerCell(i);
+      mesh.position.set(p.x, p.y, p.z);
       ctx.scene.add(mesh);
       R.pickups.push({ x: p.x, y: p.y, z: p.z, mesh: mesh, availableAt: -999, i: i });
     });
@@ -850,6 +866,7 @@
     if (window.Intro) Intro.stop();
     camera.fov = 65; camera.updateProjectionMatrix(); $('speedfx').style.opacity = 0; if (window.Audio2 && Audio2.setBass) Audio2.setBass(0);
     $('puzHud').style.display = 'none';
+    try { if (window.Destruct) Destruct.reset(); } catch (e) { }
     try { if (R.lvl && R.lvl.dispose) R.lvl.dispose(); } catch (e) { }
     try { R.rig.dispose(); } catch (e) { }
     if (window.Bots) Bots.dispose();
@@ -1034,7 +1051,12 @@
   function solvePuzzle(auto) { var m = { type: 'puz', solved: 1, auto: auto ? 1 : 0 }; Net.send(m); applyPuz(m); }
 
   // ---------------- SELF-DESTRUCT: once someone finishes, the course crumbles from the start line toward the finish ----------------
-  var COL_DUR = 42;
+  var COL_DUR = 24;
+  function colTrail(R) { // route progress of the slowest racer still running
+    var m = 1e9; if (!R.finished && !R.spec && !R.engulfed) m = routeProgress(R.rig.position());
+    Object.keys(R.remotes).forEach(function (id) { var rm = R.remotes[id]; if (!rm || !rm.hasPose || !rm.hasPose() || R.finishTimes[id] != null || (R.engulfedIds && R.engulfedIds[id])) return; m = Math.min(m, routeProgress(rm.position())); });
+    if (R.botsInit && window.Bots) Bots.list().forEach(function (b) { if (b.finished != null || b.engulfed) return; m = Math.min(m, routeProgress(b.rig.position())); });
+    return m; }
   window.__collapse = function () { collapseStart(); };
   function collapseStart() {
     var R = game.race; if (!R || R.col || R.mode !== 'race' || R.rhythm || !R.lvl || R.lvl.sandbox || R.lvl.noCollapse) return;
@@ -1042,7 +1064,9 @@
     var g = new THREE.Group(), wall = new THREE.Mesh(new THREE.PlaneGeometry(34, 40), new THREE.MeshBasicMaterial({ color: 0x3a0606, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
     wall.position.y = 6; g.add(wall); var glow = new THREE.Mesh(new THREE.PlaneGeometry(34, 3), new THREE.MeshBasicMaterial({ color: 0xff4a1a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })); glow.position.y = -0.5; g.add(glow);
     var crack = new THREE.Mesh(new THREE.BoxGeometry(34, 0.12, 0.5), new THREE.MeshBasicMaterial({ color: 0xffb03a })); g.add(crack); R.ctx.scene.add(g);
-    R.col = { t0: raceTime(), n: rt.length - 1, rt: rt, g: g, wall: wall, glow: glow, cubes: [], sndT: 0, f: 0, ids: {} };
+    var n0 = rt.length - 1, tr0 = colTrail(R), f0 = tr0 < 1e8 ? Math.max(0, Math.min(n0 * 0.8, tr0 - n0 * 0.07)) : 0;
+    R.col = { t0: raceTime(), n: n0, rt: rt, g: g, wall: wall, glow: glow, cubes: [], sndT: 0, f: f0, f0: f0, trT: 0, tr: tr0, ids: {} };
+    if (window.Destruct) { try { Destruct.collapseInit(rt); Destruct.collapse(f0, 0, true); } catch (e) { console.error(e); } }
     $('center').textContent = 'AUTODESTRUCTION !'; setTimeout(function () { if (game.race === R && $('center').textContent === 'AUTODESTRUCTION !') $('center').textContent = ''; }, 2200);
     flashNote('La map s\'effondre depuis le départ : FONCE !'); sfx('airhorn'); sfx('boom'); R.shake = 0.6;
   }
@@ -1051,11 +1075,15 @@
   function engulfRig(rg) { if (rg.bodies) rg.bodies.forEach(function (b) { b.collisionFilterMask = 0; }); if (rg.addVel) rg.addVel(new CANNON.Vec3(0, -4, 0)); if (rg.knock) rg.knock(99); }
   function updateCollapse(dt) {
     var R = game.race, C = R && R.col; if (!C) return; var t = raceTime(), u = Math.min(1, (t - C.t0) / COL_DUR);
-    C.f = C.n * (0.35 * u * u + 0.65 * u) * 0.985; var pt = colPt(R, C.f), yaw = Math.atan2(pt.dx, pt.dz);
+    // the front starts just behind the slowest runner, then speeds up; it rushes harder when far behind someone
+    C.trT -= dt; if (C.trT <= 0) { C.trT = 0.4; C.tr = colTrail(R); }
+    var base = (C.n - C.f0) / COL_DUR, gap = C.tr < 1e8 ? C.tr - C.f : 0, rush = 1 + Math.min(2.5, Math.max(0, gap / (C.n * 0.08) - 1) * 0.9);
+    C.f = Math.min(C.n * 0.985, C.f + base * rush * (0.55 + 0.9 * u) * dt); var pt = colPt(R, C.f), yaw = Math.atan2(pt.dx, pt.dz);
+    if (window.Destruct) Destruct.collapse(C.f, 12);
     C.g.position.set(pt.x, pt.y, pt.z); C.g.rotation.y = yaw; C.wall.material.opacity = 0.45 + 0.15 * Math.sin(t * 9); C.glow.material.opacity = 0.6 + 0.3 * Math.sin(t * 13);
     // the ground breaks up: chunks drop into the void just behind the front, embers fly up
     var side = { x: pt.dz, z: -pt.dx };
-    for (var i = 0; i < 3; i++) { if (C.cubes.length > 90) break; var o = (Math.random() - 0.5) * 30, back = Math.random() * 3, s = 0.4 + Math.random() * 1.1, m = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.6, s), new THREE.MeshLambertMaterial({ color: [0xe8c888, 0x8a6a4a, 0x6a6a6a, 0xc8a060][(Math.random() * 4) | 0] }));
+    for (var i = 0; i < 1; i++) { if (C.cubes.length > 30) break; var o = (Math.random() - 0.5) * 30, back = Math.random() * 3, s = 0.4 + Math.random() * 1.1, m = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.6, s), new THREE.MeshLambertMaterial({ color: [0xe8c888, 0x8a6a4a, 0x6a6a6a, 0xc8a060][(Math.random() * 4) | 0] }));
       m.position.set(pt.x + side.x * o - pt.dx * back, pt.y - 0.2, pt.z + side.z * o - pt.dz * back); R.ctx.scene.add(m); C.cubes.push({ m: m, vy: Math.random() * 2, rx: (Math.random() - 0.5) * 6, rz: (Math.random() - 0.5) * 6, life: 3.5 }); }
     if (Math.random() < dt * 25) part({ x: pt.x + side.x * (Math.random() - 0.5) * 30, y: pt.y + 0.3, z: pt.z + side.z * (Math.random() - 0.5) * 30 }, Math.random() < 0.5 ? 0xff6a1a : 0xffd23f, 0.35, 1.2, { x: 0, y: 3 + Math.random() * 4, z: 0 });
     C.cubes = C.cubes.filter(function (c) { c.vy -= 18 * dt; c.m.position.y += c.vy * dt; c.m.rotation.x += c.rx * dt; c.m.rotation.z += c.rz * dt; c.life -= dt; if (c.life <= 0) { R.ctx.scene.remove(c.m); c.m.geometry.dispose(); return false; } return true; });
@@ -1313,6 +1341,9 @@
   function godOf(a, b) { if (!a || !b || a === b) return null;
     if (a === 'loup' || b === 'loup') return 'meute'; if (a === 'oiseau' || b === 'oiseau') return 'nuee'; if (a === 'liane' || b === 'liane') return 'jungle';
     if ((a === 'muscle' && b === 'turbo') || (a === 'turbo' && b === 'muscle')) return 'comete'; var k = [a, b].sort().join('+'), h = 0; for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return ['lance', 'roche', 'vent', 'poing'][h % 4]; }
+  function hitFeel(mag) { // getting hit: a short freeze, a camera jolt sized to the blow, a thud
+    var R = game.race; if (!R || mag < 5) return; R.shake = Math.max(R.shake || 0, Math.min(1.2, mag / 22)); game.hitStop = Math.max(game.hitStop || 0, performance.now() + Math.min(110, 30 + mag * 3));
+    if (mag > 16) { var c = renderer.domElement; c.style.filter = 'brightness(1.6) contrast(1.25)'; setTimeout(function () { c.style.filter = ''; }, 70); } }
   function impactFrame(strong) { // anime impact frame: inverted, crushed contrast, then a white flash
     var c = renderer.domElement; c.style.filter = 'invert(1) grayscale(1) contrast(6)'; game.hitStop = performance.now() + (strong ? 190 : 120);
     setTimeout(function () { c.style.filter = 'brightness(2.2) contrast(1.4)'; }, strong ? 70 : 50); setTimeout(function () { c.style.filter = ''; }, strong ? 150 : 100);
@@ -1328,7 +1359,7 @@
     Net.send(m); spawnGod(Net.id, m);
   }
   // ---------------- power-up abilities (R) : charge, dash, bite, vine, flap ----------------
-  var ABIL = { muscle: 'CHARGE (1 seule)', turbo: 'DASH ÉTINCELANT', loup: 'MORSURE', liane: 'LANCER LA LIANE', oiseau: 'BATTRE DES AILES (Espace)' };
+  var ABIL = { muscle: 'COUP (clic) / CHARGE (clic maintenu)', turbo: 'DASH ÉTINCELANT', loup: 'MORSURE', liane: 'LANCER LA LIANE', oiseau: 'BATTRE DES AILES (Espace)' };
   function powOn(k) { var R = game.race; return !!(R && R.active[k] != null && R.active[k] > raceTime()); }
   function abilityKind() { var ks = ['loup', 'oiseau', 'liane', 'muscle', 'turbo']; for (var i = 0; i < ks.length; i++) if (powOn(ks[i])) return ks[i]; return null; }
   function others(R) {
@@ -1406,7 +1437,7 @@
     sfx('boom'); sfx('bat'); R.shake = Math.max(R.shake || 0, 0.7); impactFrame(true); if (window.adPop) adPop('CRAAAC !');
     if (send) Net.send({ type: 'fx', brk: id, d: [dir.x, dir.z] });
   }
-  function wallSmash(c, dir) { // charge into a solid wall: it cracks, chunks fly, you bounce off
+  function wallSmash(c, dir) { if (window.Destruct) Destruct.blast(c.x + dir.x * 1.3, c.y, c.z + dir.z * 1.3, 2.8, 15, { maxVol: 45 }); // charge into a solid wall: it cracks, chunks fly, you bounce off
     var p = { x: c.x + dir.x * 0.9, y: c.y, z: c.z + dir.z * 0.9 };
     debris(p, { x: -dir.x * 0.6, z: -dir.z * 0.6 }, [0x9a9a9a, 0x6a6a6a, 0xc8b89a], 16, false);
     var R = game.race, cr = new THREE.Mesh(new THREE.CircleGeometry(1.1, 7), new THREE.MeshBasicMaterial({ color: 0x2a2420, transparent: true, opacity: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); cr.position.set(c.x + dir.x * 0.45, c.y, c.z + dir.z * 0.45); cr.lookAt(c.x, c.y, c.z); R.ctx.scene.add(cr);
@@ -1414,14 +1445,14 @@
     sfx('boom'); sfx('knock'); R.shake = 0.9; impactFrame(true); flashNote('BOUM ! LE MUR EN PREND UN COUP');
     Net.send({ type: 'fx', crater: [p.x, p.y - 0.8, p.z, 1] });
   }
-  function groundSmash(p, dir) { var g = { x: p.x, y: p.y - 0.85, z: p.z }; debris(g, { x: dir.x * 0.4, z: dir.z * 0.4 }, [0x8a6a4a, 0xc8a878, 0x5a4a3a], 12, false); spawnRing(g, 0xff3a1a); sfx('boom'); game.race.shake = 0.5; }
+  function groundSmash(p, dir) { if (window.Destruct) Destruct.blast(p.x + dir.x, p.y - 0.4, p.z + dir.z, 2.4, 9, { maxVol: 6 }); var g = { x: p.x, y: p.y - 0.85, z: p.z }; debris(g, { x: dir.x * 0.4, z: dir.z * 0.4 }, [0x8a6a4a, 0xc8a878, 0x5a4a3a], 12, false); spawnRing(g, 0xff3a1a); sfx('boom'); game.race.shake = 0.5; }
   function abilityStep(dt) {
     var R = game.race; if (!R || R.mode !== 'race' || R.spec || raceTime() < 0) return; var rig = R.rig, t = raceTime();
     var v = rig.velocity(), f = rig.forward(), c = rig.chestPosition();
     vineReticle(R, powOn('liane'));
     if (R.sjAir && t - R.sjAir.t0 > 0.3 && rig.grounded) { var SJ = R.sjAir; R.sjAir = null; superLand(SJ.c); }
     if (R.sjAir && rig.knocked > 0) R.sjAir = null;
-    if (R.charge && R.charge.wind > 0) { var CW = R.charge; CW.wind -= dt; rig.freezeT = Math.max(rig.freezeT || 0, 0.05); R.auras[Net.id] = { k: 'charge', until: t + 0.1 };
+    if (R.charge && R.charge.wind > 0) { var CW = R.charge; CW.wind -= dt; rig.freezeT = Math.max(rig.freezeT || 0, 0.05); if (R.auras[Net.id] && R.auras[Net.id].k === 'muscle') R.auras[Net.id].swell = t + 0.1; else R.auras[Net.id] = { k: 'charge', until: t + 0.1 };
       var fp = rig.position(); if (Math.random() < 0.8) { var aa = Math.random() * 6.283; part({ x: fp.x + Math.sin(aa) * 1.6, y: fp.y - 0.7, z: fp.z + Math.cos(aa) * 1.6 }, 0xff3a1a, 0.35, 0.3, { x: -Math.sin(aa) * 5, y: 1.5, z: -Math.cos(aa) * 5 }, true); }
       R.shake = Math.max(R.shake || 0, 0.15); if (CW.wind <= 0) { sfx('boom'); R.shake = 0.6; impactFrame(false); flashNote('CHARGE !!!'); spawnRing({ x: fp.x, y: fp.y - 0.85, z: fp.z }, 0xff3a1a); } }
     else if (R.charge) { var C = R.charge; C.t += dt; var sp = Math.min(24, 13 + C.t * 9);
@@ -1431,9 +1462,9 @@
       if (Math.random() < 0.7) part({ x: c.x, y: c.y - 0.8, z: c.z }, 0x8a5a3a, 0.6, 0.5, { x: -cf.x * 4, y: 1, z: -cf.z * 4 });
       if (!rig.grounded) C.air = true; else if (C.air) { C.air = false; groundSmash(rig.position(), cf); }
       var BR = R.lvl.breakables; if (BR) for (var bi = 0; bi < BR.length; bi++) { var Bk = BR[bi]; if (Bk.broken) continue; var bx = c.x + cf.x * 0.9 - Bk.x, bz = c.z + cf.z * 0.9 - Bk.z; if (bx * bx + bz * bz < (Bk.r + 0.7) * (Bk.r + 0.7) && Math.abs(c.y - Bk.y) < Bk.h + 1.2) { smashBreak(Bk.id, cf, true); C.t = Math.max(0, C.t - 0.25); } }
-      if (C.t > 0.3 && (v.x * cf.x + v.z * cf.z) < sp * 0.3) { wallSmash(c, cf); R.charge = null; R.active.muscle = t; rig.applyHit(new CANNON.Vec3(-cf.x * 7, 6, -cf.z * 7), 1.4); }
+      if (C.t > 0.3 && (v.x * cf.x + v.z * cf.z) < sp * 0.3) { wallSmash(c, cf); R.charge = null; R.abCd = t + 2; rig.applyHit(new CANNON.Vec3(-cf.x * 7, 6, -cf.z * 7), 1.4); }
       others(R).forEach(function (o) { if (C.hit[o.id]) return; var q = o.rig.position(), d = Math.hypot(q.x - c.x, q.z - c.z); if (d < 1.9 && Math.abs(q.y - c.y) < 1.8) { C.hit[o.id] = 1; var sd = ((q.x - c.x) * -f.z + (q.z - c.z) * f.x) > 0 ? 1 : -1; hitOther(o, { x: f.x * 16 - f.z * sd * 9, y: 10, z: f.z * 16 + f.x * sd * 9 }, 2.2); sfx('boom'); R.shake = 0.6; impactFrame(false); } });
-      if (R.charge && (C.t > C.dur || rig.knocked > 0)) { R.charge = null; R.active.muscle = t; } }
+      if (R.charge && (C.t > C.dur || rig.knocked > 0)) { R.charge = null; R.abCd = t + 2; } }
     if (R.dash) { var D = R.dash; D.t += dt; rig.addVel(new CANNON.Vec3((f.x * 24 - v.x) * 0.6, 0, (f.z * 24 - v.z) * 0.6));
       for (var i = 0; i < 3; i++) part({ x: c.x + (Math.random() - 0.5) * 0.6, y: c.y + (Math.random() - 0.5) * 0.8, z: c.z + (Math.random() - 0.5) * 0.6 }, [0xffffff, 0xffd23f, 0x3ae0ff][i], 0.35, 0.4, { x: (Math.random() - 0.5) * 3, y: (Math.random() - 0.5) * 3, z: (Math.random() - 0.5) * 3 });
       if ((D.g = (D.g || 0) + dt) > 0.04) { D.g = 0; ghost(rig, Math.random() < 0.5 ? 0xffd23f : 0x9ff4ff); }
@@ -1505,7 +1536,7 @@
   }
   function routePt(u) { var R = game.race, rt = R._rt || R.lvl.route || []; var i = Math.max(0, Math.min(rt.length - 2, Math.floor(u))), f = Math.max(0, Math.min(1, u - i)), a = rt[i], b = rt[i + 1] || a; return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f - 2, z: a.z + (b.z - a.z) * f }; }
   function godHitAll(from, x, y, z, r, fn) { // fn(dx,dz,d) -> impulse; local rig + (host) bots
-    var R = game.race, hit = false;
+    var R = game.race, hit = false; if (window.Destruct) Destruct.blast(x, y, z, Math.max(4, r * 0.7), 17, { maxVol: 90, maxN: 18 });
     function tryRig(rg, isMe) { if (!rg) return; var q = rg.position(), dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz); if (d < r && Math.abs(q.y - y) < 5) { var v = fn(dx, dz, d); v = { x: v.x * 1.3, y: v.y * 1.2, z: v.z * 1.3 }; rg.applyHit(isMe ? v : new CANNON.Vec3(v.x, v.y, v.z), 2.2); hit = true; if (isMe) { impactFrame(true); R.shake = 1.1; flashNote(GODS[R._godK || 'lance'].name + ' !! (revanche dans 2 s)'); sfx('knock'); R.revengeT = raceTime() + 4.7; } } }
     if (from !== Net.id && !R.rig.mods.shield && !(R._godHitT > raceTime())) { var w0 = hit; tryRig(R.rig, true); if (hit) R._godHitT = raceTime() + 4; hit = hit || w0; }
     if ((game.solo || Net.isHost) && R.botsInit && window.Bots) Bots.list().forEach(function (b) { if (b.id !== from && !(b._godHit > raceTime())) { var was = hit; hit = false; tryRig(b.rig, false); if (hit) b._godHit = raceTime() + 1.2; hit = hit || was; } });
@@ -1859,6 +1890,7 @@
       var np = 0; R.lvl.kit.props.forEach(function (pr) { var b = pr.body, dx = b.position.x - fist.x, dy = b.position.y - fist.y, dz = b.position.z - fist.z; if (dx * dx + dy * dy + dz * dz < (bat ? 2.6 : 1.4)) { var k = (bat ? 16 : 9) * Math.min(4, b.mass); b.applyImpulse(new CANNON.Vec3(f.x * k, k * 0.45, f.z * k), b.position); np++; } });
       if (np) { R.punchHit._prop = true; sfx('hit'); spawnPop(fist, 0xffd23f); }
     }
+    if (!R.punchHit._deb && window.Destruct) { var mg0 = R.megaHits > 0; if (Destruct.blast(fist.x + f.x * 0.4, fist.y, fist.z + f.z * 0.4, mg0 ? 1.6 : 1.1, mg0 ? 14 : 7, { maxVol: mg0 ? 5 : 0.6, maxN: 2 })) { R.punchHit._deb = true; sfx('boom'); R.shake = Math.max(R.shake || 0, 0.3); } }
     // animals / guards: punchable (applied locally on every screen through 'ehit')
     if (!R.punchHit._enemy && R.lvl.hitEnemies) {
       var em = { type: 'ehit', x: fist.x, y: fist.y, z: fist.z, r: bat ? 1.6 : 1.2, vx: f.x * (bat ? 14 : 7), vz: f.z * (bat ? 14 : 7), power: bat || R.megaHits > 0 ? 2 : 1 };
@@ -2494,7 +2526,7 @@
     var s = glowSprite(col, size); s.position.set(pos.x, pos.y, pos.z); R.ctx.scene.add(s);
     R.parts.push({ s: s, t: 0, life: life, v: vel || { x: 0, y: 0, z: 0 }, size: size, shrink: shrink !== false });
   }
-  function spawnDome(c) {
+  function spawnDome(c) { if (window.Destruct) Destruct.blast(c.x, c.y, c.z, 6, 12, { maxVol: 14 });
     var R = game.race; if (!R) return;
     var m = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
     m.position.set(c.x, c.y, c.z); R.ctx.scene.add(m); R.parts.push({ dome: m, t: 0, life: 0.45 });
@@ -2851,7 +2883,7 @@
         if (!au.ringT || t > au.ringT) { au.ringT = t + 0.45; spawnRing({ x: pp.x, y: pp.y - 0.8, z: pp.z }, 0x3fe0ff); }
       } else if (au.k === 'muscle') {
         var left = au.until - t, kb = Math.min(1, (t - (au.t0 = au.t0 || t)) / 0.35) * Math.min(1, left / 0.4);
-        if (rg.setBulk) rg.setBulk(kb * (1.55 + 0.1 * Math.sin(t * 14)));
+        if (rg.setBulk) rg.setBulk(kb * (1.55 + 0.1 * Math.sin(t * 14) + (au.swell > t || (rg === R.rig && R.charge) ? 0.3 : 0)));
         if (!au.objs) { au.objs = [glowSprite(0xff3b30, 0.9), glowSprite(0xff3b30, 0.9)]; au.objs.forEach(function (o) { R.ctx.scene.add(o); }); }
         var fs = rg.fists ? rg.fists() : [ch, ch];
         au.objs.forEach(function (o, n) { o.position.set(fs[n].x, fs[n].y, fs[n].z); var z = 0.8 + 0.2 * Math.sin(t * 12 + n); o.scale.set(z, z, 1); });
@@ -3080,7 +3112,9 @@
     }
     if (R.mode === 'race' && !preStart && !R.finished && !R.spec && !R.grabbedBy) { // power-ups upgrade the moves you already know
       var abk = abilityKind();
-      if (edges.punch && !R.weapon && (abk === 'loup' || abk === 'muscle' || abk === 'turbo')) { useAbility(); edges.punch = false; }
+      if (edges.punch && !R.weapon && (abk === 'loup' || abk === 'turbo')) { useAbility(); edges.punch = false; }
+      // hyper musclé: a TAP on left click is a (huge) punch, HOLDING it launches the charge
+      if (abk === 'muscle' && !R.weapon) { if (mouseL || keys.KeyF) { R.lHold = (R.lHold || 0) + frameDt; if (R.lHold > 0.32 && !R.lHoldUsed) { R.lHoldUsed = true; useAbility(); } } else { R.lHold = 0; R.lHoldUsed = false; } }
       if (edges.grabE && abk === 'liane') useAbility();
     }
     if (edges.punch && R.mode === 'race' && !preStart && !R.grabbedBy) { R.lastSwing = performance.now(); Net.send({ type: 'swing' }); }
@@ -3134,7 +3168,7 @@
     if (edges.reset && !preStart && !R.finished && R.mode === 'race' && !R.spec) respawnAt(R, R.respawn);
     if (edges.reset && !preStart && R.mode === 'zones') Zones.superGo();
     if (R.mode === 'race') { updateWtf(t, frameDt); updatePuzzle(frameDt, t); }
-    updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updateCasts(frameDt); updateTornados(frameDt); updateCollapse(frameDt); updateGods(frameDt, raceTime()); updateWingsFx(frameDt, t); if (R.lvl.onFrame) { try { R.lvl.onFrame(R, frameDt, raceTime(), camera, LH); } catch (e) { console.error(e); R.lvl.onFrame = null; } }
+    updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updateCasts(frameDt); updateTornados(frameDt); updateCollapse(frameDt); if (window.Destruct) Destruct.step(frameDt); updateGods(frameDt, raceTime()); updateWingsFx(frameDt, t); if (R.lvl.onFrame) { try { R.lvl.onFrame(R, frameDt, raceTime(), camera, LH); } catch (e) { console.error(e); R.lvl.onFrame = null; } }
     if (R.mode === 'race' && !preStart && (inp.jump || inp.punch)) beatAction();
     var pendJump = inp.jump, pendPunch = inp.punch;
     edges = {};
@@ -3273,7 +3307,7 @@
       var avail = t >= pk.availableAt;
       pk.mesh.visible = avail;
       if (!avail) return;
-      pk.mesh.rotation.y = ts * 2; pk.mesh.rotation.x = Math.sin(ts * 1.3) * 0.3;
+      pk.mesh.rotation.y = ts * 0.8; var ud = pk.mesh.userData; if (ud.core) { ud.core.rotation.y = ts * 3; ud.core.position.y = Math.sin(ts * 2.4 + pk.i) * 0.05; ud.ring.position.y = Math.sin(ts * 1.7 + pk.i) * 0.25; ud.ring.scale.setScalar(1 + 0.08 * Math.sin(ts * 6)); }
       pk.mesh.position.y = pk.y + Math.sin(ts * 3 + pk.i) * 0.15;
       if ((!R.power || !R.power2) && t > 0) {
         var c = R.rig.chestPosition(), dx = c.x - pk.x, dy = c.y - pk.y, dz = c.z - pk.z;

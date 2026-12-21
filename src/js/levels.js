@@ -515,6 +515,7 @@
     var g = geo.index ? geo.toNonIndexed() : geo;
     var p = g.attributes.position, n = g.attributes.normal, uvA = g.attributes.uv;
     var b = this.batches[key] || (this.batches[key] = { pos: [], nor: [], col: [], uv: [] });
+    if (this._rec) this._rec.ranges.push({ b: b, start: b.pos.length / 3, count: p.count });
     var ts = texName && TEX[texName] ? TEX[texName].scale : 2;
     var ownUV = (o && o.ownUV) || (texName && TEX[texName] && TEX[texName].face);
     _col.setHex(color == null ? 0xffffff : color);
@@ -565,7 +566,7 @@
       var mesh = new T.Mesh(g, mat);
       mesh.castShadow = kind === 'solid';
       mesh.receiveShadow = kind === 'solid' || kind === 'flat' || kind === 'decal';
-      mesh.name = 'batch-' + key;
+      mesh.name = 'batch-' + key; b.mesh = mesh; mesh.userData.kind = kind;
       if (kind === 'far' || kind === 'flat' || kind === 'lit' || kind === 'litnofog' || kind === 'decal') mesh.userData.noCamBlock = true;
       this.root0.add(mesh);
     }
@@ -582,7 +583,11 @@
     if (o.rot) b.quaternion.setFromEuler(o.rot[0], o.rot[1], o.rot[2], 'XYZ');
     if (o.invisible) b._inv = true;
     this._body(b);
+    // remembered for the destruction system: every static block can later become real falling chunks
+    var rec = { body: b, size: size.slice(), color: color, tex: o.tex || null, inv: !!o.invisible, ranges: [] }; (this.solids || (this.solids = [])).push(rec);
+    this._rec = rec;
     if (!o.invisible) this.deco(size, pos, color, { rot: o.rot, tex: o.tex, kind: o.kind });
+    this._rec = null;
     return b;
   };
   // inclined slab from (z0,y0) to (z1,y1); top surface follows the line
@@ -992,6 +997,7 @@
   // build the level instance returned to main.js
   // fork hint in the local frame of the segment it was laid in (xf: world = o + R(yaw) * local)
   Kit.prototype.addFork = function (f) { f.xf = { ox: this.xf.ox, oz: this.xf.oz, yaw: this.xf.yaw }; this.forks.push(f); };
+  function T0(k) { return { T: k.T, tex: function (n) { return k.tex(n); }, root: k.root0 }; }
   Kit.prototype.instance = function (spawn, finish, killY, extra) {
     var self = this;
     // course extents (world) -> ground plane / water centred on the course
@@ -1006,7 +1012,7 @@
     this.finishBatches();
     var inst = {
       spawn: spawn, checkpoints: this.checkpoints, finish: finish, killY: killY,
-      powerups: this.powerups, coop: this.coop, forks: this.forks, route: this.route, ladders: this.ladders, enemies: this.enemyInfo || [], length: this.length, sun: this.sun, root: this.root0, bodies: this.bodies,
+      solids: this.solids || [], kitT: T0(this), powerups: this.powerups, coop: this.coop, forks: this.forks, route: this.route, ladders: this.ladders, enemies: this.enemyInfo || [], length: this.length, sun: this.sun, root: this.root0, bodies: this.bodies,
       update: function (t, dt, _unused, env) { self.update(t, dt, null, env); },
       hitEnemies: function (x, y, z, r, vx, vz, power) { return self.hitEnemies(x, y, z, r, vx, vz, power); },
       dispose: function () { self.dispose(); }

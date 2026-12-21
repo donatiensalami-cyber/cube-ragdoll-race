@@ -307,7 +307,20 @@
     if (look.bot === 'jupe' || look.top === 'robe') [P.thighL, P.thighR].forEach(function (i) { meshes[i].material = mats.skin; });
     if (look.bot === 'legging') [P.thighL, P.shinL, P.thighR, P.shinR].forEach(function (i) { meshes[i].scale.x *= 0.92; meshes[i].scale.z *= 0.92; });
     // hands
-    [P.lArmL, P.lArmR].forEach(function (i) { add(meshes[i], [0.1, 0.11, 0.1], [0, -0.2, 0], mats.skin); });
+    [P.lArmL, P.lArmR].forEach(function (i, k) { var sd = k ? -1 : 1, hm = meshes[i];
+      add(hm, [0.1, 0.025, 0.1], [0, -0.16, 0], sleeveLong ? mats.topD : mats.skin); // wrist / cuff
+      add(hm, [0.085, 0.1, 0.052], [0, -0.215, 0.004], mats.skin); // palm
+      var fg = add(hm, [0.083, 0.07, 0.042], [0, -0.285, 0.022], mats.skin); fg.rotation.x = 0.35; // curled fingers
+      var th = add(hm, [0.026, 0.06, 0.03], [-sd * 0.05, -0.21, 0.03], mats.skin); th.rotation.z = sd * 0.35; // thumb
+    });
+    // rounded joints so the limbs read as one body (shoulders, elbows, hips, knees, neck)
+    var SPH = new THREE.SphereGeometry(1, 10, 8);
+    function ball(parent, r, y, mat) { var b = new THREE.Mesh(SPH, mat); b.scale.set(r, r, r); b.position.set(0, y, 0); b.castShadow = true; parent.add(b); return b; }
+    [P.uArmL, P.uArmR].forEach(function (i) { ball(meshes[i], 0.068, 0.145, role.uarm); });
+    [P.lArmL, P.lArmR].forEach(function (i) { ball(meshes[i], 0.06, 0.15, role.larm); });
+    [P.thighL, P.thighR].forEach(function (i) { ball(meshes[i], 0.092, 0.175, meshes[i].material); });
+    [P.shinL, P.shinR].forEach(function (i) { ball(meshes[i], 0.083, 0.185, look.bot === 'short' || look.bot === 'jupe' || look.top === 'robe' ? mats.skin : role.shin); });
+    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 10), mats.skin); neck.position.set(0, -0.17, 0); neck.castShadow = true; meshes[P.head].add(neck);
     // legs
     [P.thighL, P.thighR].forEach(function (i, k) {
       if (look.bot === 'cargo') add(meshes[i], [0.02, 0.13, 0.12], [(k ? -1 : 1) * 0.095, -0.03, 0], mats.pantsD);
@@ -443,7 +456,10 @@
           if (imp > 6) rig.knock(0.9);
         }
       } else if (isMover) {
-        if (imp > 4.5 && !rig.mods.shield) rig.knock(0.9 + Math.min(imp, 12) * 0.05);
+        if (imp > 4.5 && !rig.mods.shield && !(rig._kickT > performance.now())) { rig._kickT = performance.now() + 350; // moving obstacles really send you flying
+          var nm = e.contact.ni.clone(); if (e.contact.bi === e.target) nm = nm.scale(-1); nm.y = Math.max(nm.y, 0.3);
+          var kick = Math.min(imp * 1.6, 20); rig.addVel(new CANNON.Vec3(nm.x * kick, nm.y * kick * 0.6 + 3, nm.z * kick)); if (rig.onHit) rig.onHit(kick);
+          rig.knock(0.9 + Math.min(imp, 12) * 0.05); }
       } else if (imp > 16) {
         rig.knock(0.7);
       }
@@ -454,8 +470,10 @@
     rig.knock = function (sec) { if (sec > rig.knocked) rig.knocked = sec; rig.climb = null; rig.events.push('knock'); };
     rig.applyHit = function (v, stun) {
       if (rig.mods.shield) { rig.addVel(new CANNON.Vec3(v.x * 0.15, Math.max(v.y * 0.15, 0), v.z * 0.15)); return false; }
-      rig.addVel(new CANNON.Vec3(v.x, v.y, v.z));
-      bodies[P.torso].angularVelocity.vadd(new CANNON.Vec3(v.z * 1.2, (Math.random() - 0.5) * 6, -v.x * 1.2), bodies[P.torso].angularVelocity);
+      // the blow lands on the upper body: chest and head take a bit more, the legs trail behind (folds like a real body)
+      for (var hi = 0; hi < bodies.length; hi++) { var kH = hi === P.head || hi === P.torso ? 1.12 : hi === P.pelvis ? 1 : LEGS.indexOf(hi) >= 0 ? 0.86 : 0.95; bodies[hi].velocity.x += v.x * kH; bodies[hi].velocity.y += v.y * (kH > 1 ? 1 : kH); bodies[hi].velocity.z += v.z * kH; }
+      bodies[P.torso].angularVelocity.vadd(new CANNON.Vec3(v.z * 0.45, (Math.random() - 0.5) * 1.5, -v.x * 0.45), bodies[P.torso].angularVelocity);
+      if (rig.onHit) rig.onHit(Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z));
       rig.knock(stun == null ? 1.2 : stun);
       rig.grab = null;
       return true;
@@ -647,6 +665,12 @@
 
       if (ragdoll) {
         rig.knocked -= dt;
+        // muscle tone while down: limbs stay loosely held to the trunk, spins bleed off (natural fall, no rubber flailing)
+        var tqK = bodies[P.torso].quaternion, dmp = 1 - Math.min(0.5, dt * 2.2);
+        drive(P.head, tqK, 26, 4); drive(P.pelvis, tqK, 22, 4);
+        [P.uArmL, P.uArmR, P.thighL, P.thighR].forEach(function (bi) { drive(bi, tqK, 9, 2.5); });
+        [[P.lArmL, P.uArmL], [P.lArmR, P.uArmR], [P.shinL, P.thighL], [P.shinR, P.thighR]].forEach(function (pr) { drive(pr[0], bodies[pr[1]].quaternion, 6, 2); });
+        for (var di = 0; di < bodies.length; di++) bodies[di].angularVelocity.scale(dmp, bodies[di].angularVelocity);
         if (rig.knocked < 0.25) { var q0 = qYaw(CANNON, rig.yaw); drive(P.torso, q0, 40, 6); drive(P.pelvis, q0, 40, 6); }
         rig.punchT = Math.min(rig.punchT, 0);
         return;
