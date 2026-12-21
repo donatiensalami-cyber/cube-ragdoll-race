@@ -8318,10 +8318,10 @@ window.SND = {
   // ---------- customisable look ----------
   var LOOK = {
     skins: SKINS,
-    top: [['hoodie', 'Sweat à capuche'], ['tshirt', 'T-shirt'], ['veste', 'Veste zippée'], ['debardeur', 'Débardeur'], ['chemise', 'Chemise ouverte'], ['crop', 'Crop top'], ['robe', 'Robe']],
-    bot: [['jogging', 'Jogging'], ['jean', 'Jean'], ['cargo', 'Cargo'], ['short', 'Short'], ['jupe', 'Jupe'], ['legging', 'Legging']],
+    top: [['hoodie', 'Sweat à capuche'], ['tshirt', 'T-shirt'], ['veste', 'Veste zippée'], ['debardeur', 'Débardeur'], ['chemise', 'Chemise ouverte'], ['crop', 'Crop top'], ['robe', 'Robe'], ['militaire', 'Veste militaire'], ['acab', 'T-shirt ACAB']],
+    bot: [['jogging', 'Jogging'], ['jean', 'Jean'], ['cargo', 'Cargo'], ['short', 'Short'], ['jupe', 'Jupe'], ['legging', 'Legging'], ['baggy', 'Pantalon baggy']],
     shoe: [['baskets', 'Baskets'], ['montantes', 'Montantes'], ['bottes', 'Bottes']],
-    hair: [['court', 'Court'], ['rase', 'Rasé'], ['boucles', 'Bouclés'], ['afro', 'Afro'], ['long', 'Longs'], ['chignon', 'Chignon'], ['tresses', 'Tresses'], ['meche', 'Mèche'], ['queue', 'Queue de cheval'], ['couettes', 'Couettes'], ['carre', 'Carré'], ['aucun', 'Chauve']],
+    hair: [['court', 'Court'], ['rase', 'Rasé'], ['boucles', 'Bouclés'], ['afro', 'Afro'], ['long', 'Longs'], ['chignon', 'Chignon'], ['tresses', 'Tresses'], ['meche', 'Mèche'], ['queue', 'Queue de cheval'], ['couettes', 'Couettes'], ['carre', 'Carré'], ['dreads', 'Dreadlocks'], ['aucun', 'Chauve']],
     hat: [['aucun', 'Rien'], ['casquette', 'Casquette'], ['casquette_arriere', 'Casquette à l\'envers'], ['bonnet', 'Bonnet'], ['bob', 'Bob'], ['capuche', 'Capuche sur la tête'], ['couronne', 'Couronne'], ['oreilles_chat', 'Oreilles de chat'], ['tiare', 'Tiare'], ['cornes', 'Cornes de diable'], ['fleur', 'Fleur'], ['chapeau_paille', 'Chapeau de paille'], ['cagoule', 'Cagoule'], ['durag', 'Durag']],
     acc: [['aucun', 'Rien'], ['lunettes', 'Lunettes'], ['lunettes_soleil', 'Lunettes de soleil'], ['chaine', 'Chaîne'], ['sac', 'Sac à dos'], ['casque_audio', 'Casque audio'], ['sacoche', 'Sacoche'], ['boucles_oreilles', 'Boucles d\'oreilles'], ['noeud', 'Nœud'], ['rouge', 'Rouge à lèvres'], ['lunettes_coeur', 'Lunettes cœur'], ['lunettes_etoile', 'Lunettes étoile'], ['boa', 'Boa à plumes'], ['perles', 'Collier de perles'], ['sac_main', 'Sac à main'], ['ailes_fee', 'Ailes de fée'], ['double_cup', 'Double cup (lean)'], ['chaine_glace', 'Chaîne glacée'], ['grillz', 'Grillz'], ['shutter', 'Lunettes shutter'], ['liasse', 'Liasse de billets'], ['tattoos', 'Tatouages visage'], ['drip', 'Drip complet']],
     beard: [['aucune', 'Aucune'], ['legere', 'Barbe de 3 jours'], ['barbe', 'Barbe'], ['moustache', 'Moustache'], ['bouc', 'Bouc']],
@@ -8336,12 +8336,12 @@ window.SND = {
   function pick(arr, h, sh) { return arr[(h >>> sh) % arr.length]; }
   function defaultLook(color, key) {
     var h = hashStr(key || color);
-    var top = pick(['hoodie', 'tshirt', 'veste', 'debardeur', 'chemise', 'crop', 'robe'], h, 3);
+    var top = pick(['hoodie', 'tshirt', 'veste', 'debardeur', 'chemise', 'crop', 'robe', 'militaire', 'acab'], h, 3);
     var L = {
       skin: h % SKINS.length, top: top, topC: color,
-      bot: pick(['jogging', 'jean', 'cargo', 'short', 'jupe', 'legging'], h, 6), botC: pick([0x2f3640, 0x3b4a5e, 0x4a4036, 0x2b2b2b, 0x556b2f], h, 8),
+      bot: pick(['jogging', 'jean', 'cargo', 'short', 'jupe', 'legging', 'baggy', 'baggy'], h, 6), botC: pick([0x2f3640, 0x3b4a5e, 0x4a4036, 0x2b2b2b, 0x556b2f], h, 8),
       shoe: pick(['baskets', 'baskets', 'montantes', 'bottes'], h, 11), shoeC: pick([0xf2f2f2, 0x222222, 0xe8e2d0, 0x8c5a3c], h, 13),
-      hair: pick(['court', 'boucles', 'rase', 'long', 'tresses', 'meche', 'afro', 'chignon', 'queue', 'couettes', 'carre'], h, 15), hairC: pick([0x1b1612, 0x3b2619, 0x6b4426, 0xa5703d, 0xd9b26b], h, 18),
+      hair: pick(['court', 'boucles', 'rase', 'long', 'tresses', 'meche', 'afro', 'chignon', 'queue', 'couettes', 'carre', 'dreads'], h, 15), hairC: pick([0x1b1612, 0x3b2619, 0x6b4426, 0xa5703d, 0xd9b26b], h, 18),
       hat: pick(['aucun', 'aucun', 'casquette', 'bonnet', 'casquette_arriere', 'durag', 'cagoule'], h, 20), hatC: shade(color, 0.6),
       acc: pick(['aucun', 'chaine', 'lunettes', 'sac', 'casque_audio', 'boucles_oreilles', 'lunettes_coeur', 'perles', 'boa', 'noeud', 'rouge', 'double_cup', 'chaine_glace', 'grillz', 'shutter', 'liasse', 'tattoos', 'drip'], h, 23),
       beard: pick(['aucune', 'aucune', 'aucune', 'legere', 'barbe', 'moustache'], h, 26), eyes: pick(['normal', 'normal', 'cils', 'grands', 'determine'], h, 28),
@@ -8442,7 +8442,11 @@ window.SND = {
       ko: new THREE.MeshStandardMaterial({ map: faceTexture(THREE, skin, 'ko', look), roughness: 0.7 })
     };
     var headMats = [mats.skin, mats.skin, mats.skin, mats.skin, faceMats.normal, mats.skin]; // +Z face = index 4
-    var sleeveLong = look.top === 'hoodie' || look.top === 'veste' || look.top === 'chemise';
+    if (look.top === 'militaire') { var camo = function (base) { var cv = document.createElement('canvas'); cv.width = cv.height = 64; var g2 = cv.getContext('2d'); g2.fillStyle = base; g2.fillRect(0, 0, 64, 64); var cs = ['#3a4a2a', '#6a6a3a', '#2a2a1a', '#8a7a4a'];
+        for (var q = 0; q < 26; q++) { g2.fillStyle = cs[q % 4]; g2.beginPath(); g2.ellipse(Math.random() * 64, Math.random() * 64, 4 + Math.random() * 9, 3 + Math.random() * 6, Math.random() * 3, 0, 6.3); g2.fill(); } var tx = new THREE.CanvasTexture(cv); tx.magFilter = THREE.NearestFilter; return new THREE.MeshStandardMaterial({ map: tx, roughness: 0.95 }); };
+      mats.top = camo('#5a6a3a'); mats.topD = camo('#4a5a2a'); mats.topL = camo('#6a7a4a'); }
+    if (look.top === 'acab') { mats.top = M(0x161616, 0.9); mats.topD = M(0x0a0a0a, 0.9); }
+    var sleeveLong = look.top === 'hoodie' || look.top === 'veste' || look.top === 'chemise' || look.top === 'militaire';
     var role = {
       pants: mats.pants, top: look.top === 'chemise' ? mats.shirt : mats.top,
       uarm: look.top === 'debardeur' || look.top === 'robe' ? mats.skin : mats.top,
@@ -8474,9 +8478,11 @@ window.SND = {
     add(head, [0.03, 0.07, 0.06], [0.145, 0, 0], mats.skin);
     add(head, [0.03, 0.07, 0.06], [-0.145, 0, 0], mats.skin);
     // ---- hair ----
+    if (look.hair === 'dreads') { var DH = mats.hair; add(head, [0.29, 0.06, 0.3], [0, 0.165, 0], DH);
+      for (var di = 0; di < 16; di++) { var da = (di / 15) * Math.PI * 1.25 - Math.PI * 0.125, dx = Math.cos(da) * 0.175, dz = -Math.sin(da) * 0.17 + 0.02, dl = 0.42 + (di % 3) * 0.08; var lk = add(head, [0.045, dl, 0.045], [dx, 0.12 - dl / 2, dz], DH); lk.rotation.z = -dx * 0.6; lk.rotation.x = 0.12; } }
     var hatOn = look.hat !== 'aucun';
     var hs = look.hair;
-    if (hs !== 'aucun') {
+    if (hs !== 'aucun' && hs !== 'dreads') {
       var H = mats.hair;
       if (hs === 'rase') { add(head, [0.282, 0.02, 0.29], [0, 0.155, 0], H); add(head, [0.282, 0.12, 0.02], [0, 0.07, -0.143], H); }
       else {
@@ -8566,6 +8572,14 @@ window.SND = {
       if (look.hat !== 'capuche') add(torso, [0.36, 0.16, 0.08], [0, 0.19, -0.15], mats.topD);
       add(torso, [0.3, 0.13, 0.02], [0, -0.12, 0.135], mats.topD);
       add(torso, [0.02, 0.12, 0.015], [0.06, 0.13, 0.136], mats.sole); add(torso, [0.02, 0.12, 0.015], [-0.06, 0.13, 0.136], mats.sole);
+    } else if (look.top === 'militaire') {
+      add(torso, [0.38, 0.08, 0.26], [0, 0.23, -0.01], mats.topD); add(torso, [0.02, 0.48, 0.014], [0, -0.01, 0.136], M(0x2a2a1a, 0.6));
+      [-1, 1].forEach(function (sd) { add(torso, [0.11, 0.09, 0.02], [sd * 0.1, 0.1, 0.137], mats.topD); add(torso, [0.11, 0.025, 0.025], [sd * 0.1, 0.15, 0.139], mats.topL); add(torso, [0.12, 0.1, 0.02], [sd * 0.1, -0.15, 0.137], mats.topD); });
+      add(torso, [0.46, 0.04, 0.28], [0, -0.23, 0], M(0x2a2a1a, 0.7));
+    } else if (look.top === 'acab') {
+      add(torso, [0.14, 0.03, 0.012], [0, 0.23, 0.133], mats.topD);
+      var acv = document.createElement('canvas'); acv.width = 128; acv.height = 48; var ag = acv.getContext('2d'); ag.fillStyle = '#ffffff'; ag.font = '900 40px Impact, Arial Black, sans-serif'; ag.textAlign = 'center'; ag.textBaseline = 'middle'; ag.fillText('ACAB', 64, 26);
+      var apl = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.11), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(acv), transparent: true })); apl.position.set(0, -0.08, 0.137); torso.add(apl);
     } else if (look.top === 'veste') {
       add(torso, [0.02, 0.48, 0.012], [0, -0.01, 0.135], mats.topL);
       add(torso, [0.34, 0.06, 0.2], [0, 0.23, 0.0], mats.topD);
@@ -8586,6 +8600,9 @@ window.SND = {
     add(pelvis, [0.36, 0.045, 0.24], [0, 0.09, 0], look.bot === 'jean' ? M(0x4a3426, 0.6) : mats.pantsD);
     if (look.bot === 'jupe' && look.top !== 'robe') { add(pelvis, [0.44, 0.16, 0.3], [0, -0.04, 0], mats.pants); add(pelvis, [0.5, 0.14, 0.35], [0, -0.17, 0], mats.pants); add(pelvis, [0.51, 0.025, 0.36], [0, -0.24, 0], mats.pantsD); }
     if (look.bot === 'jupe' || look.top === 'robe') [P.thighL, P.thighR].forEach(function (i) { meshes[i].material = mats.skin; });
+    if (look.bot === 'baggy') { [P.thighL, P.shinL, P.thighR, P.shinR].forEach(function (i) { meshes[i].scale.x *= 1.4; meshes[i].scale.z *= 1.4; });
+      [P.shinL, P.shinR].forEach(function (i) { add(meshes[i], [0.2, 0.08, 0.22], [0, -0.17, 0.01], mats.pants); });
+      add(pelvis, [0.38, 0.05, 0.25], [0, 0.135, 0], M(0xf2f2f2, 0.9)); add(pelvis, [0.385, 0.015, 0.255], [0, 0.15, 0], M(0xd8261c, 0.8)); }
     if (look.bot === 'legging') [P.thighL, P.shinL, P.thighR, P.shinR].forEach(function (i) { meshes[i].scale.x *= 0.92; meshes[i].scale.z *= 0.92; });
     // hands
     [P.lArmL, P.lArmR].forEach(function (i, k) { var sd = k ? -1 : 1, hm = meshes[i];
