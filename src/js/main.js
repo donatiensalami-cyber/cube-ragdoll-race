@@ -1382,7 +1382,7 @@
   // god power: caster cinematic + the others get a small live window
   function godCamera(cam) {
     var R = game.race, G = R && R.godCam; if (!G) return false;
-    var k = (performance.now() - G.t0) / 1400; if (k > 1) { R.godCam = null; return false; }
+    var k = (performance.now() - G.t0) / 1900; if (k > 1) { R.godCam = null; return false; }
     var c = R.rig.chestPosition(), ang = camYaw + 0.6 + k * Math.PI * 1.3, r = 3.4 - k * 1.0, e = k * k * (3 - 2 * k);
     cam.position.set(c.x + Math.sin(ang) * r, c.y - 0.3 + e * 2.2, c.z + Math.cos(ang) * r); cam.lookAt(c.x, c.y + 0.4, c.z);
     return true;
@@ -1411,14 +1411,20 @@
     var R = game.race; if (!R) return;
     var G = GODS[m.k]; if (!G) return;
     R.gods = R.gods || []; R._godK = m.k;
-    if (!m.quiet) $('center').textContent = 'POUVOIR DE DIEU : ' + G.name; setTimeout(function () { if ($('center').textContent.indexOf('POUVOIR') === 0) $('center').textContent = ''; }, 1500);
-    if (!m.quiet) { sfx('airhorn'); impactFrame(false); } sfx('riser'); R.shake = Math.max(R.shake || 0, m.quiet ? 0.2 : 0.5);
+    if (!m.quiet && from !== Net.id) $('center').textContent = 'POUVOIR DE DIEU : ' + G.name; setTimeout(function () { if ($('center').textContent.indexOf('POUVOIR') === 0) $('center').textContent = ''; }, 1500);
+    if (!m.quiet) { sfx('airhorn'); sfx('boom'); impactFrame(false);
+      var gf = $('godFx'); gf.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); gf.className = from === Net.id ? '' : 'other'; void gf.offsetWidth; gf.classList.add('on'); clearTimeout(gf._t); gf._t = setTimeout(function () { gf.classList.remove('on'); }, 2000);
+      if (from === Net.id) { R.godFov = performance.now(); }
+      // world shockwave: a huge ring rolling out over the ground
+      var sw = new THREE.Mesh(new THREE.RingGeometry(0.8, 2, 48), new THREE.MeshBasicMaterial({ color: G.c, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); sw.rotation.x = -Math.PI / 2; sw.position.set(m.x, m.y - 0.6, m.z); R.ctx.scene.add(sw);
+      var sw0 = performance.now(); (function swa() { var k = (performance.now() - sw0) / 1100; if (k >= 1 || !game.race) { R.ctx.scene.remove(sw); sw.geometry.dispose(); return; } sw.scale.setScalar(1 + k * 16); sw.material.opacity = 0.9 * (1 - k); requestAnimationFrame(swa); })(); }
+    sfx('riser'); R.shake = Math.max(R.shake || 0, m.quiet ? 0.2 : from === Net.id ? 1.1 : 0.6);
     // activation: anime cut-in band + a light pillar and spinning rings around the caster
     if (from === Net.id) R.godCam = { t0: performance.now() };
     else if (!m.nowin) { var gw = $('godWin'); gw.querySelector('.gwName').textContent = R.names[from] || '?'; gw.querySelector('.gwPow').textContent = G.name; gw.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); gw.classList.remove('on'); void gw.offsetWidth; gw.classList.add('on'); R.godWin = { from: from, t0: performance.now(), yaw: m.yaw }; }
     var cut = $('godCut'); if (from !== Net.id) cut = { style: { setProperty: function () { } }, classList: { remove: function () { }, add: function () { } } }; cut.innerHTML = '<span>' + esc(R.names[from] || '') + '</span><b>' + G.name + '</b>'; cut.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); cut.classList.remove('on'); void cut.offsetWidth; cut.classList.add('on');
-    var pil = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.6, 40, 16, 1, true), new THREE.MeshBasicMaterial({ color: G.c, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-    pil.position.set(m.x, m.y + 19, m.z); R.ctx.scene.add(pil);
+    var pil = new THREE.Mesh(new THREE.CylinderGeometry(m.quiet ? 1.2 : 2.2, m.quiet ? 1.6 : 3, m.quiet ? 40 : 90, 16, 1, true), new THREE.MeshBasicMaterial({ color: G.c, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    pil.position.set(m.x, m.y + (m.quiet ? 19 : 44), m.z); R.ctx.scene.add(pil);
     var rgs = [0, 1, 2].map(function (i) { var r = new THREE.Mesh(new THREE.TorusGeometry(1.4 + i * 0.5, 0.08, 6, 30), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffffff : G.c, transparent: true, opacity: 0.9, depthWrite: false })); r.rotation.x = Math.PI / 2; R.ctx.scene.add(r); return r; });
     var t0a = performance.now(); (function anim() { var k = (performance.now() - t0a) / 900; if (k >= 1 || !game.race) { R.ctx.scene.remove(pil); rgs.forEach(function (r) { R.ctx.scene.remove(r); r.geometry.dispose(); }); pil.geometry.dispose(); return; }
       pil.material.opacity = 0.5 * (1 - k); pil.scale.set(1 + k * 1.5, 1, 1 + k * 1.5);
@@ -2756,6 +2762,7 @@
     } else cv.style.opacity = 0;
     var fov = 65 + (rh ? 20 : 12) * kTop + 6 * R.speedFlash + (R.dropFov || 0);
     R.spdShake = rh ? kTop * 0.05 : 0;
+    if (R && R.godFov) { var gk = (performance.now() - R.godFov) / 1900; if (gk < 1) fov += Math.sin(gk * Math.PI) * 22; else R.godFov = 0; }
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix();
   }
   function respawnAt(R, pos) {
