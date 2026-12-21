@@ -1234,5 +1234,5 @@
     return r;
   }
 
-  window.Rig = { LOOK: LOOK, defaultLook: defaultLook, feminize: feminize, normLook: normLook, SWING_T: SWING_T, createLocal: createLocal, createRemote: createRemote, PARTS: PARTS, P: P, HOVER_H: HOVER_H, shade: shade };
+  window.Rig = { buildVis: function (THREE, scene, color, key, look) { return buildMeshes(THREE, scene, color, null, key, look); }, LOOK: LOOK, defaultLook: defaultLook, feminize: feminize, normLook: normLook, SWING_T: SWING_T, createLocal: createLocal, createRemote: createRemote, PARTS: PARTS, P: P, HOVER_H: HOVER_H, shade: shade };
 })();

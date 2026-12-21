@@ -6658,6 +6658,26 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       if (sail) { part(g, 0.18, 7, 0.18, 0, 4, 0.3, 0x8a5a2a); var sg2 = new T.Mesh(new T.ConeGeometry(2.4, 6, 3), M(0xfff6e8)); sg2.scale.set(0.12, 1, 1); sg2.position.set(0, 4.2, -0.8); g.add(sg2); }
       else { part(g, 1.8, 1.2, 2.2, 0, 1.3, -0.8, 0xe8f4ff); part(g, 1.9, 0.2, 2.3, 0, 1.95, -0.8, 0x2a2a2a); }
       g.scale.set(1.4, 1.4, 1.4); root.add(g); boats.push({ g: g, ph: b * 1.57 + 0.3, sp: (sail ? 0.012 : 0.022) * (b % 3 ? 1 : -1) }); }
+    // where the boats' loop crosses land: a ramp on each shore, and the boat jumps clean over the sand
+    var NS = 720, jumps = [], onLand = function (ph) { return TR.h(cx + Math.cos(ph) * rx, cz + Math.sin(ph) * rz) > -1.15; }, prev = onLand(0), st = null, k0 = 0;
+    for (var si = 1; si <= NS * 2 && jumps.length < 4; si++) { var ph0 = si / NS * Math.PI * 2, l0 = onLand(ph0); if (l0 && !prev) st = ph0; if (!l0 && prev && st != null) jumps.push([st, ph0]); prev = l0; if (si >= NS && st == null) break; }
+    jumps = jumps.filter(function (j, i) { return i === 0 || Math.abs(j[0] - jumps[0][0] - Math.PI * 2) > 0.01; }).map(function (j) { var a = j[0] - 0.05, b = j[1] + 0.05, len = (b - a) * (rx + rz) / 2; return { a: a, b: b, h: Math.min(34, 5 + len * 0.18) }; });
+    jumps.forEach(function (J) { [[J.a, 1], [J.b, -1]].forEach(function (e) { var ph = e[0], x = cx + Math.cos(ph) * rx, z = cz + Math.sin(ph) * rz, tx = -Math.sin(ph) * rx, tz = Math.cos(ph) * rz, tl = Math.hypot(tx, tz);
+      var r = new T.Group(); r.position.set(x - tx / tl * 6 * e[1], -1.2, z - tz / tl * 6 * e[1]); r.rotation.y = Math.atan2(tx * e[1], tz * e[1]); root.add(r);
+      var deck = part(r, 5, 0.3, 12, 0, 1.6, 0, 0xc8a070); deck.rotation.x = -0.28; [-2.2, 2.2].forEach(function (sx) { part(r, 0.3, 0.6, 12, sx, 1.95, 0, 0xff4f3a).rotation.x = -0.28; for (var pi = 0; pi < 3; pi++) part(r, 0.35, 1 + pi * 1.6, 0.35, sx, (1 + pi * 1.6) / 2 - 0.2, -4 + pi * 4, 0x6a4a2a); }); }); });
+    function boatY(ph) { var p = ((ph % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); for (var i = 0; i < jumps.length; i++) { var J = jumps[i], a = J.a - 0.06, b = J.b + 0.06, q = p < a - 1 ? p + Math.PI * 2 : p; if (q > a && q < b) { var u = (q - a) / (b - a); return { y: Math.sin(u * Math.PI) * J.h, pitch: Math.cos(u * Math.PI) * 0.45 }; } } return null; }
+    // beach-goers wear real rig bodies (visual only): swimwear, shorts, tank tops, sunglasses; the voxel puppets above just drive their pose
+    var RP = window.Rig && Rig.P, PT = window.Rig && Rig.PARTS, _v = new T.Vector3(), _q = new T.Quaternion(), _e = new T.Euler();
+    if (window.Rig && Rig.buildVis) all.forEach(function (p, i) { var h = hash(i, 77), skin = (h * 6) | 0, bright = SH[(hash(i, 78) * SH.length) | 0], fem = hash(i, 79) < 0.5;
+      var look = { skin: skin, top: hash(i, 80) < 0.35 ? (fem ? 'crop' : 'debardeur') : hash(i, 81) < 0.5 ? 'chemise' : (fem ? 'crop' : 'debardeur'), topC: bright, bot: 'short', botC: SH[(hash(i, 82) * SH.length) | 0],
+        shoe: 'baskets', hat: ['aucun', 'bob', 'casquette', 'aucun'][(hash(i, 83) * 4) | 0], hatC: SH[(hash(i, 84) * SH.length) | 0], acc: hash(i, 85) < 0.5 ? 'lunettes_soleil' : 'aucun',
+        hair: fem ? ['long', 'queue', 'chignon', 'tresses', 'carre'][(hash(i, 86) * 5) | 0] : ['court', 'rase', 'boucles', 'meche', 'afro'][(hash(i, 86) * 5) | 0], eyes: fem ? 'cils' : 'normal', beard: fem ? 'aucune' : ['aucune', 'legere', 'aucune'][(hash(i, 87) * 3) | 0], chest: fem ? 'moyenne' : 'aucune' };
+      look = Rig.normLook(look, bright, 'beach' + i); look.shoeC = [0xffd8b0, 0xe8b088, 0xb07850, 0x7a4a2a, 0xf2c8a0, 0xd8a070][skin % 6]; // barefoot
+      p.vis = Rig.buildVis(T, root, bright, 'beach' + i, look); p.g.visible = false; });
+    function limb(p, iu, il, px, py, rot) { _q.setFromEuler(_e.set(rot.x, rot.y || 0, rot.z)); [iu, il].forEach(function (pi) { var c = PT[pi][2]; _v.set(c[0] - px, c[1] - py, c[2]).applyQuaternion(_q); _v.x += px; _v.y += py; put(p, pi, _v.x, _v.y, _v.z, _q); }); }
+    function put(p, pi, lx, ly, lz, q) { var m = p.vis.meshes[pi], g = p.g; m.position.set(lx, ly, lz).applyQuaternion(g.quaternion).add(g.position); m.quaternion.copy(g.quaternion); if (q) m.quaternion.multiply(q); }
+    function rigPose(p) { if (!p.vis) return; [RP.pelvis, RP.torso, RP.head].forEach(function (pi) { var c = PT[pi][2]; put(p, pi, c[0], c[1], c[2], null); });
+      limb(p, RP.uArmR, RP.lArmR, -0.29, 1.49, p.aL.rotation); limb(p, RP.uArmL, RP.lArmL, 0.29, 1.49, p.aR.rotation); limb(p, RP.thighR, RP.shinR, -0.11, 0.78, p.lL.rotation); limb(p, RP.thighL, RP.shinL, 0.11, 0.78, p.lR.rotation); }
     var sandMat = M(0xe8c888), cubes = [];
     function sandBurst(x, y, z, n, up) { for (var i = 0; i < n; i++) { var c = cubes.length < 70 ? null : cubes.shift(); if (!c) { c = new T.Mesh(box, sandMat); root.add(c); } var s = 0.08 + Math.random() * 0.1; c.scale.set(s, s, s); c.position.set(x, y, z); c.visible = true; c.userData = { vx: (Math.random() - 0.5) * 3, vy: (up || 3) * (0.6 + Math.random() * 0.6), vz: (Math.random() - 0.5) * 3, gy: y - 0.3, life: 1.6 }; cubes.push(c); } }
     return function (dt, t, R) {
@@ -6678,7 +6698,8 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
         V.team.forEach(function (p, i) { var tgt = i === V.to ? V.aim || p.home : p.home, w = V.cw(tgt[0], tgt[1]); p.g.position.x += (w[0] - p.g.position.x) * Math.min(1, dt * 2.5); p.g.position.z += (w[1] - p.g.position.z) * Math.min(1, dt * 2.5);
           var jump = i === V.to && u > 0.8 ? Math.sin((u - 0.8) / 0.2 * Math.PI) * 0.8 : 0; p.g.position.y = p.vh + jump; var up = i === V.to && u > 0.7; p.aL.rotation.z = up ? -2.8 : -0.2; p.aR.rotation.z = up ? 2.8 : 0.2; var sw3 = Math.sin(t * 8 + i) * 0.3; p.lL.rotation.x = sw3; p.lR.rotation.x = -sw3; if (i === V.to) V.lastAt = [p.g.position.x, p.vh + 0.1, p.g.position.z, 6]; });
       }
-      boats.forEach(function (b) { b.ph += b.sp * dt * 6; var x = cx + Math.cos(b.ph) * rx, z = cz + Math.sin(b.ph) * rz; b.g.position.set(x, -1 + Math.sin(t * 1.4 + b.ph * 9) * 0.15, z); b.g.rotation.y = Math.atan2(-Math.sin(b.ph) * rx * Math.sign(b.sp), Math.cos(b.ph) * rz * Math.sign(b.sp)); b.g.rotation.z = Math.sin(t * 1.1 + b.ph) * 0.05; });
+      all.forEach(rigPose);
+      boats.forEach(function (b) { b.ph += b.sp * dt * 6; var x = cx + Math.cos(b.ph) * rx, z = cz + Math.sin(b.ph) * rz; var jy = boatY(b.ph); b.g.position.set(x, -1 + (jy ? jy.y : Math.sin(t * 1.4 + b.ph * 9) * 0.15), z); b.jp = jy ? jy.pitch * Math.sign(b.sp) : 0; b.g.rotation.y = Math.atan2(-Math.sin(b.ph) * rx * Math.sign(b.sp), Math.cos(b.ph) * rz * Math.sign(b.sp)); b.g.rotation.z = Math.sin(t * 1.1 + b.ph) * 0.05; b.g.rotation.order = 'YXZ'; b.g.rotation.x = -(b.jp || 0); });
       for (var i = cubes.length - 1; i >= 0; i--) { var c = cubes[i], d = c.userData; if (!c.visible) continue; d.vy -= 14 * dt; c.position.x += d.vx * dt; c.position.y += d.vy * dt; c.position.z += d.vz * dt; c.rotation.x += dt * 5; c.rotation.y += dt * 4; d.life -= dt; if (c.position.y < d.gy) { c.position.y = d.gy; d.vx *= 0.5; d.vz *= 0.5; d.vy = 0; } if (d.life <= 0) c.visible = false; }
     };
   }
@@ -8958,7 +8979,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     return r;
   }
 
-  window.Rig = { LOOK: LOOK, defaultLook: defaultLook, feminize: feminize, normLook: normLook, SWING_T: SWING_T, createLocal: createLocal, createRemote: createRemote, PARTS: PARTS, P: P, HOVER_H: HOVER_H, shade: shade };
+  window.Rig = { buildVis: function (THREE, scene, color, key, look) { return buildMeshes(THREE, scene, color, null, key, look); }, LOOK: LOOK, defaultLook: defaultLook, feminize: feminize, normLook: normLook, SWING_T: SWING_T, createLocal: createLocal, createRemote: createRemote, PARTS: PARTS, P: P, HOVER_H: HOVER_H, shade: shade };
 })();
 
 </script>
