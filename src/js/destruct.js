@@ -12,7 +12,13 @@
     var T = L.kitT.T;
     D = { R: R, L: L, T: T, world: R.ctx.world, scene: R.ctx.scene, debris: [], mats: {}, geo: new T.BoxGeometry(1, 1, 1), grid: null, tris: null, solidsPr: null };
     // remember each solid's world centre + orientation (the bodies already hold them) and its volume
-    L.solids.forEach(function (s) { s.vol = s.size[0] * s.size[1] * s.size[2]; s.broken = false; });
+    // blocks you walk on (the course floor, steps, platforms) are protected from blasts: only the self-destruct takes them
+    var WP = (L.walkPts || []).map(function (q) { return { x: q.x, y: q.y, z: q.z }; }).concat((L.route || []).map(function (q) { return { x: q.x, y: (q.y || 0) - 2, z: q.z }; })), C = window.CANNON, inv = new C.Quaternion(), lv = new C.Vec3();
+    L.solids.forEach(function (s) { s.vol = s.size[0] * s.size[1] * s.size[2]; s.broken = false; s.walk = false;
+      var b = s.body, hx = s.size[0] / 2, hy = s.size[1] / 2, hz = s.size[2] / 2, R0 = Math.max(hx, hz) + 1; b.quaternion.conjugate(inv);
+      for (var i = 0; i < WP.length && !s.walk; i++) { var q = WP[i]; if (Math.abs(q.x - b.position.x) > R0 || Math.abs(q.z - b.position.z) > R0) continue;
+        inv.vmult(new C.Vec3(q.x - b.position.x, q.y - b.position.y, q.z - b.position.z), lv);
+        if (Math.abs(lv.x) <= hx + 0.4 && Math.abs(lv.z) <= hz + 0.4 && lv.y > hy - 1.2 && lv.y < hy + 1.4) s.walk = true; } });
     return D;
   }
   function reset() {
@@ -78,7 +84,7 @@
   function blast(x, y, z, r, force, o) {
     var R = window.__game && window.__game.race; if (!attach(R)) return 0; o = o || {}; var n = 0, maxVol = o.maxVol == null ? 20 : o.maxVol;
     D.L.solids.forEach(function (s) {
-      if (s.broken || s.vol > maxVol || n >= (o.maxN || 14)) return; var p = s.body.position, half = Math.max(s.size[0], s.size[1], s.size[2]) * 0.5;
+      if (s.broken || s.walk || s.vol > maxVol || n >= (o.maxN || 14)) return; var p = s.body.position, half = Math.max(s.size[0], s.size[1], s.size[2]) * 0.5;
       var dx = p.x - x, dy = p.y - y, dz = p.z - z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (d - half * 0.6 > r) return; var k = force * Math.max(0.3, 1 - d / (r + half)), iv = 1 / (d || 1);
       breakSolid(s, { x: dx * iv * k, y: Math.abs(dy * iv * k) * 0.5 + k * 0.45, z: dz * iv * k }, o.chunks || 8); n++;

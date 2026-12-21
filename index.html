@@ -6262,7 +6262,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       for (var i = 0; i < n; i++) { P.yaw += d / 2; frame(); var len = L + w * ad + 0.3; k.solid([w, 1.2, len], [0, P.y - 0.6, L / 2], SAND, { tex: 'sand' }); k.footprint.push(k.tBox({ x: 0, z: L / 2, w: w, d: len })); rails(L / 2 - len / 2, L / 2 + len / 2, P.y, w);
         sample(L, 'g', P.y, P.y, w); if (i === (n >> 1)) wp(P.y, w); adv(L); P.yaw += d / 2; } }
     function straight(len, o) { o = o || {}; frame(); wp(P.y, o.w); if (o.planks) plankFloor(0, len, P.y, o.w); else sandFloor(0, len, P.y, o.w); rails(0, len, P.y, o.w); if (o.planks) rope(0, len, P.y, o.w); if (o.pad) k.boostPad(0, o.pad, P.y, 4, 3, 11); if (!o.bare) decoBeach(0, len, P.y); sample(len, 'g', P.y, P.y, o.w); adv(len); }
-    function zone(lx, lz, kind, r) { var w = k.tp(lx, lz); pts.push({ x: w[0], z: w[1], y: P.y, m: 'g', w: (r || 12) * 2 }); FX.zones.push({ x: w[0], z: w[1], y: P.y, yaw: P.yaw, kind: kind, r: r || 12 }); }
+    function zone(lx, lz, kind, r) { var w = k.tp(lx, lz); pts.push({ x: w[0], z: w[1], y: P.y, m: 'g', w: (r || 12) * 2, zone: true }); FX.zones.push({ x: w[0], z: w[1], y: P.y, yaw: P.yaw, kind: kind, r: r || 12 }); }
     function cp() { frame(); k.checkpoint(0, 1, P.y, W); }
     function sign() { } // no announcement boards in front of the obstacles
 
@@ -6496,19 +6496,19 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var sea = seaPlane(k, T, pts, holes);
     // power-ups: ONE box per spot, spread along the whole route (often enough to matter, never two side by side,
     // so holding two at once for a god power means carrying the first through a whole section)
-    (function () { var r = k.route, n = r.length, rr = k.rng;
-      // a row of crates every few metres along every flat, walkable stretch of the route (lots of them: party chaos)
-      function row(x, y, z, yaw, w) { var cy = Math.cos(yaw || 0), sy = Math.sin(yaw || 0);
-        if (k.powerups.some(function (e) { return Math.hypot(e.x - x, e.z - z) < 3.4; })) return;
-        (w >= 14 ? [-4.5, -1.5, 1.5, 4.5] : w >= 9 ? [-3.2, 0, 3.2] : [-1.4, 1.4]).forEach(function (o3) { k.powerups.push({ x: x + o3 * cy, y: y - 2 + 1.0, z: z - o3 * sy }); }); }
-      for (var i = 1; i < n - 2; i++) { var a = r[i], b = r[i + 1]; if (!a.wp || !b.wp || (a.w || 0) < 4.5 || (b.w || 0) < 4.5 || Math.abs((b.y || 0) - (a.y || 0)) > 0.6) continue;
-        var L = Math.hypot(b.x - a.x, b.z - a.z); if (L > 60) continue;
-        for (var d = 2 + rr() * 4; d < L - 1; d += 6 + rr() * 5) { var u = d / L; row(a.x + (b.x - a.x) * u, a.y + ((b.y || 0) - (a.y || 0)) * u, a.z + (b.z - a.z) * u, a.yaw, Math.min(a.w || 0, b.w || 0)); } }
-      r.forEach(function (q, i) { if (i > 0 && i < n - 1 && q.wp && (q.w || 0) >= 4.5) row(q.x, q.y, q.z, q.yaw, q.w || 0); });
+    (function () { var rr = k.rng, world = k.ctx.world, ray = new C.RaycastResult(), prev = null, run = 0, next = 3 + rr() * 4;
+      // rows of crates ONLY on the course floor: every candidate is checked with a ray onto a static block of the track
+      function floorAt(x, y, z) { ray.reset(); world.raycastClosest(new C.Vec3(x, y + 2.5, z), new C.Vec3(x, y - 1.2, z), { collisionFilterMask: 1, skipBackfaces: true }, ray); return ray.hasHit && ray.body && ray.body.type === C.Body.STATIC && !ray.body._terrain ? ray.hitPointWorld.y : null; }
+      for (var i = 0; i < pts.length; i++) { var p = pts[i]; if (p.zone) continue;
+        if (prev) { var st = Math.hypot(p.x - prev.x, p.z - prev.z); if (st < 6) run += st; else run = next; } var pv = prev; prev = p;
+        if (p.m !== 'g' || run < next || !pv) continue; run = 0; next = 8 + rr() * 6; if (rr() < 0.1) continue;
+        var dx = p.x - pv.x, dz = p.z - pv.z, dl = Math.hypot(dx, dz) || 1, sx = dz / dl, sz = -dx / dl, w = Math.min(p.w || 6, 16);
+        (w >= 14 ? [-4.5, -1.5, 1.5, 4.5] : w >= 9 ? [-3.2, 0, 3.2] : w >= 4.5 ? [-1.4, 1.4] : [0]).forEach(function (o) { var x = p.x + sx * o, z = p.z + sz * o, fy = floorAt(x, p.y, z); if (fy != null) k.powerups.push({ x: x, y: fy + 1.0, z: z }); });
+      }
     })();
     var LIFE = beachLife(k, T, FX, TR);
     var inst = k.instance(c.spawn, fin, -3, { startGate: c.startGate, puzzleArea: c.puzzleArea });
-    inst.pickRespawn = 7;
+    inst.pickRespawn = 7; inst.walkPts = pts;
     inst.kit = k; inst.beatDeco = k.beatDeco || []; inst.funName = 'Île Tropicale';
     inst.breakables = BRK;
     inst.breakIt = function (id) { var B = BRK[id]; if (!B || B.broken) return null; var out = []; BRK.forEach(function (o) { if (o.g === B.g && !o.broken) { o.broken = true; if (o.b.world) o.b.world.remove(o.b); else if (k.ctx.world.bodies.indexOf(o.b) >= 0) k.ctx.world.remove(o.b); o.m.visible = false; if (o.m.parent) o.m.parent.remove(o.m); out.push(o); } }); return out; };
@@ -6598,6 +6598,13 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     }
     var pos = new Float32Array(nx * nz * 3);
     for (var j = 0; j < nz; j++) for (var i = 0; i < nx; i++) { var x = x0 + i * cell, z = z0 + j * cell, o = j * nx + i; pos[o * 3] = x; pos[o * 3 + 1] = height(x, z); pos[o * 3 + 2] = z; }
+    // the sand around the course is solid ground (a heightfield) wherever it is dry beach next to a sand stretch
+    try { var C0 = k.C, data = [];
+      for (var hi = 0; hi < nx; hi++) { var col0 = []; for (var hj = nz - 1; hj >= 0; hj--) { var wx = x0 + hi * cell, wz = z0 + hj * cell, nn = nearest(wx, wz), ee = nn.d - (nn.p.w / 2 + 0.6), hy = pos[(hj * nx + hi) * 3 + 1];
+        col0.push(nn.p.m === 'g' && ee < 16 && hy > -1.2 ? hy : -40); } data.push(col0); }
+      var hf = new C0.Heightfield(data, { elementSize: cell }), hb = new C0.Body({ mass: 0 }); hb.addShape(hf);
+      hb.quaternion.setFromEuler(-Math.PI / 2, 0, 0); hb.position.set(x0, 0, z0 + (nz - 1) * cell); hb._terrain = true; hb.collisionFilterGroup = 1; hb.collisionFilterMask = -1;
+      k.ctx.world.addBody(hb); k.bodies.push(hb); } catch (e) { console.error(e); }
     var idx = []; for (var jj = 0; jj < nz - 1; jj++) for (var ii = 0; ii < nx - 1; ii++) { var a = jj * nx + ii, b = a + 1, c2 = a + nx, d = c2 + 1; idx.push(a, c2, b, b, c2, d); }
     var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setIndex(idx); g = g.toNonIndexed(); g.computeVertexNormals();
     var P2 = g.attributes.position, N = g.attributes.normal, C3 = new Float32Array(P2.count * 3), col = new T.Color();
@@ -14197,7 +14204,13 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var T = L.kitT.T;
     D = { R: R, L: L, T: T, world: R.ctx.world, scene: R.ctx.scene, debris: [], mats: {}, geo: new T.BoxGeometry(1, 1, 1), grid: null, tris: null, solidsPr: null };
     // remember each solid's world centre + orientation (the bodies already hold them) and its volume
-    L.solids.forEach(function (s) { s.vol = s.size[0] * s.size[1] * s.size[2]; s.broken = false; });
+    // blocks you walk on (the course floor, steps, platforms) are protected from blasts: only the self-destruct takes them
+    var WP = (L.walkPts || []).map(function (q) { return { x: q.x, y: q.y, z: q.z }; }).concat((L.route || []).map(function (q) { return { x: q.x, y: (q.y || 0) - 2, z: q.z }; })), C = window.CANNON, inv = new C.Quaternion(), lv = new C.Vec3();
+    L.solids.forEach(function (s) { s.vol = s.size[0] * s.size[1] * s.size[2]; s.broken = false; s.walk = false;
+      var b = s.body, hx = s.size[0] / 2, hy = s.size[1] / 2, hz = s.size[2] / 2, R0 = Math.max(hx, hz) + 1; b.quaternion.conjugate(inv);
+      for (var i = 0; i < WP.length && !s.walk; i++) { var q = WP[i]; if (Math.abs(q.x - b.position.x) > R0 || Math.abs(q.z - b.position.z) > R0) continue;
+        inv.vmult(new C.Vec3(q.x - b.position.x, q.y - b.position.y, q.z - b.position.z), lv);
+        if (Math.abs(lv.x) <= hx + 0.4 && Math.abs(lv.z) <= hz + 0.4 && lv.y > hy - 1.2 && lv.y < hy + 1.4) s.walk = true; } });
     return D;
   }
   function reset() {
@@ -14263,7 +14276,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   function blast(x, y, z, r, force, o) {
     var R = window.__game && window.__game.race; if (!attach(R)) return 0; o = o || {}; var n = 0, maxVol = o.maxVol == null ? 20 : o.maxVol;
     D.L.solids.forEach(function (s) {
-      if (s.broken || s.vol > maxVol || n >= (o.maxN || 14)) return; var p = s.body.position, half = Math.max(s.size[0], s.size[1], s.size[2]) * 0.5;
+      if (s.broken || s.walk || s.vol > maxVol || n >= (o.maxN || 14)) return; var p = s.body.position, half = Math.max(s.size[0], s.size[1], s.size[2]) * 0.5;
       var dx = p.x - x, dy = p.y - y, dz = p.z - z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (d - half * 0.6 > r) return; var k = force * Math.max(0.3, 1 - d / (r + half)), iv = 1 / (d || 1);
       breakSolid(s, { x: dx * iv * k, y: Math.abs(dy * iv * k) * 0.5 + k * 0.45, z: dz * iv * k }, o.chunks || 8); n++;
