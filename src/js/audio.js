@@ -671,27 +671,26 @@
           var d = Math.random() * 0.25, s2 = t + d, n2 = noise('bandpass', 500 + i * 220, 700 + i * 260, 4, 1.4 + Math.random() * 0.5, 0.06, d, 0.25);
           n2.g.gain.cancelScheduledValues(s2); n2.g.gain.setValueAtTime(0.0001, s2); n2.g.gain.linearRampToValueAtTime(0.07, s2 + 0.25); n2.g.gain.setTargetAtTime(0.0001, s2 + 0.8, 0.25);
         }
-        for (i = 0; i < 5; i++) { var f = 220 + Math.random() * 260; osc('sawtooth', f, f * (1.1 + Math.random() * 0.3), 0.5, 0.015, Math.random() * 0.4, 0.08); }
         rev(out, 0.7); break;
       case 'splash': case 'plouf': noise('lowpass', 4000, 500, 0.8, 0.45, 0.45); thump(120, 50, 0.12, 0.3); for (var bi = 0; bi < 7; bi++) osc('sine', 500 + Math.random() * 900, 900 + Math.random() * 900, 0.04, 0.04, 0.12 + Math.random() * 0.5); noise('highpass', 3000, 2000, 1, 0.7, 0.08, 0.15, 0.2); break; // water + bubbles + droplets
       case 'rcbeep': osc('sine', 1500, 1500, 0.06, 0.05); osc('sine', 1500, 1500, 0.06, 0.05, 0.1); break;
       case 'buzzer': whistle(2700, 0.25, 0.14); whistle(2700, 0.5, 0.14, 0.32); break; // referee: foul
       case 'click': noise('bandpass', 3500, 2500, 2, 0.015, 0.2); thump(900, 600, 0.012, 0.08, 0.008); break; // mechanical switch
       case 'ui': noise('bandpass', 3000, 2200, 2, 0.012, 0.16); noise('bandpass', 2000, 1600, 2, 0.01, 0.1, 0.035); break; // button press + release
-      case 'airhorn': (function () { var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; lp.connect(dest); var d0 = dest; dest = lp; osc('sawtooth', 311, 308, 1.1, 0.1); osc('sawtooth', 392, 389, 1.1, 0.08); noise('bandpass', 700, 700, 1, 1.1, 0.06); dest = d0; })(); rev(out, 0.5); break; // a real truck/train horn
-      case 'scratch': noise('bandpass', 600, 2800, 3, 0.12, 0.3); noise('bandpass', 2600, 500, 3, 0.12, 0.3, 0.12); break;
-      case 'kaching': bell(2100, 0.6, 0.08); crackle(10, 0.25, 0.12, 4000, 0.05); thump(180, 90, 0.1, 0.25, 0.12); break; // till bell + coins + drawer
-      case 'wow': sfxPlay(C, 'cheer', { vol: vol * 0.5 }); break;
+      case 'airhorn': thump(55, 30, 0.6, 0.7); noise('lowpass', 500, 120, 0.8, 0.9, 0.35, 0, 0.08); rev(out, 0.4); break; // a deep pressure whump (big event)
+      case 'scratch': break; // (no vinyl scratch: realism)
+      case 'kaching': crackle(12, 0.3, 0.14, 4000); thump(300, 200, 0.03, 0.05, 0.1); break; // coins
+      case 'wow': noise('bandpass', 400, 900, 1, 0.5, 0.06, 0, 0.15); break; // a faint gust
       case 'piaf': [0, 0.09, 0.2, 0.27].forEach(function (d, i) { var f = 3000 + Math.random() * 1200; osc('sine', f, f * (i % 2 ? 0.7 : 1.3), 0.05 + Math.random() * 0.03, 0.07, d, 0.005); }); break; // a real bird chirp
       case 'flap': noise('bandpass', 900, 380, 1.4, 0.13, 0.3); noise('bandpass', 700, 300, 1.4, 0.1, 0.2, 0.06); break;
-      case 'howl': osc('sawtooth', 260, 560, 0.45, 0.09); osc('sawtooth', 560, 600, 0.5, 0.09, 0.42); osc('sawtooth', 600, 380, 0.6, 0.08, 0.9); osc('sine', 520, 600, 1.2, 0.1, 0.4); break;
+      case 'howl': osc('sine', 330, 520, 0.5, 0.1); osc('sine', 520, 560, 0.6, 0.1, 0.45); osc('sine', 560, 360, 0.7, 0.09, 1.0); osc('sine', 660, 1100, 1.6, 0.025, 0.05); noise('bandpass', 900, 700, 2, 1.6, 0.03, 0.05, 0.3); rev(out, 0.7); break; // a wolf howl
       case 'growl': noise('lowpass', 300, 180, 2, 0.4, 0.4); osc('sawtooth', 90, 70, 0.4, 0.12); break;
       case 'dash': noise('bandpass', 600, 2400, 1.4, 0.3, 0.32, 0, 0.05); noise('lowpass', 600, 200, 1, 0.2, 0.15, 0.1); break;
       case 'boing': thump(100, 45, 0.18, 0.5); noise('bandpass', 400, 2000, 1.4, 0.35, 0.25, 0.02, 0.08); break; // heavy push-off + rush of air
       case 'riser': noise('bandpass', 300, 2500, 1, 1.4, 0.13, 0, 1.2); break; // wind building up
       case 'flame': noise('lowpass', 600, 300, 0.7, 0.6, 0.2, 0, 0.08); crackle(16, 0.6, 0.12, 2200); break; // fire whoosh + crackles
       case 'ice': noise('highpass', 3500, 2500, 1, 0.25, 0.12); crackle(18, 0.35, 0.18, 4500); thump(200, 120, 0.08, 0.2); break; // freezing crackle + crack
-      case 'dropstab': osc('sawtooth', 220, 220, 0.25, 0.1); osc('sawtooth', 277, 277, 0.25, 0.08); osc('sawtooth', 330, 330, 0.25, 0.08); osc('sine', 55, 40, 0.4, 0.4); rev(out, 0.6); break;
+      case 'dropstab': break;
       default: return false;
     }
     return true;

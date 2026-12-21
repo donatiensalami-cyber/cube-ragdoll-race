@@ -2911,7 +2911,7 @@
         if (Math.random() < 0.7) part({ x: p.x, y: E.gy + 0.3, z: p.z }, 0xeaffff, 0.6, 0.5, { x: (Math.random() - 0.5) * 3, y: 2.5, z: (Math.random() - 0.5) * 3 }); }
       if (E.g.userData.anim) E.g.userData.anim(t);
       var done = E.life <= 0;
-      cand.forEach(function (o) { if (done || o.id === E.from || E.hit[o.id] || !o.rig || !o.rig.chestPosition) return; if (o.id === Net.id && R.finished) return; var q = o.rig.chestPosition(), py = E.k === 'glace' ? Math.max(E.gy + 0.5, Math.min(q.y, E.gy + 1 + E.c * 2.6)) : p.y; if (Math.hypot(q.x - p.x, q.y - py, q.z - p.z) < E.r + 0.75 + (E.k === 'glace' ? 0.4 : 0)) { E.hit[o.id] = 1; elemAfflict(R, o.id, o.rig, E.k, E.c, E.v); if (E.from === Net.id && window.playSnd) playSnd('niceshot', 0.8, 2); done = true; for (var j = 0; j < 22; j++) { var an = Math.random() * 6.283; part(q, E.k === 'feu' ? [0xff4ab8, 0xff9a2a][j % 2] : [0xbaf0ff, 0xffffff][j % 2], 0.8, 0.7, { x: Math.cos(an) * 5, y: 2 + Math.random() * 4, z: Math.sin(an) * 5 }); } spawnRing(q, E.k === 'feu' ? 0xff4ab8 : 0x9ae8ff); } });
+      cand.forEach(function (o) { if (done || o.id === E.from || E.hit[o.id] || !o.rig || !o.rig.chestPosition) return; if (o.id === Net.id && R.finished) return; var q = o.rig.chestPosition(), py = E.k === 'glace' ? Math.max(E.gy + 0.5, Math.min(q.y, E.gy + 1 + E.c * 2.6)) : p.y; if (Math.hypot(q.x - p.x, q.y - py, q.z - p.z) < E.r + 0.75 + (E.k === 'glace' ? 0.4 : 0)) { E.hit[o.id] = 1; elemAfflict(R, o.id, o.rig, E.k, E.c, E.v);  done = true; for (var j = 0; j < 22; j++) { var an = Math.random() * 6.283; part(q, E.k === 'feu' ? [0xff4ab8, 0xff9a2a][j % 2] : [0xbaf0ff, 0xffffff][j % 2], 0.8, 0.7, { x: Math.cos(an) * 5, y: 2 + Math.random() * 4, z: Math.sin(an) * 5 }); } spawnRing(q, E.k === 'feu' ? 0xff4ab8 : 0x9ae8ff); } });
       if (done) { R.ctx.scene.remove(E.g); R.elems.splice(i, 1); } }
     for (var si = (R.spikes || []).length - 1; si >= 0; si--) { var SP = R.spikes[si]; SP.t += dt; SP.m.scale.y = SP.t < 0.15 ? Math.max(0.01, SP.t / 0.15) : SP.t < 1.3 ? 1 : Math.max(0.01, 1 - (SP.t - 1.3) / 0.4);
       if (SP.t > 1.7) { R.ctx.scene.remove(SP.m); SP.m.geometry.dispose(); SP.m.material.dispose(); R.spikes.splice(si, 1); } }
@@ -3085,7 +3085,7 @@
     if (rg._xf !== k) { if (rg._xf) resetXf(rg); rg._xf = k; // transformation burst
       spawnRing({ x: pp.x, y: pp.y - 0.6, z: pp.z }, col); spawnRing({ x: ch.x, y: ch.y, z: ch.z }, 0xffffff);
       for (var i = 0; i < 26; i++) { var a = Math.random() * 6.283, v = 3 + Math.random() * 4; part({ x: ch.x, y: ch.y, z: ch.z }, i % 2 ? col : 0xffffff, 0.45, 0.6, { x: Math.cos(a) * v, y: Math.random() * 5, z: Math.sin(a) * v }, true); }
-      if (rg === R.rig) { sfx('boing'); sfx(k === 'loup' ? 'howl' : k === 'oiseau' ? 'piaf' : 'wow'); if (window.adPop) adPop(({ turbo: 'TURBO!!', saut: 'SUPER JUMP!', muscle: 'HYPER MUSCLÉ!', bouclier: 'ARMURE ACTIVÉE!', loup: 'LOUP-GAROU!!', oiseau: 'PIAF MODE', liane: 'TARZAN!', wings: 'IT\'S A BIRD!', charge: 'CHARGING…' })[k]); }
+      if (rg === R.rig) { sfx('boing'); if (k === 'loup') sfx('howl'); else if (k === 'oiseau') sfx('flap'); }
     }
     var pulse = 0.5 + 0.5 * Math.sin(t * (k === 'muscle' ? 14 : 8));
     tintRig(rg, col, K * (0.45 + 0.3 * pulse));
