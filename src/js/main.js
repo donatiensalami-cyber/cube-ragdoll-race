@@ -3518,7 +3518,7 @@
           Net.send({ type: 'pick', i: pk.i, t: t });
           if (R.power && Math.random() > 0.3) { pk.mesh.visible = false; spawnPop(pk, 0x888888); toast('Caisse vide... (pouvoir de dieu : 30 % de chance)'); return; }
           // weighted: fewer shockwaves in solo (nobody to hit)
-          var pool = game.solo ? ['turbo', 'turbo', 'saut', 'bouclier', 'muscle', 'muscle', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane', 'mdma', 'mdma', 'chauve', 'chauve'] : ['turbo', 'turbo', 'saut', 'muscle', 'muscle', 'bouclier', 'onde', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane', 'mdma', 'mdma', 'chauve', 'chauve'];
+          var pool = game.solo ? ['turbo', 'turbo', 'saut', 'bouclier', 'muscle', 'muscle', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane', 'mdma', 'mdma'] : ['turbo', 'turbo', 'saut', 'muscle', 'muscle', 'bouclier', 'onde', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane', 'mdma', 'mdma'];
           var got = pool[(Math.random() * pool.length) | 0];
           if (!game.solo && Math.random() < 0.12 && leaderId(false) !== Net.id) got = 'meteore';
           if (R.power && got === R.power) got = pool[(pool.indexOf(got) + 1 + ((Math.random() * (pool.length - 1)) | 0)) % pool.length]; // a 2nd one is always different
