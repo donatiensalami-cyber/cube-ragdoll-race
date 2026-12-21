@@ -12,13 +12,12 @@
     ['Souris', 'Caméra (clique sur le jeu pour la verrouiller)'],
     ['Espace', 'Sauter (maintiens pour sauter plus haut)'],
     ['E', 'Activer le power-up'],
-    ['R', 'Capacité du power-up actif (sinon : retour au checkpoint)'],
+    ['Shift', 'Capacité du power-up actif'],
+    ['R', 'Retour au dernier checkpoint'],
     ['G', 'POUVOIR DE DIEU (2 power-ups différents)'],
     ['Clic gauche / F', 'Coup de poing'],
     ['Clic droit / V (maintenir)', 'Attraper — relâche pour lancer'],
     ['V + avancer contre un mur', 'Escalader (rebords jusqu\'à 2,4 m, échelles)'],
-    ['E', 'Utiliser le power-up'],
-    ['R', 'Retour au dernier checkpoint'],
     ['Échap', 'Libérer la souris']
   ];
   var POWERS = {
@@ -94,6 +93,7 @@
       if (e.code === 'KeyE') pressEdge('power');
       if (e.code === 'KeyC') pressEdge('god');
       if (e.code === 'KeyR') pressEdge('reset');
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') pressEdge('ability');
       if (e.code === 'KeyA' || e.code === 'ArrowLeft') sideTap = { s: 1, t: performance.now() };
       if (e.code === 'KeyD' || e.code === 'ArrowRight') sideTap = { s: -1, t: performance.now() };
     }
@@ -1251,7 +1251,7 @@
     var h = '', p = R.power, p2 = R.power2, g = godOf(p, p2), ab = abilityKind();
     if (p) h += '<div><span class="kc">E</span>' + esc(POWERS[p].name) + (p2 ? ' <small>puis ' + esc(POWERS[p2].name) + '</small>' : '') + '</div>';
     if (g) h += '<div class="kg"><span class="kc">G</span>POUVOIR DE DIEU : ' + GODS[g].name + '</div>';
-    if (ab) h += '<div class="ka"><span class="kc">' + (ab === 'oiseau' ? 'ESPACE' : 'R') + '</span>' + ABIL[ab] + ' <small>' + Math.ceil(R.active[ab] - t) + ' s</small></div>';
+    if (ab) h += '<div class="ka"><span class="kc">' + (ab === 'oiseau' ? 'ESPACE' : 'SHIFT') + '</span>' + ABIL[ab] + ' <small>' + Math.ceil(R.active[ab] - t) + ' s</small></div>';
     if (h !== R._kh) { R._kh = h; $('keyHud').innerHTML = h; }
   }
   function updatePowerHud() {
@@ -2902,7 +2902,8 @@
     if (edges.power && !preStart) { if (R.mode === 'zones') Zones.relais(); else usePower(); }
     if (edges.god) { edges.god = false; if (!preStart) useGod(); }
     if (edges.punch && R.mode === 'zones' && !preStart && !R.grabbedBy) Zones.onLocalPunch();
-    if (edges.reset && !preStart && !R.finished && R.mode === 'race' && !R.spec) { if (!useAbility()) respawnAt(R, R.respawn); }
+    if (edges.ability && !preStart && !R.finished && R.mode === 'race' && !R.spec) useAbility();
+    if (edges.reset && !preStart && !R.finished && R.mode === 'race' && !R.spec) respawnAt(R, R.respawn);
     if (edges.reset && !preStart && R.mode === 'zones') Zones.superGo();
     if (R.mode === 'race') { updateWtf(t, frameDt); updatePuzzle(frameDt, t); }
     updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updateGods(frameDt, raceTime()); updateWingsFx(frameDt, t); if (R.lvl.onFrame) { try { R.lvl.onFrame(R, frameDt, raceTime(), camera, LH); } catch (e) { console.error(e); R.lvl.onFrame = null; } }
