@@ -597,6 +597,13 @@
       src.connect(f); f.connect(g); g.connect(dest); src.start(s, Math.random() * 1.5); src.stop(s + dur + 0.05); return { g: g, f: f };
     }
     function thump(f0, f1, dur, peak, at) { return osc('sine', f0, f1, dur, peak, at, 0.002); }
+    // a struck metal bell: inharmonic partials with long, uneven decays
+    function bell(f, dur, peak, at) { [[1, 1], [2.76, 0.5], [5.4, 0.28], [8.93, 0.14], [0.5, 0.3]].forEach(function (pp, i) { osc('sine', f * pp[0], f * pp[0] * 0.998, dur / (1 + i * 0.6), peak * pp[1], at || 0, 0.002); }); }
+    // a real whistle: a pure tone wobbling fast (the pea), with breath
+    function whistle(f, dur, peak, at) { var s = t + (at || 0), o = ac.createOscillator(), lf = ac.createOscillator(), lg = ac.createGain(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f * rate; lf.frequency.value = 26; lg.gain.value = f * 0.06; lf.connect(lg); lg.connect(o.frequency);
+      g.gain.setValueAtTime(0.0001, s); g.gain.linearRampToValueAtTime(peak, s + 0.02); g.gain.setValueAtTime(peak, s + dur - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+      o.connect(g); g.connect(dest); o.start(s); lf.start(s); o.stop(s + dur + 0.05); lf.stop(s + dur + 0.05); noise('bandpass', 2600, 2600, 1, dur, peak * 0.4, at || 0, 0.02); }
     // crackle: n tiny random clicks spread over dur (fire, ice, sparks, debris)
     function crackle(n, dur, peak, f, at) { for (var ci = 0; ci < n; ci++) noise('bandpass', f * (0.6 + Math.random() * 0.9), f * 0.5, 2.5, 0.012 + Math.random() * 0.025, peak * (0.4 + Math.random() * 0.6), (at || 0) + Math.random() * dur); }
     function voice(at) { // cartoon "ooh~ / ahh~": sawtooth glottis through two vowel formants, with vibrato
@@ -626,10 +633,10 @@
       case 'knock': thump(80, 35, 0.28, 0.65); noise('lowpass', 700, 150, 1, 0.25, 0.4); noise('bandpass', 1800, 800, 1.2, 0.1, 0.1, 0.06); thump(70, 35, 0.15, 0.3, 0.11); break; // body hits the ground, then rolls
       case 'ko': thump(80, 30, 0.6, 0.8); noise('lowpass', 2000, 100, 1, 0.5, 0.4);
         thump(60, 30, 0.3, 0.4, 0.16); rev(out, 0.3); break;
-      case 'beep': osc('square', 660, 660, 0.14, 0.12); osc('sine', 1320, 1320, 0.1, 0.05); break;
-      case 'go': osc('square', 990, 990, 0.45, 0.13); osc('sawtooth', 495, 495, 0.45, 0.07); osc('sine', 1980, 1980, 0.3, 0.05); rev(out, 0.5); break;
-      case 'cp': [0, 0.08, 0.16].forEach(function (d, i) { osc('triangle', [784, 988, 1175][i], [784, 988, 1175][i], 0.3, 0.16, d); osc('sine', [1568, 1976, 2350][i], [1568, 1976, 2350][i], 0.2, 0.04, d); }); rev(out, 0.6); break;
-      case 'finish': [523, 659, 784, 1047].forEach(function (f, i) { osc('square', f, f, i === 3 ? 0.7 : 0.16, 0.08, i * 0.1); osc('triangle', f * 2, f * 2, 0.3, 0.05, i * 0.1); });
+      case 'beep': whistle(2900, 0.16, 0.13); break; // referee whistle tick
+      case 'go': noise('highpass', 1500, 800, 0.7, 0.08, 0.9); thump(160, 50, 0.12, 0.6); noise('lowpass', 2000, 300, 0.7, 0.5, 0.25, 0.02); rev(out, 0.9); break; // starting pistol
+      case 'cp': bell(1320, 1.1, 0.12); bell(1320, 0.9, 0.08, 0.14); rev(out, 0.4); break; // a bicycle bell ring
+      case 'finish': [0, 0.22, 0.44, 0.66].forEach(function (d) { bell(880, 1.4, 0.1, d); }); // the finish-line bell, rung by hand
         sfxPlay(C, 'cheer', { vol: vol * 0.8, delay: 0.25 }); rev(out, 0.6); break;
       case 'bounce': thump(110, 55, 0.22, 0.6); osc('triangle', 70, 95, 0.3, 0.06, 0.02); noise('lowpass', 900, 300, 1, 0.2, 0.15); break; // taut membrane thump
       case 'boom': case 'explosion':
@@ -667,15 +674,15 @@
         for (i = 0; i < 5; i++) { var f = 220 + Math.random() * 260; osc('sawtooth', f, f * (1.1 + Math.random() * 0.3), 0.5, 0.015, Math.random() * 0.4, 0.08); }
         rev(out, 0.7); break;
       case 'splash': case 'plouf': noise('lowpass', 4000, 500, 0.8, 0.45, 0.45); thump(120, 50, 0.12, 0.3); for (var bi = 0; bi < 7; bi++) osc('sine', 500 + Math.random() * 900, 900 + Math.random() * 900, 0.04, 0.04, 0.12 + Math.random() * 0.5); noise('highpass', 3000, 2000, 1, 0.7, 0.08, 0.15, 0.2); break; // water + bubbles + droplets
-      case 'rcbeep': osc('square', 1500, 1500, 0.06, 0.06); osc('square', 1500, 1500, 0.06, 0.06, 0.1); break;
-      case 'buzzer': osc('sawtooth', 110, 105, 0.7, 0.18); osc('square', 165, 160, 0.7, 0.08); break;
-      case 'click': osc('square', 2200, 1800, 0.03, 0.08); break;
-      case 'ui': osc('square', 1200, 1600, 0.05, 0.06); osc('sine', 2400, 2400, 0.04, 0.03, 0.02); break;
-      case 'airhorn': [0, 0.16, 0.32].forEach(function (d, i) { var l = i === 2 ? 0.6 : 0.13; osc('sawtooth', 466, 440, l, 0.09, d); osc('sawtooth', 587, 560, l, 0.07, d); osc('square', 698, 690, l, 0.04, d); }); rev(out, 0.4); break;
+      case 'rcbeep': osc('sine', 1500, 1500, 0.06, 0.05); osc('sine', 1500, 1500, 0.06, 0.05, 0.1); break;
+      case 'buzzer': whistle(2700, 0.25, 0.14); whistle(2700, 0.5, 0.14, 0.32); break; // referee: foul
+      case 'click': noise('bandpass', 3500, 2500, 2, 0.015, 0.2); thump(900, 600, 0.012, 0.08, 0.008); break; // mechanical switch
+      case 'ui': noise('bandpass', 3000, 2200, 2, 0.012, 0.16); noise('bandpass', 2000, 1600, 2, 0.01, 0.1, 0.035); break; // button press + release
+      case 'airhorn': (function () { var lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800; lp.connect(dest); var d0 = dest; dest = lp; osc('sawtooth', 311, 308, 1.1, 0.1); osc('sawtooth', 392, 389, 1.1, 0.08); noise('bandpass', 700, 700, 1, 1.1, 0.06); dest = d0; })(); rev(out, 0.5); break; // a real truck/train horn
       case 'scratch': noise('bandpass', 600, 2800, 3, 0.12, 0.3); noise('bandpass', 2600, 500, 3, 0.12, 0.3, 0.12); break;
-      case 'kaching': osc('triangle', 2093, 2093, 0.35, 0.1); osc('sine', 3136, 3136, 0.4, 0.07, 0.07); noise('highpass', 5000, 9000, 1, 0.08, 0.12); thump(300, 200, 0.06, 0.2); break;
-      case 'wow': osc('sawtooth', 220, 520, 0.5, 0.05); osc('sine', 330, 780, 0.5, 0.08); rev(out, 0.5); break;
-      case 'piaf': osc('square', 1800, 2700, 0.07, 0.13); osc('square', 2700, 1500, 0.09, 0.11, 0.08); osc('sine', 2300, 3200, 0.06, 0.1, 0.19); osc('square', 1600, 2400, 0.08, 0.09, 0.27); break;
+      case 'kaching': bell(2100, 0.6, 0.08); crackle(10, 0.25, 0.12, 4000, 0.05); thump(180, 90, 0.1, 0.25, 0.12); break; // till bell + coins + drawer
+      case 'wow': sfxPlay(C, 'cheer', { vol: vol * 0.5 }); break;
+      case 'piaf': [0, 0.09, 0.2, 0.27].forEach(function (d, i) { var f = 3000 + Math.random() * 1200; osc('sine', f, f * (i % 2 ? 0.7 : 1.3), 0.05 + Math.random() * 0.03, 0.07, d, 0.005); }); break; // a real bird chirp
       case 'flap': noise('bandpass', 900, 380, 1.4, 0.13, 0.3); noise('bandpass', 700, 300, 1.4, 0.1, 0.2, 0.06); break;
       case 'howl': osc('sawtooth', 260, 560, 0.45, 0.09); osc('sawtooth', 560, 600, 0.5, 0.09, 0.42); osc('sawtooth', 600, 380, 0.6, 0.08, 0.9); osc('sine', 520, 600, 1.2, 0.1, 0.4); break;
       case 'growl': noise('lowpass', 300, 180, 2, 0.4, 0.4); osc('sawtooth', 90, 70, 0.4, 0.12); break;
