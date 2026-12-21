@@ -744,7 +744,7 @@
       var slp = rig.grounded ? (rig.slope || 0) : 0;
       rig.sliding = rig.grounded && slp > 0.14 && hs0 > 3 && !rig.climb && !(rig.knocked > 0) ? Math.min(1, (rig.sliding || 0) + dt * 6) : rig.grounded && slp > 0.08 && rig.sliding ? rig.sliding : 0; if (rig.forceSlide) rig.sliding = 1;
       var slopeK = slp < -0.08 ? Math.max(0.55, 1 + (slp + 0.08) * 1.4) : rig.sliding ? 1.25 : 1;
-      var speed = slopeK * 8.5 * rig.mods.speed * (rig.slowT > 0 ? 0.42 : 1) * (0.5 + 0.5 * (rig.ramp || 0)) * (rig.grabbedBy ? 0.45 : rig.grab ? 0.6 : 1);
+      var speed = slopeK * 8.5 * rig.mods.speed * (rig.slowT > 0 ? 0.42 : 1) * (0.7 + 0.3 * (rig.ramp || 0)) * (rig.grabbedBy ? 0.45 : rig.grab ? 0.6 : 1);
       var gv = gb && gb.type === CANNON.Body.KINEMATIC ? gb.velocity : null;
       var tvx = mx * speed + (gv && rig.grounded ? gv.x : 0);
       var tvz = mz * speed + (gv && rig.grounded ? gv.z : 0);
