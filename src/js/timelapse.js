@@ -1,7 +1,7 @@
 // "Le film du développement": an animated montage (images, titles, the player's key requests, honest notes from the dev)
 (function () {
   var SL = [
-    { i: '00', tag: 'GÉNÉRIQUE', t: 'FUCKING COOL GAME', q: 'L\'histoire d\'un jeu de course de ragdolls, construit à deux en quelques jours.', a: 'Ce film retrace tes demandes les plus importantes, et ce que j\'en ai vraiment pensé. Sans filtre.' },
+    { i: '00', tag: 'GÉNÉRIQUE', t: 'PLUGG RACE', q: 'L\'histoire d\'un jeu de course de ragdolls, construit à deux en quelques jours.', a: 'Ce film retrace tes demandes les plus importantes, et ce que j\'en ai vraiment pensé. Sans filtre.' },
     { i: '01', tag: 'JOUR 1', t: 'Un cube qui court', q: 'Le départ : des ragdolls qui font la course, en multijoueur dans le navigateur.', a: 'Bonne intuition : la physique ragdoll fait déjà 80 % du fun. Tomber, se relever, se faire bousculer, c\'est le cœur du jeu.' },
     { i: '05', tag: 'JOUR 1', t: 'Jusqu\'à 4 joueurs en ligne', q: 'Jouer entre potes, en pair-à-pair, sans serveur.', a: 'Honnêtement, c\'est la partie la plus fragile du projet. Le réseau a été beaucoup moins testé à 4 que le solo. C\'est le prochain vrai chantier.' },
     { i: '03', tag: 'JOUR 1-2', t: 'Le ring et DUO CHOC', q: 'Un mode combat... puis : « garde-le pour un autre jeu ».', a: 'Très bonne décision. Le combat tirait le jeu dans une autre direction. Le sortir a rendu la course plus claire.' },

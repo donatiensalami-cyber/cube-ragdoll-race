@@ -53,8 +53,8 @@
     bot: [['jogging', 'Jogging'], ['jean', 'Jean'], ['cargo', 'Cargo'], ['short', 'Short'], ['jupe', 'Jupe'], ['legging', 'Legging']],
     shoe: [['baskets', 'Baskets'], ['montantes', 'Montantes'], ['bottes', 'Bottes']],
     hair: [['court', 'Court'], ['rase', 'Rasé'], ['boucles', 'Bouclés'], ['afro', 'Afro'], ['long', 'Longs'], ['chignon', 'Chignon'], ['tresses', 'Tresses'], ['meche', 'Mèche'], ['queue', 'Queue de cheval'], ['couettes', 'Couettes'], ['carre', 'Carré'], ['aucun', 'Chauve']],
-    hat: [['aucun', 'Rien'], ['casquette', 'Casquette'], ['casquette_arriere', 'Casquette à l\'envers'], ['bonnet', 'Bonnet'], ['bob', 'Bob'], ['capuche', 'Capuche sur la tête'], ['couronne', 'Couronne'], ['oreilles_chat', 'Oreilles de chat'], ['tiare', 'Tiare'], ['cornes', 'Cornes de diable'], ['fleur', 'Fleur'], ['chapeau_paille', 'Chapeau de paille']],
-    acc: [['aucun', 'Rien'], ['lunettes', 'Lunettes'], ['lunettes_soleil', 'Lunettes de soleil'], ['chaine', 'Chaîne'], ['sac', 'Sac à dos'], ['casque_audio', 'Casque audio'], ['sacoche', 'Sacoche'], ['boucles_oreilles', 'Boucles d\'oreilles'], ['noeud', 'Nœud'], ['rouge', 'Rouge à lèvres'], ['lunettes_coeur', 'Lunettes cœur'], ['lunettes_etoile', 'Lunettes étoile'], ['boa', 'Boa à plumes'], ['perles', 'Collier de perles'], ['sac_main', 'Sac à main'], ['ailes_fee', 'Ailes de fée']],
+    hat: [['aucun', 'Rien'], ['casquette', 'Casquette'], ['casquette_arriere', 'Casquette à l\'envers'], ['bonnet', 'Bonnet'], ['bob', 'Bob'], ['capuche', 'Capuche sur la tête'], ['couronne', 'Couronne'], ['oreilles_chat', 'Oreilles de chat'], ['tiare', 'Tiare'], ['cornes', 'Cornes de diable'], ['fleur', 'Fleur'], ['chapeau_paille', 'Chapeau de paille'], ['cagoule', 'Cagoule'], ['durag', 'Durag']],
+    acc: [['aucun', 'Rien'], ['lunettes', 'Lunettes'], ['lunettes_soleil', 'Lunettes de soleil'], ['chaine', 'Chaîne'], ['sac', 'Sac à dos'], ['casque_audio', 'Casque audio'], ['sacoche', 'Sacoche'], ['boucles_oreilles', 'Boucles d\'oreilles'], ['noeud', 'Nœud'], ['rouge', 'Rouge à lèvres'], ['lunettes_coeur', 'Lunettes cœur'], ['lunettes_etoile', 'Lunettes étoile'], ['boa', 'Boa à plumes'], ['perles', 'Collier de perles'], ['sac_main', 'Sac à main'], ['ailes_fee', 'Ailes de fée'], ['double_cup', 'Double cup (lean)'], ['chaine_glace', 'Chaîne glacée'], ['grillz', 'Grillz'], ['shutter', 'Lunettes shutter'], ['liasse', 'Liasse de billets'], ['tattoos', 'Tatouages visage'], ['drip', 'Drip complet']],
     beard: [['aucune', 'Aucune'], ['legere', 'Barbe de 3 jours'], ['barbe', 'Barbe'], ['moustache', 'Moustache'], ['bouc', 'Bouc']],
     eyes: [['normal', 'Normaux'], ['determine', 'Déterminés'], ['fatigue', 'Fatigués'], ['grands', 'Grands'], ['cils', 'Avec cils']],
     arms: [['fin', 'Fins'], ['normal', 'Normaux'], ['costaud', 'Costauds']],
@@ -73,8 +73,8 @@
       bot: pick(['jogging', 'jean', 'cargo', 'short', 'jupe', 'legging'], h, 6), botC: pick([0x2f3640, 0x3b4a5e, 0x4a4036, 0x2b2b2b, 0x556b2f], h, 8),
       shoe: pick(['baskets', 'baskets', 'montantes', 'bottes'], h, 11), shoeC: pick([0xf2f2f2, 0x222222, 0xe8e2d0, 0x8c5a3c], h, 13),
       hair: pick(['court', 'boucles', 'rase', 'long', 'tresses', 'meche', 'afro', 'chignon', 'queue', 'couettes', 'carre'], h, 15), hairC: pick([0x1b1612, 0x3b2619, 0x6b4426, 0xa5703d, 0xd9b26b], h, 18),
-      hat: pick(['aucun', 'aucun', 'casquette', 'bonnet', 'casquette_arriere'], h, 20), hatC: shade(color, 0.6),
-      acc: pick(['aucun', 'aucun', 'chaine', 'lunettes', 'sac', 'casque_audio', 'boucles_oreilles', 'lunettes_coeur', 'perles', 'boa', 'noeud', 'rouge'], h, 23),
+      hat: pick(['aucun', 'aucun', 'casquette', 'bonnet', 'casquette_arriere', 'durag', 'cagoule'], h, 20), hatC: shade(color, 0.6),
+      acc: pick(['aucun', 'chaine', 'lunettes', 'sac', 'casque_audio', 'boucles_oreilles', 'lunettes_coeur', 'perles', 'boa', 'noeud', 'rouge', 'double_cup', 'chaine_glace', 'grillz', 'shutter', 'liasse', 'tattoos', 'drip'], h, 23),
       beard: pick(['aucune', 'aucune', 'aucune', 'legere', 'barbe', 'moustache'], h, 26), eyes: pick(['normal', 'normal', 'cils', 'grands', 'determine'], h, 28),
       arms: 'normal', legs: 'normal', torso: pick(['normal', 'fin', 'taille', 'costaud'], h, 21), chest: pick(['aucune', 'aucune', 'legere', 'moyenne'], h, 24)
     };
@@ -145,7 +145,9 @@
       g.lineWidth = 4;
       if (mood === 'fight') { g.beginPath(); g.moveTo(50, 98); g.lineTo(78, 96); g.stroke(); }
       if (look.acc === 'rouge') { g.fillStyle = '#c8233a'; g.beginPath(); g.ellipse(64, 97, 13, 5.5, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(58, 94, 8, 2); }
+      else if (look.acc === 'grillz' || look.acc === 'drip') { g.fillStyle = '#1a1010'; g.beginPath(); g.ellipse(64, 97, 15, 6.5, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = look.acc === 'drip' ? '#e8f6ff' : '#f2c93a'; for (var gz = 0; gz < 6; gz++) g.fillRect(52 + gz * 4.2, 92, 3.4, 5); g.fillStyle = '#fff'; g.fillRect(54, 92, 1.5, 2); g.fillRect(66, 92, 1.5, 2); }
       else { g.beginPath(); g.moveTo(50, 95); g.quadraticCurveTo(64, 102, 80, 94); g.stroke(); }
+      if (look.acc === 'tattoos' || look.acc === 'drip') { g.fillStyle = '#1a1a2a'; g.beginPath(); g.moveTo(90, 66); g.quadraticCurveTo(94, 74, 90, 78); g.quadraticCurveTo(86, 74, 90, 66); g.fill(); g.font = 'bold 9px Arial'; g.fillText('$', 28, 70); g.fillRect(56, 22, 2, 7); g.fillRect(61, 20, 2, 9); g.fillRect(66, 22, 2, 7); }
     }
     if (look.beard === 'moustache' || look.beard === 'barbe') { g.fillStyle = hc; g.fillRect(44, 84, 40, 8); }
     var t = new THREE.CanvasTexture(c);
@@ -280,6 +282,16 @@
     else if (look.acc === 'perles') { var pm = M(0xf7f3ea, 0.2); for (var pi = 0; pi < 9; pi++) { var a2 = (pi / 8 - 0.5) * 2.2; add(torso, [0.035, 0.035, 0.035], [Math.sin(a2) * 0.12, 0.2 - Math.cos(a2) * 0.08 + 0.06, 0.14], pm); } }
     else if (look.acc === 'sac_main') { var hb = M(0xe0245e, 0.5); add(meshes[P.lArmR], [0.16, 0.13, 0.07], [0, -0.3, 0], hb); add(meshes[P.lArmR], [0.02, 0.1, 0.02], [0.05, -0.2, 0], mats.gold); add(meshes[P.lArmR], [0.02, 0.1, 0.02], [-0.05, -0.2, 0], mats.gold); }
     else if (look.acc === 'ailes_fee') { var wm = new THREE.MeshLambertMaterial({ color: 0xbff4ff, transparent: true, opacity: 0.6, side: THREE.DoubleSide }); [-1, 1].forEach(function (sd) { var w1 = add(torso, [0.3, 0.36, 0.01], [sd * 0.2, 0.1, -0.17], wm); w1.rotation.y = sd * 0.5; w1.rotation.z = sd * 0.3; var w2 = add(torso, [0.2, 0.22, 0.01], [sd * 0.16, -0.14, -0.17], wm); w2.rotation.y = sd * 0.5; w2.rotation.z = sd * -0.4; w1.castShadow = w2.castShadow = false; }); }
+    // ---- plugg / new wave fits ----
+    if (look.hat === 'cagoule') { var sk = M(0x141416, 0.95); add(head, [0.33, 0.34, 0.34], [0, 0.01, -0.01], sk); add(head, [0.2, 0.06, 0.012], [0, 0.045, 0.151], M(skin, 0.7)); add(head, [0.07, 0.04, 0.012], [0, -0.07, 0.151], M(skin, 0.7)); }
+    if (look.hat === 'durag') { var dr = M(look.hatC, 0.3); add(head, [0.29, 0.1, 0.3], [0, 0.15, -0.005], dr); add(head, [0.29, 0.02, 0.04], [0, 0.11, 0.13], dr); add(head, [0.1, 0.24, 0.02], [0, -0.03, -0.16], dr); add(head, [0.06, 0.2, 0.02], [0.04, -0.1, -0.165], dr); }
+    var drip = look.acc === 'drip';
+    if (look.acc === 'shutter' || drip) { var sh = M(0x0a0a0a, 0.2); add(head, [0.3, 0.05, 0.02], [0, 0.045, 0.15], sh); add(head, [0.29, 0.005, 0.022], [0, 0.03, 0.151], M(0xff2bd6, 0.3)); }
+    if (look.acc === 'chaine_glace' || drip) { var ice = new THREE.MeshStandardMaterial({ color: 0xeaf6ff, roughness: 0.1, metalness: 0.6, emissive: 0x3a5a7a, emissiveIntensity: 0.5 });
+      for (var ci = 0; ci < 9; ci++) { var ca = (ci / 8 - 0.5) * 2.4; add(torso, [0.04, 0.04, 0.03], [Math.sin(ca) * 0.13, 0.22 - Math.cos(ca) * 0.12 + 0.04, 0.14], ice); }
+      add(torso, [0.11, 0.11, 0.03], [0, 0.03, 0.15], ice); add(torso, [0.07, 0.03, 0.035], [0, 0.03, 0.17], M(0xff2bd6, 0.2)); }
+    if (look.acc === 'double_cup' || drip) { var cupW = M(0xf6f6f2, 0.6), arm = meshes[P.lArmR]; add(arm, [0.11, 0.17, 0.11], [0, -0.3, 0.05], cupW); add(arm, [0.12, 0.05, 0.12], [0, -0.23, 0.05], cupW); add(arm, [0.09, 0.012, 0.09], [0, -0.21, 0.05], M(0x8a2ad8, 0.2)); }
+    if (look.acc === 'liasse' || drip) { var cash = M(0x4aa84a, 0.8), armL = meshes[P.lArmL]; add(armL, [0.08, 0.06, 0.16], [0, -0.3, 0.06], cash); add(armL, [0.085, 0.02, 0.05], [0, -0.3, 0.06], M(0xd8c060, 0.6)); }
     // ---- tops ----
     if (look.top === 'hoodie') {
       if (look.hat !== 'capuche') add(torso, [0.36, 0.16, 0.08], [0, 0.19, -0.15], mats.topD);

@@ -1,4 +1,4 @@
-// FUCKING COOL GAME — Bac à sable: one big open map with physics testing platforms, a little village and
+// PLUGG RACE — Bac à sable: one big open map with physics testing platforms, a little village and
 // autonomous "life" bots (eat together, play video games, dance, chat, build houses, drive cars, fight, test stuff).
 // API: Sandbox.build(ctx) -> level instance (with botStep / botPost / botN) ; Sandbox.spawnProp(kind) ; Sandbox.resetProps()
 (function () {

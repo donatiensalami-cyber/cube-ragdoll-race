@@ -246,7 +246,7 @@
       box(sg, [fw, fh, 0.12], [0, cy, -0.08], frameCol);
       if (style !== 'led') { box(sg, [0.12, cy + fh / 2, 0.12], [-fw / 2 - 0.1, (cy + fh / 2) / 2, -0.1], 0x333333); box(sg, [0.12, cy + fh / 2, 0.12], [fw / 2 + 0.1, (cy + fh / 2) / 2, -0.1], 0x333333); }
     }
-    var idle = textTex([['FUCKING COOL GAME', '400 64px Anton, Impact, sans-serif'], ['la fête continue…', '600 30px Inter, Arial, sans-serif']], 512, 288, '#15171a', '#f3efe6');
+    var idle = textTex([['PLUGG RACE', '400 64px Anton, Impact, sans-serif'], ['la fête continue…', '600 30px Inter, Arial, sans-serif']], 512, 288, '#15171a', '#f3efe6');
     var mat = new THREE.MeshBasicMaterial({ map: idle, toneMapped: false });
     var plane = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h), mat);
     plane.position.set(0, cy, 0.0); sg.add(plane);

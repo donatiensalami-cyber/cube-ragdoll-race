@@ -1,4 +1,4 @@
-// FUCKING COOL GAME — rhythm-mode courses ("Rush"): a real place every time. The track runs on terraformed ground
+// PLUGG RACE — rhythm-mode courses ("Rush"): a real place every time. The track runs on terraformed ground
 // (a heightfield that hugs the track, hills rising away, a painted landscape far off), and chains smoothly into
 // wall-jump chasms, hop platforms over the void, sky sections and underground tunnels. No signs, no stops.
 // Rush.build(ctx, id, bpm) -> level instance (same contract as flow.js courses). Loaded after flow.js.

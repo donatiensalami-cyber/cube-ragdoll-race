@@ -1,4 +1,4 @@
-// FUCKING COOL GAME — LABO DES POUVOIRS: a short test map. Crates every few metres that only give the
+// PLUGG RACE — LABO DES POUVOIRS: a short test map. Crates every few metres that only give the
 // newest power-ups (sensual fireball, ice cone), cover pillars to aim around, bots as targets.
 (function () {
   'use strict';

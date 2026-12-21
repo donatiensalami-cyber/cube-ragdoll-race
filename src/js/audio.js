@@ -98,6 +98,17 @@
       prog: [[1, 'm9', 1], [9, 'maj9', 1], [4, '69', 1], [8, 'm7', 1]],
       kick: { f0: 150, f1: 49, pd: 0.07, dec: 0.38, v: 0.95, click: 0.2 }, chord: 'piano', chordRx: 'piano', bass: 'deep', bassRx: 'offbeat', lead: 'pluck',
       perc: 'conga' }
+    ,
+    // LE TRAIN: driving, bright groove; metal clanks like the rails, rolling bass
+    train: { name: 'Le Train', bpm: 128, swing: 0.14, key: 9, mode: 'major', seed: 131, ind: 0.3,
+      prog: [[9, 'maj9', 2], [4, 'd9', 2], [6, 'm9', 2], [2, 'maj9', 2]],
+      kick: { f0: 145, f1: 48, pd: 0.07, dec: 0.36, v: 0.88, click: 0.18 }, chord: 'stab', chordRx: 'garage', bass: 'deep', bassRx: 'rolling', lead: 'pluck',
+      perc: 'metal' },
+    // LE LABO: playful lab bleeps, bubbly perc, bells
+    labo: { name: 'Le Labo', bpm: 124, swing: 0.17, key: 1, mode: 'minor', seed: 141,
+      prog: [[1, 'm9', 2], [9, 'maj9', 2], [6, '69', 2], [8, 'sus', 2]],
+      kick: { f0: 140, f1: 48, pd: 0.075, dec: 0.36, v: 0.85, click: 0.15 }, chord: 'rhodes', chordRx: 'deep', bass: 'deep', bassRx: 'garage', lead: 'bell',
+      perc: 'bubble' }
   };
   var ALIAS = { sandbox: 'plage', tropique: 'plage', depot: 'rue', street: 'rue', 0: 'parc', 1: 'chantier', 2: 'docks', 3: 'toits', 4: 'rue', lobby: 'menu' };
 
@@ -204,7 +215,7 @@
     // intensity tone: lowpass + highshelf before the volume
     C.tone = ac.createBiquadFilter(); C.tone.type = 'lowpass'; C.tone.frequency.value = 12000; C.tone.Q.value = 0.5;
     C.shelf = ac.createBiquadFilter(); C.shelf.type = 'highshelf'; C.shelf.frequency.value = 6000; C.shelf.gain.value = -1.5;
-    C.bass = ac.createBiquadFilter(); C.bass.type = 'lowshelf'; C.bass.frequency.value = 110; C.bass.gain.value = 0;
+    C.bass = ac.createBiquadFilter(); C.bass.type = 'lowshelf'; C.bass.frequency.value = 110; C.bass.gain.value = -2.5;
     C.tone.connect(C.shelf); C.shelf.connect(C.bass); C.bass.connect(C.musicGain);
     C.duck = ac.createGain(); C.duck.gain.value = 1; C.duck.connect(C.tone);
     C.musicIn = C.duck;
@@ -762,7 +773,7 @@
       g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(on ? 0 : 1, now + (fade == null ? 0.8 : fade));
     },
     musicOut: function () { var c = ensure(); return c ? c.musicExt : null; },
-    setBass: function (db) { try { if (C && C.bass) C.bass.gain.setTargetAtTime(db, C.bass.context.currentTime, 0.15); } catch (e) { } },
+    setBass: function () { },
     sfx: function (name, opts) {
       var c = ensure(); if (!c || c.ac.state !== 'running') { if (c) try { c.ac.resume(); } catch (e) { } return false; }
       try { return sfxPlay(c, name, opts || {}); } catch (e) { return false; }

@@ -1,4 +1,4 @@
-// FUCKING COOL GAME — LE TRAIN (classic mode, map 2)
+// PLUGG RACE — LE TRAIN (classic mode, map 2)
 // The race runs from the rear wagon to the locomotive cab of a moving train. The train stays near the
 // origin and the world scrolls past (stable physics). The wagons are kinematic bodies that shake
 // (turbulence, impacts, a loose wagon) and carry the riders; at the end they become free dynamic bodies
@@ -306,7 +306,10 @@
     function onRoof(p) { return Math.abs(p.x) < CW / 2 + 0.6 && p.y > 3.4; }
     function hitLocal(R, v, stun) { if (R.rig && !R.finished) R.rig.applyHit(new C.Vec3(v[0], v[1], v[2]), stun); }
     function onFrame(R, dt, t, cam, H) {
-      if (!dt || dt <= 0) return; var me = R.rig ? R.rig.position() : null, mc = R.rig ? R.rig.chestPosition() : null, host = !window.Net || Net.isHost || (window.__game && __game.solo);
+      if (!dt || dt <= 0) return;
+      // wind on the roofs, louder with speed; paused as soon as this level stops being played
+      if (window.loopSnd && !S.wind && t > 0) { S.wind = loopSnd('wind', 0.2); var wa = S.wind; S.windIv = setInterval(function () { if (performance.now() - S.windSeen > 600) { wa.pause(); clearInterval(S.windIv); } }, 500); }
+      if (S.wind) { S.windSeen = performance.now(); S.wind.volume = Math.min(1, (window.sndVol ? sndVol() : 0.8) * (0.08 + 0.22 * Math.min(1, S.v / 40))); } var me = R.rig ? R.rig.position() : null, mc = R.rig ? R.rig.chestPosition() : null, host = !window.Net || Net.isHost || (window.__game && __game.solo);
       // --- train speed: stopped at the station until GO, then pulls away ---
       if (!S.end) { if (t < 0) S.v = 0; else { if (!S.started) { S.started = true; H.sfx('airhorn'); } S.v += (S.vt - S.v) * Math.min(1, dt * (S.vt > S.v ? 0.35 : 0.6)); } }
       else S.v = Math.max(0, S.v - dt * 9);
@@ -325,7 +328,7 @@
       sigZ -= dz; if (sigZ > ZMAX + 30 && sigZ < ZMAX + 30 + dz * 1.01 + 0.01 && me && onRoof(me)) H.flash('PANNEAU ! SAUTE !');
       if (sigZ < ZMAX + 60 && sigZ > ZMAX + 60 - dz - 0.01) H.sfx('riser');
       // --- turbulence: knock riders off the roofs (local player; bots on the host) ---
-      if (!S.end && S.turbAt(t + 1) > 0.3 && S.turbAt(t + 1 - dt) <= 0.3 && S.turbAt(t) < 0.1) { H.flash('TURBULENCES ! ACCROCHE-TOI'); H.sfx('riser'); }
+      if (!S.end && S.turbAt(t + 1) > 0.3 && S.turbAt(t + 1 - dt) <= 0.3 && S.turbAt(t) < 0.1) { H.flash('TURBULENCES ! ACCROCHE-TOI'); if (window.playSnd) playSnd('ouuushi', 0.9); else H.sfx('riser'); }
       var tb = S.turbAt(t); if (tb > 0.5 && !S.end) { sfxT -= dt; if (sfxT <= 0) { sfxT = 0.45; H.shake(0.7); var sg = Math.sin(t * 9) > 0 ? 1 : -1;
         localRacers(R).forEach(function (o) { if (!(o.me || (o.bot && host))) return; var p = o.rig.position(); if (onRoof(p) && o.rig.grounded) o.rig.addVel(new C.Vec3(sg * (3 + tb * 3), 2.6, 0)); }); } }
       // --- loose wagon: its front coupling is broken: it pitches down and sways ---

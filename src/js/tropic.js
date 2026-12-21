@@ -1,4 +1,4 @@
-// FUCKING COOL GAME — L'ÎLE TROPICALE (classic mode, hand-built)
+// PLUGG RACE — L'ÎLE TROPICALE (classic mode, hand-built)
 // Plage -> dunes, palettes et palmiers -> crabes -> vagues -> geysers -> lagon (radeaux) -> ponton qui s'effondre
 // -> passage sous-marin (courant, palourdes, bulles) -> rondins tournants -> parcours aérien en cubes -> tsunami -> phare.
 (function () {

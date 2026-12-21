@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FUCKING COOL GAME</title>
+<title>PLUGG RACE</title>
 <meta name="claude:search" content="A 3D ragdoll obstacle-course racing game with blocky cube characters in street clothes. Run, jump, grab and punch through five urban and outdoor courses such as rooftops, docks and construction sites, picking up power-ups. Players who keep hitting the same rival settle it in a boxing ring duel with health bars. Online multiplayer for up to 4 friends, or solo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
@@ -259,10 +259,10 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
 <div class="tg">MOTEUR</div><button data-test="ralenti">Ralenti on/off</button><button data-test="respawn">Respawn</button></div>
 
 
-<div id="specPick"><div class="spk"><div class="spt">Regarder les bots</div><div class="sps">Mode</div><div id="spModes"><button data-m="0" class="on">Course</button><button data-m="1">Rythme</button></div><div class="sps" id="spLvT">Parcours</div><div id="spLv"></div><div class="spb"><button id="spGo">Regarder</button><button id="spNo">Annuler</button></div></div></div>
+<div id="specPick"><div class="spk"><div class="spt">Regarder les bots</div><div class="sps">Mode</div><div id="spModes"><button data-m="0" class="on">Course</button></div><div class="sps" id="spLvT">Parcours</div><div id="spLv"></div><div class="spb"><button id="spGo">Regarder</button><button id="spNo">Annuler</button></div></div></div>
 <div id="title" class="screen on">
   <div style="width:min(440px,100%)">
-    <h1>FUCKING <span>COOL</span><br>GAME</h1>
+    <h1>PLUGG<br><span>RACE</span></h1>
     <div class="card">
       <div class="who"><input type="text" id="name" maxlength="14" placeholder="Ton pseudo" aria-label="Ton pseudo"><button class="btn gray" id="bCustom">Mon perso</button></div>
       <div class="colors" id="colors"></div>
@@ -300,7 +300,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
     </div>
     <ul class="plist" id="plist"></ul>
     <label>Mode</label>
-    <div class="tgt" id="modeList"><button data-m="0">Course</button><button data-m="1">Rythme</button></div>
+    <div class="tgt" id="modeList"><button data-m="0">Course</button></div>
     <button class="btn" id="bMix" style="display:none;margin:6px 0;background:linear-gradient(90deg,#ff2bd6,#ffd23f);color:#15171a;font-size:14px"></button>
     <label id="lvLbl">Parcours</label>
     <div class="levels" id="levelList"></div>
@@ -359,6 +359,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
 <script src="js/rush.js"></script>
 <script src="js/tropic.js"></script>
 <script src="js/snd-getout.js"></script>
+<script src="js/snd-pack.js"></script>
 <script src="js/train.js"></script>
 <script src="js/powerlab.js"></script>
 <script src="js/net.js"></script>
