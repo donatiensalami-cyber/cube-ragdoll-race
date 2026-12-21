@@ -1405,7 +1405,7 @@
     sfx('hook');
     if (!get) { flashNote('LIANE… trop loin'); var miss = origin.clone().addScaledVector(dir, VINE_R); addRope(function () { return rig.fistPosition(); }, function () { return miss; }, 0.3, null, 0x3aa83a); return; }
     var p0 = get(), dur = Math.min(1.8, 0.6 + origin.distanceTo(new THREE.Vector3(p0.x, p0.y, p0.z)) / 20);
-    R.hook = { pt: p0, get: get, t: 0, next: 0, dur: dur, vine: true };
+    R.hook = { pt: p0, get: get, t: 0, next: 0, dur: dur, vine: true, dir0: best ? null : (function () { var h = Math.hypot(dir.x, dir.z) || 1; return { x: dir.x / h, z: dir.z / h }; })() };
     addRope(function () { return rig.fistPosition(); }, get, dur, function () { return !R.hook; }, 0x3aa83a);
     if (best) { flashNote('LIANE SUR ' + (R.names[best.id] || '?') + ' !'); Net.send({ type: 'fx', ropeTo: best.id, dur: dur }); } else Net.send({ type: 'fx', rope: [p0.x, p0.y, p0.z], dur: dur });
   }
@@ -2095,6 +2095,21 @@
     }
     return true;
   }
+  // vine: smooth steering pull, no overshoot; releases before the anchor and keeps the momentum forward (no bounce back)
+  function vinePull(rig, hk, tp, dt) {
+    var p = rig.chestPosition(), tx = tp.x, ty = tp.y + 1.2, tz = tp.z;
+    if (hk.dir0) { tx -= hk.dir0.x * 1.6; tz -= hk.dir0.z * 1.6; }
+    var dx = tx - p.x, dy = ty - p.y, dz = tz - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    var v = rig.velocity();
+    if (d < 2.6) { // arrived: drop the pull, cap speed, keep only forward motion
+      var sp = Math.hypot(v.x, v.z), cap = 11, f = sp > cap ? cap / sp : 1;
+      rig.addVel(new CANNON.Vec3(v.x * (f - 1), Math.max(0, 4 - v.y), v.z * (f - 1)));
+      return false;
+    }
+    var inv = 1 / d, want = Math.min(22, 9 + d * 1.2), a = Math.min(1, dt * 11); rig.airT = Math.max(rig.airT || 0, 0.15);
+    rig.addVel(new CANNON.Vec3((dx * inv * want - v.x) * a, (dy * inv * want + 2 - v.y) * a, (dz * inv * want - v.z) * a));
+    return true;
+  }
   // violent, uneven pull: random-strength jerks with sideways noise
   function jerk(rig, tx, ty, tz, minD, maxV) {
     var p = rig.chestPosition(), dx = tx - p.x, dy = ty - p.y, dz = tz - p.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -2203,7 +2218,9 @@
       if (hk.t > hk.dur || rig.knocked > 0.6) R.hook = null;
       else if (hk.next <= 0) {
         hk.next = 0.07 + Math.random() * 0.16;
-        var hp3 = hk.get ? hk.get() : hk.pt; if (hk.vine) hk.next = 0.05; if (!hp3 || !jerk(rig, hp3.x, hp3.y + 0.6, hp3.z, 1.4, hk.vine ? 26 : 22)) R.hook = null; else R.shake = Math.max(R.shake || 0, 0.1);
+        var hp3 = hk.get ? hk.get() : hk.pt;
+        if (hk.vine) { hk.next = 0; if (!hp3 || !vinePull(rig, hk, hp3, dt)) R.hook = null; }
+        else if (!hp3 || !jerk(rig, hp3.x, hp3.y + 0.6, hp3.z, 1.4, 22)) R.hook = null; else R.shake = Math.max(R.shake || 0, 0.1);
       }
     }
     // someone hooked me
