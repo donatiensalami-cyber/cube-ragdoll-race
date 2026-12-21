@@ -6754,7 +6754,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
 // (turbulence, impacts, a loose wagon) and carry the riders; at the end they become free dynamic bodies
 // (derailment or rear-end crash chosen by the first finisher from the cab).
 // Parts: 1 roofs + passenger car + crates | 2 barrel throwers, rockfall, signal gantry, loose wagon |
-// 3 tank car, giant spider, gargoyle, tender, loco cab (finish).
+// 3 tank car, giant spider, tender, loco cab (finish).
 (function () {
   'use strict';
   var LK = window.LevelKit, Kit = LK.Kit;
@@ -6786,7 +6786,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       { t: 'pass', L: 18, npc: 4, inGang: true, outGang: true }, { t: 'flat', L: 14, crates: true, stairs: true },
       { t: 'box', L: 16, throwers: true, cp: true, pu: 1 }, { t: 'hopper', L: 16, rocks: true, step: true }, { t: 'pass', L: 18, npc: 3, side: true, inGang: true, outGang: true, cp: true },
       { t: 'box', L: 16, loose: true, ladder: true, pu: 2 }, { t: 'tank', L: 16, cp: true }, { t: 'box', L: 16, spider: true, pu: 2 },
-      { t: 'box', L: 16, garg: true, cp: true, pu: 1 }, { t: 'tender', L: 12 }, { t: 'loco', L: 20 }
+      { t: 'box', L: 16, cp: true, pu: 2 }, { t: 'tender', L: 12 }, { t: 'loco', L: 20 }
     ];
     var z = 0; CARS.forEach(function (c, i) { c.i = i; c.z0 = z; c.z1 = z + c.L; c.zc = z + c.L / 2; z = c.z1 + GAP; }); ZMAX = z;
     function top(c) { return c.t === 'flat' ? FLOOR : c.t === 'hopper' ? 3.2 : c.t === 'tank' ? 4.4 : c.t === 'tender' ? 3.6 : c.t === 'loco' ? 3.6 : ROOF; }
@@ -7050,15 +7050,6 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     for (var lg = 0; lg < 8; lg++) { var s = lg < 4 ? -1 : 1, li = lg % 4, leg = new T.Group(), up = boxM([1.4, 0.14, 0.14], 0x1a1a1a); up.position.x = s * 0.7; up.rotation.z = -s * 0.6; leg.add(up); var lo = boxM([0.14, 1.3, 0.14], 0x1a1a1a); lo.position.set(s * 1.3, 0.1, 0); leg.add(lo);
       leg.position.set(s * 0.6, 1.0, -0.6 + li * 0.45); leg.rotation.y = s * (li - 1.5) * 0.35; spM.mesh.add(leg); spLegs.push(leg); }
     var spZ = SP.zc, spNext = 3; spM.fn = LK.fPath(C, function (t) { var o = turb(t, SP.zc); spZ = SP.zc + Math.sin(t * 0.35) * (SP.L / 2 - 3); return [o.x, ROOF + o.y, spZ, 0, Math.cos(t * 0.35) > 0 ? 0 : Math.PI, o.r]; });
-    // ---------------- the gargoyle (perched on the car with garg) ----------------
-    var GC = CARS.filter(function (c) { return c.garg; })[0], gar = new T.Group(), stone = 0x6a6a72;
-    [[1.2, 1.4, 0.9, 0, 1.4, 0], [0.8, 0.7, 0.8, 0, 2.5, 0.2], [0.18, 0.5, 0.18, -0.25, 3.0, 0.2], [0.18, 0.5, 0.18, 0.25, 3.0, 0.2], [0.4, 0.9, 0.4, -0.4, 0.45, 0], [0.4, 0.9, 0.4, 0.4, 0.45, 0]].forEach(function (q) { var b = boxM([q[0], q[1], q[2]], stone); b.position.set(q[3], q[4], q[5]); gar.add(b); });
-    [-1, 1].forEach(function (s) { var e = boxM([0.14, 0.1, 0.06], 0xffaa10); e.material = new T.MeshBasicMaterial({ color: 0xffaa10 }); e.position.set(s * 0.18, 2.6, 0.62); gar.add(e); });
-    var garW = [-1, 1].map(function (s) { var w = new T.Group(); w.position.set(s * 0.5, 2.0, -0.3); var a = boxM([2.4, 0.12, 1.0], 0x5a5a62); a.position.x = s * 1.2; w.add(a); var b2 = boxM([1.4, 0.1, 0.8], 0x5a5a62); b2.position.set(s * 2.6, 0.2, -0.2); w.add(b2); gar.add(w); w.userData.s = s; return w; });
-    var garArms = [-1, 1].map(function (s) { var a = boxM([0.22, 1.0, 0.22], stone); a.geometry.translate(0, -0.5, 0); a.position.set(s * 0.65, 2.0, 0.2); gar.add(a); return a; });
-    gar.scale.setScalar(1.6); gar.traverse(function (o) { o.castShadow = true; }); k.root0.add(gar);
-    var G = { st: 'perch', t: 0, cd: 10, imm: 0, from: null, to: null, home: { x: 1.2, y: ROOF, z: GC.z1 - 2 } }; gar.position.set(G.home.x, G.home.y, G.home.z); gar.rotation.y = Math.PI;
-
     // ---------------- per-frame ----------------
     var prevT = null, sfxT = 0, introSaid = 0;
     function localRacers(R) { var L = [{ id: Net.id, rig: R.rig, me: true }]; Object.keys(R.remotes || {}).forEach(function (id) { L.push({ id: id, rig: R.remotes[id] }); }); if (R.botsInit && window.Bots) Bots.list().forEach(function (b) { L.push({ id: b.id, rig: b.rig, bot: true }); }); return L; }
@@ -7104,8 +7095,6 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       spLegs.forEach(function (l, i) { l.rotation.x = Math.sin(t * 8 + i * 1.3) * 0.3; });
       spNext -= dt; if (spNext <= 0 && R.rig && !R.finished && t > 0 && !S.end) { spNext = 2.6; var sp0 = spM.body.position, d2 = Math.hypot(mc.x - sp0.x, mc.z - sp0.z);
         if (d2 < 14) { var wb = boxM([0.4, 0.4, 0.4], 0xf0f0f0); wb.position.set(sp0.x, sp0.y + 1.2, sp0.z); k.root0.add(wb); S.fx.push({ m: wb, t: 0, dur: 0.55, web: { a: [sp0.x, sp0.y + 1.2, sp0.z], b: [mc.x, mc.y, mc.z] } }); H.sfx('swing'); } }
-      // --- gargoyle: grabs the local player on its wagon, or the leader who is too far ahead, and throws them back ---
-      gargStep(R, dt, t, H, me, mc);
       // --- fx + dynamic bodies ---
       for (var i = S.fx.length - 1; i >= 0; i--) { var f = S.fx[i]; f.t += dt; var kf = f.t / f.dur;
         if (f.fly && f.m) { f.m.position.x -= f.fly[0] * dt * 0.0 + 6 * dt; f.m.position.z += f.fly[2] * dt * 0.2; f.m.rotation.x += dt * 5; }
@@ -7135,20 +7124,6 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
         else if (u < 3.0) { var e = (u - 2.4) / 0.6; x = LADX + (o.p.x - LADX) * e; z = LADZ + (o.p.z - LADZ) * e; y = top + Math.sin(e * Math.PI) * 0.4; yaw = Math.atan2(o.p.x - LADX, o.p.z - LADZ); }
         else { x = o.p.x; y = o.p.y; z = o.p.z; yaw = 0; if (o.landed) return; o.landed = true; }
         o.r.respawn({ x: x, y: y, z: z }, yaw); });
-    }
-    function gargStep(R, dt, t, H, me, mc) {
-      var g = G; g.t += dt; garW.forEach(function (w) { w.rotation.z = w.userData.s * (g.st === 'perch' ? 0.2 : 0.4 + 0.6 * Math.sin(t * 12)); });
-      if (!R.rig || R.finished || S.end) { if (g.st !== 'perch') { g.st = 'perch'; gar.position.set(g.home.x, g.home.y, g.home.z); } return; }
-      if (g.st === 'perch') { g.cd -= dt; gar.position.y = g.home.y + turb(t, GC.zc).y;
-        var lead = false; if (window.Bots && R.botsInit) { var second = -1e9; localRacers(R).forEach(function (o) { if (!o.me) second = Math.max(second, o.rig.position().z); }); lead = me.z - second > 80; }
-        var near = Math.abs(me.z - g.home.z) < 8 && onRoof(me) && Math.random() < 0.002;
-        if (g.cd <= 0 && t > 0 && t > g.imm && (near || lead)) { g.st = 'swoop'; g.t = 0; g.from = gar.position.clone(); g.tg = { x: mc.x, y: mc.y, z: mc.z + 3 }; H.flash('LA GARGOUILLE PLONGE : ESQUIVE !'); H.sfx('riser'); if (lead) H.flash('LA GARGOUILLE VIENT POUR LE PREMIER !'); } return; }
-      if (g.st === 'swoop') { var u = Math.min(1, g.t / 1.4), tg = g.tg; gar.position.set(g.from.x + (tg.x - g.from.x) * u, g.from.y + (tg.y + 1.2 - g.from.y) * u + Math.sin(u * Math.PI) * 4, g.from.z + (tg.z - g.from.z) * u); gar.lookAt(tg.x, gar.position.y, tg.z);
-        if (u >= 1) { if (Math.hypot(mc.x - gar.position.x, mc.z - gar.position.z) < 1.6) { g.st = 'carry'; g.t = 0; g.c0 = { x: mc.x, y: mc.y, z: mc.z }; g.imm = t + 45; H.flash('ATTRAPÉ PAR LA GARGOUILLE !'); H.sfx('buzzer'); } else { g.st = 'back'; g.t = 0; g.from = gar.position.clone(); } } return; }
-      if (g.st === 'carry') { var u2 = Math.min(1, g.t / 1.4), cx = g.c0.x + 4 * Math.sin(u2 * 3), cy = g.c0.y + 7 * Math.sin(u2 * Math.PI * 0.6), cz = g.c0.z - 8 * u2;
-        gar.position.set(cx, cy + 1.6, cz); garArms.forEach(function (a) { a.rotation.x = 0.8; }); R.rig.respawn({ x: cx, y: cy - 0.2, z: cz }, Math.PI);
-        if (u2 >= 1) { R.rig.applyHit(new C.Vec3(0, 6, -12), 1.6); g.st = 'back'; g.t = 0; g.from = gar.position.clone(); garArms.forEach(function (a) { a.rotation.x = 0; }); } return; }
-      if (g.st === 'back') { var u3 = Math.min(1, g.t / 1.6); gar.position.set(g.from.x + (g.home.x - g.from.x) * u3, g.from.y + (g.home.y - g.from.y) * u3 + Math.sin(u3 * Math.PI) * 5, g.from.z + (g.home.z - g.from.z) * u3); if (u3 >= 1) { g.st = 'perch'; g.cd = 35; gar.rotation.set(0, Math.PI, 0); } }
     }
 
     // ---------------- the cab: the first to finish drives the train ----------------
@@ -7196,7 +7171,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
 
   window.Levels = window.Levels || [];
   window.Levels.push({ id: 'train', bpm: 124, name: 'Le Train', rname: 'Le Train', size: 'grande', classic: true,
-    description: "Du dernier wagon jusqu'à la cabine de la loco, sur un train lancé à pleine vitesse : turbulences, lanceurs de tonneaux, éboulements, panneau de signalisation, wagon décroché, araignée géante et gargouille. Le premier arrivé conduit le train.",
+    description: "Du dernier wagon jusqu'à la cabine de la loco, sur un train lancé à pleine vitesse : turbulences, lanceurs de tonneaux, éboulements, panneau de signalisation, wagon décroché, araignée géante. Le premier arrivé conduit le train.",
     build: function (ctx) { return build(ctx); } });
 })();
 
