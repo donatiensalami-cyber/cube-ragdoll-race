@@ -2978,7 +2978,7 @@
     meteor: ['je teste la gravité', 'METEOR MODE, pour voir', 'est-ce que je peux sortir de la map ?'],
     onde: ['onde de choc, désolé pas désolé', 'tout le monde recule'],
     rain: ['météorite sur toi, juste pour tester', 'regarde en l\'air '],
-    wings: ['j\'ai des ailes maintenant', 'mode oiseau activé']
+    wings: ['je survole le secteur', 'je reste en l\'air un moment']
   };
   function claudeSay(k) { var a = CLAUDE_LINES[k]; toast('<b style="color:#d97757">Claude </b> : « ' + a[(Math.random() * a.length) | 0] + ' »'); }
   function testChaos(dt) {

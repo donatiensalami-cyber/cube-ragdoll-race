@@ -98,10 +98,15 @@
     k.deco([4, 0.03, 50], [0, 0.015, 14], 0xd8ccb0, { kind: 'flat', tex: 'gravel' });
     k.deco([70, 0.03, 4], [0, 0.016, 4], 0xd8ccb0, { kind: 'flat', tex: 'gravel' });
     k.deco([4, 0.03, 60], [0, 0.015, -28], 0xd8ccb0, { kind: 'flat', tex: 'gravel' });
-    [[-36, 22], [36, 24], [-40, -6], [42, -12], [-20, 54], [22, 52], [-44, 44], [44, 40], [-6, 46], [30, -52], [-30, -54]].forEach(function (p, j) { k.tree(p[0], 0, p[1], 1.1 + (j % 3) * 0.25, j % 2 ? 'round' : 'pine', 'solid'); });
+    [[-36, 22], [36, 24], [-20, 54], [22, 52], [-44, 44], [44, 40], [-6, 46], [30, -52], [-30, -54]].forEach(function (p, j) { k.tree(p[0], 0, p[1], 1.1 + (j % 3) * 0.25, j % 2 ? 'round' : 'pine', 'solid'); });
 
     k.solid([44, 1, 44], [-62, -40.5, -62], 0x000000, { invisible: true });
     [[0, 88.5, 172, 1], [0, -80.5, 172, 1], [85.5, 4, 1, 170], [-85.5, 4, 1, 170]].forEach(function (w) { k.solid([w[2], 8, w[3]], [w[0], 4, w[1]], 0x000000, { invisible: true }); }); // world edge: nobody falls off // drivers wait down here (rig hidden)
+    // the new quarter's grid: two streets, lamps, plots waiting for builders
+    [-21, -35].forEach(function (z) { k.deco([86, 0.03, 3.2], [0, 0.017, z], 0x8a8a8a, { kind: 'flat', tex: 'gravel' }); });
+    [-36, -24, -12, 12, 24, 36].forEach(function (x) { [-14, -28, -42].forEach(function (z) { k.deco([9.4, 0.02, 9.4], [x, 0.012, z], 0x7a8a5a, { kind: 'flat', tex: 'gravel' }); }); });
+    [-42, -30, -18, 18, 30, 42].forEach(function (x) { [-21, -35].forEach(function (z) { k.solid([0.16, 3.2, 0.16], [x, 1.6, z + 1.9], 0x2a2a2a); k.deco([0.5, 0.2, 0.5], [x, 3.3, z + 1.9], 0xfff2c0, { em: 0x665a30 }); }); });
+    k.sign(5, 3, -8, 'QUARTIER NEUF', { w: 3.4, floor: 0, bg: '#2a3a5a' });
     S.babies = []; buildCity(k); buildVillage(k); buildPlaza(k); buildCars(k); S.rooms = []; S.dummies = []; S.stations = [];
     var inst = k.instance({ x: 0, y: 0, z: 0, yaw: 0 }, null, -60, { sandbox: true });
     inst.kit = k; inst.botN = 8; inst.checkpoints = []; inst.route = [];
@@ -116,7 +121,7 @@
     k.deco([8, 0.04, 4], [0, 0.03, 32], 0xb89a6a, { kind: 'flat', tex: 'planks' });
     for (var i = 0; i < 6; i++) S.k.prop('plank', -2.5 + i, 0, 33 + (i % 2) * 0.4, { yaw: 1.57, color: 0xd8b880 });
     S.k.prop('crate', 3, 0, 31); S.k.prop('crate', 3.2, 0, 32.2);
-    k.sign(0, 2.6, 30, 'CHANTIER DU VILLAGE', { w: 3.4, floor: 0, bg: '#c8231e' });
+    k.sign(0, 2.6, 30, 'DÉPÔT DE BOIS', { w: 3.4, floor: 0, bg: '#c8231e' });
     [-27, -11, 11, 27].forEach(function (px, i) {
       var pz = 42, cols = [0xf2c6a0, 0xa0d8f2, 0xc6f2a0, 0xf2a0d8], roofC = [0xc8231e, 0x2a4a9a, 0x3a7a2a, 0x8a2a9a];
       k.deco([9, 0.05, 8], [px, 0.03, pz], 0x9a8a70, { kind: 'flat', tex: 'gravel' });
@@ -165,7 +170,7 @@
         S.spots.eat.push({ x: tx + x, z: tz + sd * 1.6, yaw: sd > 0 ? Math.PI : 0, who: null });
       });
     });
-    k.sign(tx, 2.8, tz + 3.2, 'LA GRANDE TABLE', { w: 3, floor: 0, bg: '#8a4a2a' });
+    k.sign(tx, 2.8, tz + 3.2, 'CANTINE', { w: 3, floor: 0, bg: '#8a4a2a' });
     S.spots.tv = []; S.spots.dance = [];
     // fight ring at (34, 2)
     var rx = 34, rz = 2;
@@ -497,7 +502,7 @@
     var A = [], B = []; list.forEach(function (o) { var hi = S.houses.indexOf(o.L.home); (hi < 2 ? A : B).push(o); o.L.camp = hi < 2 ? 0 : 1; });
     S.war = { t0: t, dur: 45, camps: [A, B], next: t + 3, orbs: [], orbT: 0, cam: { focus: null, sw: 0, mode: 0, pos: null } };
     list.forEach(function (o) { if (o.driving) return; start(o, 'war', R, list); bubble(o, rnd(LINES.war), 2.5); });
-    if (H().center) H().center('GUERRE !'); if (H().sfx) { H().sfx('airhorn'); H().sfx('riser'); }
+    if (H().center) H().center('ÉMEUTE !'); if (H().sfx) { H().sfx('airhorn'); H().sfx('riser'); }
     if (H().cam) H().cam(warCam);
     spawnOrbs(14);
   }
