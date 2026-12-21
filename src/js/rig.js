@@ -379,6 +379,7 @@
   }
 
   var _YAX = new THREE.Vector3(0, 1, 0), _lq = new THREE.Quaternion(), _lq2 = new THREE.Quaternion();
+  var _sv1 = new THREE.Vector3(), _sv2 = new THREE.Vector3(), _sq1 = new THREE.Quaternion(), _sq2 = new THREE.Quaternion(), UPPER = [P.head, P.uArmL, P.lArmL, P.uArmR, P.lArmR];
   function qYaw(CANNON, yaw) { var q = new CANNON.Quaternion(); q.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw); return q; }
   function qX(CANNON, a) { var q = new CANNON.Quaternion(); q.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), a); return q; }
   function qZ(CANNON, a) { var q = new CANNON.Quaternion(); q.setFromAxisAngle(new CANNON.Vec3(0, 0, 1), a); return q; }
@@ -726,7 +727,7 @@
       if (hs0 < 1.5 && rig.grounded) rig.ramp = Math.min(rig.ramp || 0, 0.25 + hs0 * 0.2);
       if (rig.slowT > 0) { rig.slowT -= dt; rig.ramp = Math.min(rig.ramp || 0, 0.3); }
       var slp = rig.grounded ? (rig.slope || 0) : 0;
-      rig.sliding = rig.grounded && slp > 0.14 && hs0 > 3 && !rig.climb && !(rig.knocked > 0) ? Math.min(1, (rig.sliding || 0) + dt * 6) : rig.grounded && slp > 0.08 && rig.sliding ? rig.sliding : 0;
+      rig.sliding = rig.grounded && slp > 0.14 && hs0 > 3 && !rig.climb && !(rig.knocked > 0) ? Math.min(1, (rig.sliding || 0) + dt * 6) : rig.grounded && slp > 0.08 && rig.sliding ? rig.sliding : 0; if (rig.forceSlide) rig.sliding = 1;
       var slopeK = slp < -0.08 ? Math.max(0.55, 1 + (slp + 0.08) * 1.4) : rig.sliding ? 1.25 : 1;
       var speed = slopeK * 8.5 * rig.mods.speed * (rig.slowT > 0 ? 0.42 : 1) * (0.5 + 0.5 * (rig.ramp || 0)) * (rig.grabbedBy ? 0.45 : rig.grab ? 0.6 : 1);
       var gv = gb && gb.type === CANNON.Body.KINEMATIC ? gb.velocity : null;
@@ -917,10 +918,11 @@
       } else if (rig.sliding) {
         // downhill: surf slide, leaning back, arms out for balance
         var wob = Math.sin(t * 7) * 0.12;
-        drive(P.torso, qy.mult(qX(CANNON, -0.32)).mult(qY(CANNON, 0.45)).mult(qZ(CANNON, wob * 0.5)), 420, 24);
+        drive(P.torso, qy.mult(qX(CANNON, 0.05)).mult(qY(CANNON, 0.25)).mult(qZ(CANNON, 0.18 + wob * 0.3)), 420, 24);
         drive(P.head, qy.mult(qX(CANNON, 0.2)), 60, 5);
-        drive(P.uArmL, qy.mult(qZ(CANNON, 1.45 + wob)), 500, 22); drive(P.uArmR, qy.mult(qZ(CANNON, -1.45 + wob)), 500, 22);
-        drive(P.lArmL, qy.mult(qZ(CANNON, 1.7)), 200, 12); drive(P.lArmR, qy.mult(qZ(CANNON, -1.7)), 200, 12);
+        // left arm reaches back and down (elbow planted once the body is tilted), right arm forward for balance
+        drive(P.uArmL, qy.mult(qX(CANNON, 1.25)).mult(qZ(CANNON, 0.35)), 500, 22); drive(P.lArmL, qy.mult(qX(CANNON, 0.2)).mult(qZ(CANNON, 0.3)), 300, 16);
+        drive(P.uArmR, qy.mult(qX(CANNON, -1.35 + wob)).mult(qZ(CANNON, -0.25)), 500, 22); drive(P.lArmR, qy.mult(qX(CANNON, -1.9)), 200, 12);
       } else if (!rig.grounded) {
         // windmill flail on the way up, arms out on the way down
         var fl = t * 16;
@@ -1007,7 +1009,7 @@
           var hipG = new T3.Vector3(H.x, gy + 0.02, H.z).addScaledVector(right, -l.side * 0.03);
           if (!l.foot) l.foot = hipG.clone();
           if (rig.sliding) { // surf stance: one foot forward, one back, both gliding on the slope
-            F = hipG.clone().addScaledVector(fwd, l.side * 0.3).addScaledVector(right, -l.side * 0.1); F.y = footY(F.x, F.z, gy) + 0.02;
+            F = hipG.clone().addScaledVector(fwd, l.side > 0 ? 0.4 : 0.12).addScaledVector(right, -l.side * 0.08); F.y = footY(F.x, F.z, gy) + 0.02;
             l.plant = F.clone(); l.stance = true; l.foot = F;
           } else if (gait.freq > 0) {
             var u = frac(rig.cyc + l.off), D = gait.duty;
@@ -1090,7 +1092,17 @@
       if (rig.knocked <= 0 && !(rig.rollT > 0) && !rig.climb) { // moving: pelvis + chest locked on their pose (no wobble); idle: free ragdoll sway
         var hv0 = bodies[P.pelvis].velocity, mk = Math.min(1, Math.hypot(hv0.x, hv0.z) / 1.5);
         var lw = rig._lkW || 0; mk *= lw;
-        if (rig._torsoQ && mk > 0) { _lq2.set(rig._torsoQ.x, rig._torsoQ.y, rig._torsoQ.z, rig._torsoQ.w); vis.meshes[P.torso].quaternion.slerp(_lq2, mk); } }
+        if (rig._torsoQ && mk > 0) { _lq2.set(rig._torsoQ.x, rig._torsoQ.y, rig._torsoQ.z, rig._torsoQ.w); vis.meshes[P.torso].quaternion.slerp(_lq2, mk); }
+        // keep the whole upper body glued to the pelvis: torso hangs from the hip joint, head + arms follow the torso rigidly
+        var Mp = vis.meshes[P.pelvis], Mt = vis.meshes[P.torso], bt = bodies[P.torso];
+        _sv1.set(0, 0.10, 0).applyQuaternion(Mp.quaternion).add(Mp.position); _sv2.set(0, 0.25, 0).applyQuaternion(Mt.quaternion); _sv1.add(_sv2);
+        _sq1.set(bt.quaternion.x, bt.quaternion.y, bt.quaternion.z, bt.quaternion.w).conjugate(); _sq1.premultiply(Mt.quaternion);
+        UPPER.forEach(function (pi) { var b = bodies[pi], m = vis.meshes[pi]; _sv2.set(b.position.x - bt.position.x, b.position.y - bt.position.y, b.position.z - bt.position.z).applyQuaternion(_sq1); m.position.copy(_sv1).add(_sv2); _sq2.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w); m.quaternion.copy(_sq1).multiply(_sq2); });
+        Mt.position.copy(_sv1); }
+      // parkour slide: lying back, feet first, trailing elbow on the ground (visual tilt of the whole body around the hips)
+      var slw = rig.sliding && !(rig.knocked > 0) ? rig.sliding : 0; rig._slV = (rig._slV || 0) + (slw - (rig._slV || 0)) * 0.25;
+      if (rig._slV > 0.02) { var fs = rig.forward(), pvs = bodies[P.pelvis].position; _sv1.set(fs.z, 0, -fs.x); _sq1.setFromAxisAngle(_sv1, -1.2 * rig._slV); _sv2.set(pvs.x, pvs.y, pvs.z);
+        for (var js2 = 0; js2 < vis.meshes.length; js2++) { var ms = vis.meshes[js2]; ms.position.sub(_sv2).applyQuaternion(_sq1).add(_sv2); ms.position.y -= 0.5 * rig._slV; ms.quaternion.premultiply(_sq1); } }
       vis.shield.visible = false;
       vis.setHp(rig.hpFrac);
       vis.syncDecor(t || 0, cam);

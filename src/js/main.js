@@ -499,12 +499,13 @@
       case 'start': startRace(m); break;
       case 'finish':
         if (R && R.finishTimes[from] == null) {
-          R.finishTimes[from] = m.time;
+          R.finishTimes[from] = m.time; collapseStart();
           rev('finish', { id: from, rank: Object.keys(R.finishTimes).length, time: m.time });
           toast(esc(R.names[from] || '?') + ' a fini ! ' + fmt(m.time));
           if (Net.isHost) hostCheckEnd();
         }
         break;
+      case 'engulf': if (R) { if (R.col) R.col.ids[from] = 1; R.engulfedIds = R.engulfedIds || {}; R.engulfedIds[from] = 1; toast(esc(R.names[from] || '?') + ' est englouti !'); if (Net.isHost) hostCheckEnd(); } break;
       case 'end': if (R) showResults(m.order, m.times, m.duel); break;
       case 'zstate': case 'zst': case 'zrole': case 'zswing': case 'zfx': case 'zatk': if (R && R.mode === 'zones' && window.Zones) Zones.onMsg(from, m); break;
       case 'hit':
@@ -1032,14 +1033,53 @@
   }
   function solvePuzzle(auto) { var m = { type: 'puz', solved: 1, auto: auto ? 1 : 0 }; Net.send(m); applyPuz(m); }
 
+  // ---------------- SELF-DESTRUCT: once someone finishes, the course crumbles from the start line toward the finish ----------------
+  var COL_DUR = 42;
+  window.__collapse = function () { collapseStart(); };
+  function collapseStart() {
+    var R = game.race; if (!R || R.col || R.mode !== 'race' || R.rhythm || !R.lvl || R.lvl.sandbox || R.lvl.noCollapse) return;
+    var rt = R.lvl.route || R.lvl.checkpoints; if (!rt || rt.length < 2) return;
+    var g = new THREE.Group(), wall = new THREE.Mesh(new THREE.PlaneGeometry(34, 40), new THREE.MeshBasicMaterial({ color: 0x3a0606, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    wall.position.y = 6; g.add(wall); var glow = new THREE.Mesh(new THREE.PlaneGeometry(34, 3), new THREE.MeshBasicMaterial({ color: 0xff4a1a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })); glow.position.y = -0.5; g.add(glow);
+    var crack = new THREE.Mesh(new THREE.BoxGeometry(34, 0.12, 0.5), new THREE.MeshBasicMaterial({ color: 0xffb03a })); g.add(crack); R.ctx.scene.add(g);
+    R.col = { t0: raceTime(), n: rt.length - 1, rt: rt, g: g, wall: wall, glow: glow, cubes: [], sndT: 0, f: 0, ids: {} };
+    $('center').textContent = 'AUTODESTRUCTION !'; setTimeout(function () { if (game.race === R && $('center').textContent === 'AUTODESTRUCTION !') $('center').textContent = ''; }, 2200);
+    flashNote('La map s\'effondre depuis le départ : FONCE !'); sfx('airhorn'); sfx('boom'); R.shake = 0.6;
+  }
+  function colPt(R, f) { var rt = R.col.rt, i = Math.max(0, Math.min(rt.length - 2, Math.floor(f))), u = Math.max(0, Math.min(1, f - i)), a = rt[i], b = rt[i + 1], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz) || 1;
+    return { x: a.x + dx * u, y: a.y + (b.y - a.y) * u, z: a.z + dz * u, dx: dx / L, dz: dz / L }; }
+  function engulfRig(rg) { if (rg.bodies) rg.bodies.forEach(function (b) { b.collisionFilterMask = 0; }); if (rg.addVel) rg.addVel(new CANNON.Vec3(0, -4, 0)); if (rg.knock) rg.knock(99); }
+  function updateCollapse(dt) {
+    var R = game.race, C = R && R.col; if (!C) return; var t = raceTime(), u = Math.min(1, (t - C.t0) / COL_DUR);
+    C.f = C.n * (0.35 * u * u + 0.65 * u) * 0.985; var pt = colPt(R, C.f), yaw = Math.atan2(pt.dx, pt.dz);
+    C.g.position.set(pt.x, pt.y, pt.z); C.g.rotation.y = yaw; C.wall.material.opacity = 0.45 + 0.15 * Math.sin(t * 9); C.glow.material.opacity = 0.6 + 0.3 * Math.sin(t * 13);
+    // the ground breaks up: chunks drop into the void just behind the front, embers fly up
+    var side = { x: pt.dz, z: -pt.dx };
+    for (var i = 0; i < 3; i++) { if (C.cubes.length > 90) break; var o = (Math.random() - 0.5) * 30, back = Math.random() * 3, s = 0.4 + Math.random() * 1.1, m = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.6, s), new THREE.MeshLambertMaterial({ color: [0xe8c888, 0x8a6a4a, 0x6a6a6a, 0xc8a060][(Math.random() * 4) | 0] }));
+      m.position.set(pt.x + side.x * o - pt.dx * back, pt.y - 0.2, pt.z + side.z * o - pt.dz * back); R.ctx.scene.add(m); C.cubes.push({ m: m, vy: Math.random() * 2, rx: (Math.random() - 0.5) * 6, rz: (Math.random() - 0.5) * 6, life: 3.5 }); }
+    if (Math.random() < dt * 25) part({ x: pt.x + side.x * (Math.random() - 0.5) * 30, y: pt.y + 0.3, z: pt.z + side.z * (Math.random() - 0.5) * 30 }, Math.random() < 0.5 ? 0xff6a1a : 0xffd23f, 0.35, 1.2, { x: 0, y: 3 + Math.random() * 4, z: 0 });
+    C.cubes = C.cubes.filter(function (c) { c.vy -= 18 * dt; c.m.position.y += c.vy * dt; c.m.rotation.x += c.rx * dt; c.m.rotation.z += c.rz * dt; c.life -= dt; if (c.life <= 0) { R.ctx.scene.remove(c.m); c.m.geometry.dispose(); return false; } return true; });
+    // rumble when the front is close to me
+    var me = R.rig.position(), dMe = Math.hypot(me.x - pt.x, me.z - pt.z); C.sndT -= dt; if (dMe < 45 && C.sndT <= 0) { C.sndT = 0.8; sfx(dMe < 15 ? 'boom' : 'knock'); } if (dMe < 30) R.shake = Math.max(R.shake || 0, 0.25 * (1 - dMe / 30));
+    // caught by the collapse: the floor vanishes under you
+    if (!R.finished && !R.spec && !R.engulfed && routeProgress(me) < C.f - 0.03) { R.engulfed = true; R.engulfT = 0; engulfRig(R.rig); $('center').textContent = 'ENGLOUTI !'; sfx('buzzer'); R.shake = 0.8; Net.send({ type: 'engulf' }); rev('fall', { id: Net.id }); }
+    if (R.engulfed) { R.engulfT += dt; if (R.engulfT > 2.5 && $('center').textContent === 'ENGLOUTI !') $('center').textContent = ''; }
+    if ((game.solo || Net.isHost) && R.botsInit) Bots.list().forEach(function (b) { if (b.finished != null || b.engulfed) return; if (routeProgress(b.rig.position()) < C.f - 0.03) { b.engulfed = true; b.finished = 9e9; engulfRig(b.rig); toast(esc(b.name) + ' est englouti par l\'effondrement !'); } });
+  }
+  // who to watch once I've been swallowed: the best racer still running
+  function colWatch() { var R = game.race, best = null, bp = -1e9;
+    Object.keys(R.remotes).forEach(function (id) { var rm = R.remotes[id]; if (!rm || !rm.hasPose || !rm.hasPose() || R.finishTimes[id] != null || (R.col && R.col.ids[id])) return; var pr = routeProgress(rm.position()); if (pr > bp) { bp = pr; best = rm; } });
+    if (R.botsInit) Bots.list().forEach(function (b) { if (b.finished != null) return; var pr = routeProgress(b.rig.position()); if (pr > bp) { bp = pr; best = b.rig; } });
+    return best; }
   // ---------------- race end (host-authoritative) ----------------
   function hostCheckEnd() {
     var R = game.race; if (!R || R.ended || !(Net.isHost || game.solo)) return;
     if (R.mode === 'zones' || (R.lvl && R.lvl.sandbox)) return;
     if (game.solo && R.botsInit && R.mode === 'race') { // solo vs bots: ends when you finish (bots get up to 10 s more)
+      if (R.engulfed && R.engulfT < 3) return;
       var tt = raceTime(), bl = Bots.list(), mine = R.finishTimes[Net.id];
       var botsDone = bl.every(function (b) { return b.finished != null; });
-      if (R.spec ? !(botsDone || tt > 240) : !((mine != null && (botsDone || tt - mine > 10)) || tt > 240)) return;
+      if (R.spec || R.engulfed ? !(botsDone || tt > 240) : !((mine != null && (botsDone || tt - mine > COL_DUR + 3)) || tt > 240)) return;
       R.ended = true;
       var ids = (R.spec ? [] : [Net.id]).concat(bl.map(function (b) { return b.id; }));
       var pr = {}; bl.forEach(function (b) { pr[b.id] = Bots.progress(b, R.lvl); }); pr[Net.id] = -1e9;
@@ -1048,10 +1088,10 @@
       return;
     }
     var alive = R.participants.filter(function (id) { return Net.players.has(id); });
-    var allDone = alive.every(function (id) { return R.finishTimes[id] != null; });
+    var allDone = alive.every(function (id) { return R.finishTimes[id] != null || (R.engulfedIds && R.engulfedIds[id]) || (id === Net.id && R.engulfed); });
     var t = raceTime();
     if (R.firstFinishAt == null && Object.keys(R.finishTimes).length) R.firstFinishAt = t;
-    var timeout = R.firstFinishAt != null && t - R.firstFinishAt > 25;
+    var timeout = R.firstFinishAt != null && t - R.firstFinishAt > COL_DUR + 4;
     if (allDone || timeout || t > 240) {
       var prog = {};
       alive.forEach(function (id) {
@@ -2996,7 +3036,7 @@
       toast(Bots.list().map(function (b) { return b.P.e + ' ' + esc(b.name.replace(/ \S+$/, '')) + ' : ' + b.P.label; }).join(' · '));
       if (R.spec) { R.rig.setVisible(false); specLabel(); }
       window.__botHitBot = function (a, r2) { sfx('hit'); spawnPop(r2.chestPosition(), 0xffffff); if (Math.random() < 0.3) toast(esc(a.name) + ' distribue des patates '); };
-      R.onBotFinish = function (b, t) { R.finishTimes[b.id] = t; toast(esc(b.name) + ' a fini ! ' + fmt(t)); };
+      R.onBotFinish = function (b, t) { R.finishTimes[b.id] = t; collapseStart(); toast(esc(b.name) + ' a fini ! ' + fmt(t)); };
       window.__botHitMe = function (b, v) {
         if (!R.rig || R.finished) return;
         if (R.rig.mods.shield) { b.rig.applyHit(new CANNON.Vec3(-v.x * 1.3, Math.max(6, Math.abs(v.y)), -v.z * 1.3), 1.3); armorZap(R.rig); flashNote('RENVOYÉ À ' + b.name + ' !'); return; }
@@ -3069,6 +3109,7 @@
     }
     var spectator = R.mode === 'ring' && !isFighter(Net.id);
     if (preStart && !spectator) inp = {};
+    if (R.engulfed) inp = {};
     if (R.mode === 'ring' && R.koDone && isFighter(Net.id)) inp = {};
     if (R.grabbedBy && (edges.jump || edges.punch)) {
       if (++R.escape >= 5) { var gfrom = R.grabbedBy; clearGrabbed(); Net.sendTo(gfrom, { type: 'grabfree' }); toast('Libéré !'); }
@@ -3084,7 +3125,7 @@
     if (edges.reset && !preStart && !R.finished && R.mode === 'race' && !R.spec) respawnAt(R, R.respawn);
     if (edges.reset && !preStart && R.mode === 'zones') Zones.superGo();
     if (R.mode === 'race') { updateWtf(t, frameDt); updatePuzzle(frameDt, t); }
-    updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updateCasts(frameDt); updateTornados(frameDt); updateGods(frameDt, raceTime()); updateWingsFx(frameDt, t); if (R.lvl.onFrame) { try { R.lvl.onFrame(R, frameDt, raceTime(), camera, LH); } catch (e) { console.error(e); R.lvl.onFrame = null; } }
+    updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updateCasts(frameDt); updateTornados(frameDt); updateCollapse(frameDt); updateGods(frameDt, raceTime()); updateWingsFx(frameDt, t); if (R.lvl.onFrame) { try { R.lvl.onFrame(R, frameDt, raceTime(), camera, LH); } catch (e) { console.error(e); R.lvl.onFrame = null; } }
     if (R.mode === 'race' && !preStart && (inp.jump || inp.punch)) beatAction();
     var pendJump = inp.jump, pendPunch = inp.punch;
     edges = {};
@@ -3201,7 +3242,7 @@
     R.prevPos = { x: pos.x, z: pos.z }; R.prevZ = pos.z;
     if (!R.finished && fb && (insideBox(pos, fb, 0.3) || crossedF) && t > 0) {
       R.finished = true; R.myTime = t;
-      R.finishTimes[Net.id] = t;
+      R.finishTimes[Net.id] = t; collapseStart();
       rev('finish', { id: Net.id, rank: Object.keys(R.finishTimes).length, time: t });
       Net.send({ type: 'finish', time: t });
       var place = Object.keys(R.finishTimes).length;
@@ -3210,7 +3251,7 @@
       setTimeout(function () { if (game.race === R && R.running) $('center').textContent = ''; }, 2500);
       if (Net.isHost || game.solo) hostCheckEnd();
     }
-    if (pos.y < (R.lvl.killAt ? R.lvl.killAt(pos.x, pos.z) : R.lvl.killY != null ? R.lvl.killY : -20) || !isFinite(pos.y)) {
+    if (!R.engulfed && (pos.y < (R.lvl.killAt ? R.lvl.killAt(pos.x, pos.z) : R.lvl.killY != null ? R.lvl.killY : -20) || !isFinite(pos.y))) {
       rev('fall', { id: Net.id });
       respawnAt(R, R.respawn); toast('Plouf !'); sfx('knock');
     }
@@ -3318,6 +3359,7 @@
     var cv = R.lvl && R.lvl.sandbox && window.Sandbox && Sandbox.carView && Sandbox.carView();
     if (cv) { p = cv; var dyc = Math.atan2(Math.sin(cv.yaw + Math.PI - camYaw), Math.cos(cv.yaw + Math.PI - camYaw)); if (Math.abs(cv.speed) > 1) camYaw += dyc * Math.min(1, dt * 2.5); }
     if (R.spec && R.botsInit) { var sb = Bots.list()[R.specIdx || 0]; if (sb) p = sb.rig.chestPosition(); }
+    if (R.engulfed && R.engulfT > 1.8) { var cw0 = colWatch(); if (cw0) p = cw0.chestPosition(); }
     var target = new THREE.Vector3(p.x, p.y + 0.6, p.z);
     var dist0 = camDist;
     if (R.mode === 'ring' && !isFighter(Net.id)) {
