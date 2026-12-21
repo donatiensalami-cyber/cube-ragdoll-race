@@ -3352,7 +3352,7 @@
       (function (list) { list.forEach(function (b) { b.baseSpeed = (R.rhythm ? 1.22 : 0.85) * (b.P.spd || 1); b.rig.mods.speed = b.baseSpeed; }); })(Bots.spawn(R, R.lvl.botN || (R.spec ? 4 : 3), game.test ? { seed: R.seed || 1, names: ['Claude '], colors: [0xd97757] } : { seed: R.seed || 1 })); Bots.list().forEach(function (b) { b.name = b.name + ' ' + b.P.e; R.names[b.id] = b.name; });
       toast(Bots.list().map(function (b) { return b.P.e + ' ' + esc(b.name.replace(/ \S+$/, '')) + ' : ' + b.P.label; }).join(' · '));
       if (R.spec) { R.rig.setVisible(false); specLabel(); }
-      window.__botHitBot = function (a, r2) { sfx('hit'); spawnPop(r2.chestPosition(), 0xffffff); if (Math.random() < 0.3) toast(esc(a.name) + ' distribue des patates '); };
+      window.__botHitBot = function (a, r2) { sfx('hit'); spawnPop(r2.chestPosition(), 0xffffff); };
       R.onBotFinish = function (b, t) { R.finishTimes[b.id] = t; collapseStart(); toast(esc(b.name) + ' a fini ! ' + fmt(t)); };
       window.__botHitMe = function (b, v) {
         if (!R.rig || R.finished) return;
