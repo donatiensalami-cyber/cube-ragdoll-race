@@ -496,6 +496,7 @@
       case 'meteor': if (R && R.mode === 'race') spawnMeteor(from, m); break;
       case 'pill': if (R && R.mode === 'race') spawnPill(from, m); break;
       case 'mecha': if (R && R.mode === 'race') mechaNet(R, from, m); break;
+      case 'train': if (R && R.lvl && R.lvl.netMsg) R.lvl.netMsg(R, m, LH); break;
       case 'god': if (R && R.mode === 'race') spawnGod(from, m); break;
       case 'newpartie': game.totals = {}; game.partieOver = null; break;
       case 'lvl': if (from !== Net.id) { game.levelIdx = m.i | 0; renderLobby(); } break;
@@ -823,7 +824,7 @@
       $('duelSub').textContent = isFighter(Net.id) ? 'Il t\'a cherché, règle-lui son compte !' : 'Tout le monde regarde…';
       updateDuelHud();
     }
-    if (!ring && !zones && !game.test && window.Intro && m.startAt - Net.now() > 6000) Intro.start(R, m.rhythm ? 'serum' : 'drop', ZH);
+    if (!ring && !zones && !game.test && window.Intro && !lvl.ownIntro && m.startAt - Net.now() > 6000) Intro.start(R, m.rhythm ? 'serum' : 'drop', ZH);
     if (zones) { Zones.begin(R, m, ZH); $('helpbar').textContent = 'Reste dans les cercles · Clic/F attaquer · R super · E échanger avec ton pote · Espace sauter'; }
     // controls reminder during everyone's first race
     if (!ring && !zones && !game.spec && !game.tutoShown) { game.tutoShown = true; R.tutoUntil = performance.now() + 8000; $('tuto').classList.add('on'); }
@@ -1111,7 +1112,7 @@
       if (R.engulfed && R.engulfT < 3) return;
       var tt = raceTime(), bl = Bots.list(), mine = R.finishTimes[Net.id];
       var botsDone = bl.every(function (b) { return b.finished != null; });
-      if (R.spec || R.engulfed ? !(botsDone || tt > 240) : !((mine != null && ((botsDone && !R.firstMine) || (R.col && tt - R.col.t0 > COL_DUR + 3))) || tt > 240)) return;
+      if (R.spec || R.engulfed ? !(botsDone || tt > 240) : !((mine != null && ((botsDone && !R.firstMine) || (R.col && tt - R.col.t0 > COL_DUR + 3) || (R.lvlEndT0 != null && tt - R.lvlEndT0 > 14))) || tt > 240)) return;
       R.ended = true;
       var ids = (R.spec ? [] : [Net.id]).concat(bl.map(function (b) { return b.id; }));
       var pr = {}; bl.forEach(function (b) { pr[b.id] = Bots.progress(b, R.lvl); }); pr[Net.id] = -1e9;
@@ -1123,7 +1124,7 @@
     var allDone = alive.every(function (id) { return R.finishTimes[id] != null || (R.engulfedIds && R.engulfedIds[id]) || (id === Net.id && R.engulfed); });
     var t = raceTime();
     if (R.firstFinishAt == null && Object.keys(R.finishTimes).length) R.firstFinishAt = t;
-    var timeout = R.col && t - R.col.t0 > COL_DUR + 4;
+    var timeout = R.col && t - R.col.t0 > COL_DUR + 4 || R.lvlEndT0 != null && t - R.lvlEndT0 > 15;
     if (allDone || timeout || t > 240) {
       var prog = {};
       alive.forEach(function (id) {
@@ -3331,6 +3332,7 @@
       if (R.fs.stunT > 0) { inp.moveX = inp.moveZ = 0; inp.jump = false; }
     }
     var spectator = R.mode === 'ring' && !isFighter(Net.id);
+    if (R.lvl.takeInput && !preStart && R.lvl.takeInput(R, { f: fz }, frameDt, LH)) inp = {};
     if (preStart && !spectator) inp = {};
     if (R.engulfed) inp = {};
     if (R.mode === 'ring' && R.koDone && isFighter(Net.id)) inp = {};
@@ -3467,7 +3469,7 @@
       R.finished = true; R.myTime = t;
       R.finishTimes[Net.id] = t; collapseStart();
       if (Object.keys(R.finishTimes).length === 1 && R.mode === 'race' && !R.spec && window.Mecha) R.firstMine = true;
-      if (R.firstMine) setTimeout(function () { if (game.race === R && !R.ended) mechaStart(R); }, 1200);
+      if (R.firstMine && !R.lvl.noMecha) setTimeout(function () { if (game.race === R && !R.ended) mechaStart(R); }, 1200);
       rev('finish', { id: Net.id, rank: Object.keys(R.finishTimes).length, time: t });
       Net.send({ type: 'finish', time: t });
       var place = Object.keys(R.finishTimes).length;
