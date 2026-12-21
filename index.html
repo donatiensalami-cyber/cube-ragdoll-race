@@ -7003,7 +7003,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     scen(ufo, 340, -55); S.chaos = [chase, heist, pile, blaze, spill, ufo];
     S.lifeStep = function (t, dt) {
       S.scen.forEach(function (o) { var a = o.userData.anim; if (a && near(o)) a(t); if (o.userData.vz) o.userData.z += o.userData.vz * dt; });
-      if (rTex) rTex.offset.y += S.v * dt / 6;
+      if (rTex) rTex.offset.y -= S.v * dt / 6;
       birds.forEach(function (b2) { var o = b2.userData.off; b2.position.set(o.x + Math.sin(t * 0.3 + o.ph) * 2, o.y + Math.sin(t * 1.4 + o.ph) * 0.6, o.z + Math.sin(t * 0.2) * 20); var fa = Math.sin(t * 10 + o.ph) * 0.6; b2.userData.w[0].rotation.z = fa; b2.userData.w[1].rotation.z = -fa; });
       bal.position.z -= (S.v - 3) * dt; if (bal.position.z < -300) bal.position.z += 900; bal.position.y = 38 + Math.sin(t * 0.3) * 2; };
     // canyon: high cliffs on both sides for a part of the loop
@@ -7057,7 +7057,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var garW = [-1, 1].map(function (s) { var w = new T.Group(); w.position.set(s * 0.5, 2.0, -0.3); var a = boxM([2.4, 0.12, 1.0], 0x5a5a62); a.position.x = s * 1.2; w.add(a); var b2 = boxM([1.4, 0.1, 0.8], 0x5a5a62); b2.position.set(s * 2.6, 0.2, -0.2); w.add(b2); gar.add(w); w.userData.s = s; return w; });
     var garArms = [-1, 1].map(function (s) { var a = boxM([0.22, 1.0, 0.22], stone); a.geometry.translate(0, -0.5, 0); a.position.set(s * 0.65, 2.0, 0.2); gar.add(a); return a; });
     gar.scale.setScalar(1.6); gar.traverse(function (o) { o.castShadow = true; }); k.root0.add(gar);
-    var G = { st: 'perch', t: 0, cd: 6, from: null, to: null, home: { x: 1.2, y: ROOF, z: GC.z1 - 2 } }; gar.position.set(G.home.x, G.home.y, G.home.z); gar.rotation.y = Math.PI;
+    var G = { st: 'perch', t: 0, cd: 10, imm: 0, from: null, to: null, home: { x: 1.2, y: ROOF, z: GC.z1 - 2 } }; gar.position.set(G.home.x, G.home.y, G.home.z); gar.rotation.y = Math.PI;
 
     // ---------------- per-frame ----------------
     var prevT = null, sfxT = 0, introSaid = 0;
@@ -7075,7 +7075,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       if (t < 0 && t > -4.2) { ctlArm.rotation.x = -2.4 + Math.sin(performance.now() / 90) * 0.5; if (introSaid < 1 && t > -3.2) { introSaid = 1; H.flash('LE CONTRÔLEUR : HÉ ! DESCENDEZ DE CE TOIT !'); H.sfx('buzzer'); } }
       else if (introSaid < 2 && t >= 0) { introSaid = 2; H.flash('TROP TARD, LE TRAIN PART !'); H.sfx('whistle'); }
       // --- scrolling world ---
-      var dz = S.v * dt; gTex.offset.y += dz / (1600 / 60); bTex.offset.y += dz / 2;
+      var dz = S.v * dt; gTex.offset.y -= dz / (1600 / 8); bTex.offset.y -= dz / 2;
       S.scen.forEach(function (o) { o.userData.z -= dz; if (o.userData.once) { o.position.z = o.userData.z; if (o.userData.z < -400) o.visible = false; return; } var zz = o.userData.z; if (zz < SZ0) o.userData.z += SPAN; else if (zz > SZ0 + SPAN) o.userData.z -= SPAN; o.position.z = o.userData.z; });
       S.lifeStep(Math.max(0, t) + 20, dt); S.mounts.forEach(function (m3) { m3.position.z -= dz * 0.12; if (m3.position.z < -500) m3.position.z += 1760; });
       // signal gantry: every SIG.per s it comes from far ahead and sweeps the whole train
@@ -7140,15 +7140,15 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       var g = G; g.t += dt; garW.forEach(function (w) { w.rotation.z = w.userData.s * (g.st === 'perch' ? 0.2 : 0.4 + 0.6 * Math.sin(t * 12)); });
       if (!R.rig || R.finished || S.end) { if (g.st !== 'perch') { g.st = 'perch'; gar.position.set(g.home.x, g.home.y, g.home.z); } return; }
       if (g.st === 'perch') { g.cd -= dt; gar.position.y = g.home.y + turb(t, GC.zc).y;
-        var lead = false; if (window.Bots && R.botsInit) { var second = -1e9; localRacers(R).forEach(function (o) { if (!o.me) second = Math.max(second, o.rig.position().z); }); lead = me.z - second > 45; }
-        var near = Math.abs(me.z - g.home.z) < 14 && onRoof(me);
-        if (g.cd <= 0 && t > 0 && (near || lead)) { g.st = 'swoop'; g.t = 0; g.from = gar.position.clone(); H.sfx('riser'); if (lead) H.flash('LA GARGOUILLE VIENT POUR LE PREMIER !'); } return; }
-      if (g.st === 'swoop') { var u = Math.min(1, g.t / 0.9); gar.position.set(g.from.x + (mc.x - g.from.x) * u, g.from.y + (mc.y + 1.2 - g.from.y) * u + Math.sin(u * Math.PI) * 4, g.from.z + (mc.z - g.from.z) * u); gar.lookAt(mc.x, gar.position.y, mc.z);
-        if (u >= 1) { if (Math.hypot(mc.x - gar.position.x, mc.z - gar.position.z) < 2.2) { g.st = 'carry'; g.t = 0; g.c0 = { x: mc.x, y: mc.y, z: mc.z }; H.flash('ATTRAPÉ PAR LA GARGOUILLE !'); H.sfx('buzzer'); } else { g.st = 'back'; g.t = 0; g.from = gar.position.clone(); } } return; }
-      if (g.st === 'carry') { var u2 = Math.min(1, g.t / 1.4), cx = g.c0.x + 4 * Math.sin(u2 * 3), cy = g.c0.y + 7 * Math.sin(u2 * Math.PI * 0.6), cz = g.c0.z - 26 * u2;
+        var lead = false; if (window.Bots && R.botsInit) { var second = -1e9; localRacers(R).forEach(function (o) { if (!o.me) second = Math.max(second, o.rig.position().z); }); lead = me.z - second > 80; }
+        var near = Math.abs(me.z - g.home.z) < 8 && onRoof(me) && Math.random() < 0.002;
+        if (g.cd <= 0 && t > 0 && t > g.imm && (near || lead)) { g.st = 'swoop'; g.t = 0; g.from = gar.position.clone(); g.tg = { x: mc.x, y: mc.y, z: mc.z + 3 }; H.flash('LA GARGOUILLE PLONGE : ESQUIVE !'); H.sfx('riser'); if (lead) H.flash('LA GARGOUILLE VIENT POUR LE PREMIER !'); } return; }
+      if (g.st === 'swoop') { var u = Math.min(1, g.t / 1.4), tg = g.tg; gar.position.set(g.from.x + (tg.x - g.from.x) * u, g.from.y + (tg.y + 1.2 - g.from.y) * u + Math.sin(u * Math.PI) * 4, g.from.z + (tg.z - g.from.z) * u); gar.lookAt(tg.x, gar.position.y, tg.z);
+        if (u >= 1) { if (Math.hypot(mc.x - gar.position.x, mc.z - gar.position.z) < 1.6) { g.st = 'carry'; g.t = 0; g.c0 = { x: mc.x, y: mc.y, z: mc.z }; g.imm = t + 45; H.flash('ATTRAPÉ PAR LA GARGOUILLE !'); H.sfx('buzzer'); } else { g.st = 'back'; g.t = 0; g.from = gar.position.clone(); } } return; }
+      if (g.st === 'carry') { var u2 = Math.min(1, g.t / 1.4), cx = g.c0.x + 4 * Math.sin(u2 * 3), cy = g.c0.y + 7 * Math.sin(u2 * Math.PI * 0.6), cz = g.c0.z - 8 * u2;
         gar.position.set(cx, cy + 1.6, cz); garArms.forEach(function (a) { a.rotation.x = 0.8; }); R.rig.respawn({ x: cx, y: cy - 0.2, z: cz }, Math.PI);
         if (u2 >= 1) { R.rig.applyHit(new C.Vec3(0, 6, -12), 1.6); g.st = 'back'; g.t = 0; g.from = gar.position.clone(); garArms.forEach(function (a) { a.rotation.x = 0; }); } return; }
-      if (g.st === 'back') { var u3 = Math.min(1, g.t / 1.6); gar.position.set(g.from.x + (g.home.x - g.from.x) * u3, g.from.y + (g.home.y - g.from.y) * u3 + Math.sin(u3 * Math.PI) * 5, g.from.z + (g.home.z - g.from.z) * u3); if (u3 >= 1) { g.st = 'perch'; g.cd = 7; gar.rotation.set(0, Math.PI, 0); } }
+      if (g.st === 'back') { var u3 = Math.min(1, g.t / 1.6); gar.position.set(g.from.x + (g.home.x - g.from.x) * u3, g.from.y + (g.home.y - g.from.y) * u3 + Math.sin(u3 * Math.PI) * 5, g.from.z + (g.home.z - g.from.z) * u3); if (u3 >= 1) { g.st = 'perch'; g.cd = 35; gar.rotation.set(0, Math.PI, 0); } }
     }
 
     // ---------------- the cab: the first to finish drives the train ----------------
