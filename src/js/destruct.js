@@ -3,7 +3,7 @@
 // - blast(x,y,z,r,force,o): power-ups / charges break the blocks they hit and throw the loose debris around
 // API: Destruct.attach(R) once per race, Destruct.step(dt), Destruct.collapse(f), Destruct.blast(...), Destruct.reset()
 (function () {
-  var D = null, MAX_DEBRIS = 170;
+  var D = null, MAX_DEBRIS = 70;
 
   function attach(R) {
     if (D && D.R === R) return D;
@@ -67,7 +67,7 @@
       body.velocity.set((push ? push.x : 0) + (r() - 0.5) * 2.5, (push ? push.y : 0) + r() * 1.5, (push ? push.z : 0) + (r() - 0.5) * 2.5);
       body.angularVelocity.set((r() - 0.5) * 3, (r() - 0.5) * 3, (r() - 0.5) * 3);
       D.world.addBody(body);
-      var mesh = new T.Mesh(D.geo, mat(s.color, s.tex)); mesh.scale.set(w, h, d); mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.noCamBlock = true;
+      var mesh = new T.Mesh(D.geo, mat(s.color, s.tex)); mesh.scale.set(w, h, d); mesh.castShadow = false; mesh.receiveShadow = false; mesh.userData.noCamBlock = true;
       D.scene.add(mesh);
       D.debris.push({ body: body, mesh: mesh, age: 0 });
     }
@@ -76,7 +76,9 @@
     if (!D) return;
     for (var i = D.debris.length - 1; i >= 0; i--) {
       var d = D.debris[i], b = d.body; d.age += dt;
-      if (b.position.y < -70 || d.age > 30) { killChunk(d); D.debris.splice(i, 1); continue; }
+      if (b.position.y < -70 || d.age > 14) { killChunk(d); D.debris.splice(i, 1); continue; }
+      if (d.frozen) continue;
+      var v = b.velocity; if (d.age > 2.5 && (d.age > 7 || v.x * v.x + v.y * v.y + v.z * v.z < 1.5)) { d.frozen = true; try { D.world.removeBody(b); } catch (e) { } } // settled: physics off, stays as decor
       d.mesh.position.set(b.position.x, b.position.y, b.position.z); d.mesh.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
     }
   }
@@ -89,7 +91,7 @@
       if (d - half * 0.6 > r) return; var k = force * Math.max(0.3, 1 - d / (r + half)), iv = 1 / (d || 1);
       breakSolid(s, { x: dx * iv * k, y: Math.abs(dy * iv * k) * 0.5 + k * 0.45, z: dz * iv * k }, o.chunks || 8); n++;
     });
-    D.debris.forEach(function (d) { var b = d.body, dx = b.position.x - x, dy = b.position.y - y, dz = b.position.z - z, dd = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    D.debris.forEach(function (d) { if (d.frozen) return; var b = d.body, dx = b.position.x - x, dy = b.position.y - y, dz = b.position.z - z, dd = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (dd > r * 1.3) return; var k = force * (1 - dd / (r * 1.3)), iv = 1 / (dd || 1); b.velocity.x += dx * iv * k; b.velocity.y += k * 0.6; b.velocity.z += dz * iv * k; b.angularVelocity.x += (Math.random() - 0.5) * k; b.angularVelocity.z += (Math.random() - 0.5) * k; if (b.wakeUp) b.wakeUp(); });
     return n;
   }
