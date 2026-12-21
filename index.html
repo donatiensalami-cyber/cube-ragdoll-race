@@ -15494,9 +15494,12 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     Object.keys(R.remotes).forEach(function (id) { var rm = R.remotes[id]; if (!rm || !rm.hasPose || !rm.hasPose() || R.finishTimes[id] != null || (R.engulfedIds && R.engulfedIds[id])) return; m = Math.min(m, routeProgress(rm.position())); });
     if (R.botsInit && window.Bots) Bots.list().forEach(function (b) { if (b.finished != null || b.engulfed) return; m = Math.min(m, routeProgress(b.rig.position())); });
     return m; }
-  window.__collapse = function () { collapseStart(); };
-  function collapseStart() {
+  window.__collapse = function () { collapseStart(true); };
+  function collapseStart(force) {
     var R = game.race; if (!R || R.col || R.mode !== 'race' || R.rhythm || !R.lvl || R.lvl.sandbox || R.lvl.noCollapse) return;
+    // the map self-destructs once 2 racers have crossed the line (1 if nobody else is racing)
+    var nf = Object.keys(R.finishTimes).length; if (nf && R.firstFinishT == null) R.firstFinishT = raceTime();
+    if (!force && nf < Math.min(2, 1 + others(R).length + (R.spec ? 0 : 0))) return;
     var rt = R.lvl.route || R.lvl.checkpoints; if (!rt || rt.length < 2) return;
     var g = new THREE.Group(), wall = new THREE.Mesh(new THREE.PlaneGeometry(34, 40), new THREE.MeshBasicMaterial({ color: 0x3a0606, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
     wall.position.y = 6; g.add(wall); var glow = new THREE.Mesh(new THREE.PlaneGeometry(34, 3), new THREE.MeshBasicMaterial({ color: 0xff4a1a, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })); glow.position.y = -0.5; g.add(glow);
@@ -15511,7 +15514,8 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     return { x: a.x + dx * u, y: a.y + (b.y - a.y) * u, z: a.z + dz * u, dx: dx / L, dz: dz / L }; }
   function engulfRig(rg) { if (rg.bodies) rg.bodies.forEach(function (b) { b.collisionFilterMask = 0; }); if (rg.addVel) rg.addVel(new CANNON.Vec3(0, -4, 0)); if (rg.knock) rg.knock(99); }
   function updateCollapse(dt) {
-    var R = game.race, C = R && R.col; if (!C) return; var t = raceTime(), u = Math.min(1, (t - C.t0) / COL_DUR);
+    var R = game.race; if (R && !R.col && R.firstFinishT != null && raceTime() - R.firstFinishT > 60) collapseStart(true);
+    var C = R && R.col; if (!C) return; var t = raceTime(), u = Math.min(1, (t - C.t0) / COL_DUR);
     // the front starts just behind the slowest runner, then speeds up; it rushes harder when far behind someone
     C.trT -= dt; if (C.trT <= 0) { C.trT = 0.4; C.tr = colTrail(R); }
     var base = (C.n - C.f0) / COL_DUR, gap = C.tr < 1e8 ? C.tr - C.f : 0, rush = 1 + Math.min(2.5, Math.max(0, gap / (C.n * 0.08) - 1) * 0.9);
@@ -15544,7 +15548,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       if (R.engulfed && R.engulfT < 3) return;
       var tt = raceTime(), bl = Bots.list(), mine = R.finishTimes[Net.id];
       var botsDone = bl.every(function (b) { return b.finished != null; });
-      if (R.spec || R.engulfed ? !(botsDone || tt > 240) : !((mine != null && ((botsDone && !R.firstMine) || tt - mine > COL_DUR + 3)) || tt > 240)) return;
+      if (R.spec || R.engulfed ? !(botsDone || tt > 240) : !((mine != null && ((botsDone && !R.firstMine) || (R.col && tt - R.col.t0 > COL_DUR + 3))) || tt > 240)) return;
       R.ended = true;
       var ids = (R.spec ? [] : [Net.id]).concat(bl.map(function (b) { return b.id; }));
       var pr = {}; bl.forEach(function (b) { pr[b.id] = Bots.progress(b, R.lvl); }); pr[Net.id] = -1e9;
@@ -15556,7 +15560,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var allDone = alive.every(function (id) { return R.finishTimes[id] != null || (R.engulfedIds && R.engulfedIds[id]) || (id === Net.id && R.engulfed); });
     var t = raceTime();
     if (R.firstFinishAt == null && Object.keys(R.finishTimes).length) R.firstFinishAt = t;
-    var timeout = R.firstFinishAt != null && t - R.firstFinishAt > COL_DUR + 4;
+    var timeout = R.col && t - R.col.t0 > COL_DUR + 4;
     if (allDone || timeout || t > 240) {
       var prog = {};
       alive.forEach(function (id) {
@@ -15807,7 +15811,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       title('Autres');
       btn('Pouvoir de dieu (2 power-ups)', function () { var R = R0(); if (!R) return; var ks = Object.keys(POWERS); R.power = ks[0]; R.power2 = ks[3]; updatePowerHud(); toast('Pouvoir de dieu prêt (G)'); });
       btn('Vision MDMA sur moi', function () { var R = R0(); if (R) R.highT = raceTime() + 5; });
-      btn('Effondrement de la map', function () { var R = R0(); if (R && !R.col) collapseStart(); });
+      btn('Effondrement de la map', function () { var R = R0(); if (R && !R.col) collapseStart(true); });
       document.body.appendChild(el);
     }
     window.addEventListener('keydown', function (e) { if (e.code !== 'F2') return; e.preventDefault(); if (!el) build(); var on = el.style.display === 'none'; el.style.display = on ? 'block' : 'none'; if (on && document.exitPointerLock) document.exitPointerLock(); });
