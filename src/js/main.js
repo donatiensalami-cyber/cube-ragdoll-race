@@ -780,9 +780,6 @@
     function powerCell(i) {
       var g = new THREE.Group(), c = PCOL[i % PCOL.length];
       var base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.12, 20), PC.metal); base.position.y = -0.34; g.add(base);
-      var band = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 20), PC.dark); band.position.y = -0.26; g.add(band);
-      var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.1, 20), PC.metal); cap.position.y = 0.36; g.add(cap);
-      [0, 1, 2].forEach(function (k) { var a = k / 3 * Math.PI * 2, rod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.66, 6), PC.metal); rod.position.set(Math.cos(a) * 0.3, 0.02, Math.sin(a) * 0.3); g.add(rod); });
       var dome = new THREE.Mesh(new THREE.SphereGeometry(0.29, 18, 14), PC.glass); g.add(dome);
       var core = new THREE.Mesh(new THREE.OctahedronGeometry(0.19, 0), new THREE.MeshBasicMaterial({ color: c, roughness: 0.2 })); core.scale.y = 1.5; g.add(core);
       var ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.018, 6, 32), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = Math.PI / 2; g.add(ring);

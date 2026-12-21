@@ -67,7 +67,7 @@
     function straight(len, o) { o = o || {}; frame(); wp(P.y, o.w); if (o.planks) plankFloor(0, len, P.y, o.w); else sandFloor(0, len, P.y, o.w); rails(0, len, P.y, o.w); if (o.planks) rope(0, len, P.y, o.w); if (o.pad) k.boostPad(0, o.pad, P.y, 4, 3, 11); if (!o.bare) decoBeach(0, len, P.y); sample(len, 'g', P.y, P.y, o.w); adv(len); }
     function zone(lx, lz, kind, r) { var w = k.tp(lx, lz); pts.push({ x: w[0], z: w[1], y: P.y, m: 'g', w: (r || 12) * 2 }); FX.zones.push({ x: w[0], z: w[1], y: P.y, yaw: P.yaw, kind: kind, r: r || 12 }); }
     function cp() { frame(); k.checkpoint(0, 1, P.y, W); }
-    function sign(txt, col) { k.sign(0, P.y + 4.6, 2.5, txt, { w: 4, post: false, bg: col || '#ff7a1a' }); }
+    function sign() { } // no announcement boards in front of the obstacles
 
     // ======================= 1. LA PLAGE =======================
     k.boostPad(0, 4, 0, 4, 3, 10); frame(); zone(22, 12, 'walk', 11); zone(-21, 18, 'sun', 10);
@@ -238,18 +238,17 @@
       var MAP = { mcGrass: ['planks', 0xc8945a], mcSand: ['sand', 0xf0d49a], mcWood: ['planks', 0xa8763e], mcSlime: ['stripes', 0xff5a9a], mcIce: ['corrugated', 0x6ad0ff] };
       function blk(x, top, z, tex, o) { o = o || {}; k.solid([o.w || B, o.h || B, o.d || B], [x, y + top - (o.h || B) / 2, z], MAP[tex][1], { tex: MAP[tex][0], mat: o.mat }); if (!o.nowp) wp(y + top, 2, x, z); }
       // A. escalier d'herbe
-      [[0, 1.4, 0.8], [1.6, 3.6, 1.6], [0, 5.8, 2.4], [-1.6, 8.0, 3.2]].forEach(function (q, i) { blk(q[0], q[2], q[1], i % 2 ? 'mcSand' : 'mcGrass'); });
-      // B. slime : on redescend sur un bloc de slime qui rebondit jusqu'à la plateforme haute
-      blk(0, 2.0, 11.2, 'mcSlime', { w: 2.4, d: 2.4, mat: 'bouncy' }); k.boostPad(0, 11.2, y + 2.0, 2.2, 2.2, 6, { vy: 14, color: 0x7aff6a });
+      // spaced out (a real jump each time), zigzag, climbing all the way to the high platform: always reachable
+      [[0, 0.8, 0.6], [2.3, 3.2, 1.6], [0, 5.6, 2.6], [-2.3, 8.0, 3.6], [0, 10.4, 4.6], [2.3, 12.8, 5.4]].forEach(function (q, i) { blk(q[0], q[2], q[1], i % 2 ? 'mcSand' : 'mcGrass'); });
       k.solid([4, 0.8, 4], [0, y + 6.0 - 0.4, 16.8], 0xc8945a, { tex: 'planks' }); wp(y + 6, 4, 0, 16.8);
       // C. sable qui tombe
-      for (var i = 0; i < 6; i++) { (function (i) { var lx = (i % 2 ? 0.9 : -0.9), lz = 20.4 + i * 2.1, st = { fall: 0 };
+      for (var i = 0; i < 5; i++) { (function (i) { var lx = (i % 2 ? 1.25 : -1.25), lz = 20.6 + i * 2.5, st = { fall: 0 };
         var m = k.kin([{ size: [B, B, B], color: 0xf0d49a, tex: 'sand' }], [lx, y + 6 - B / 2, lz]); m.body._ride = true;
         m.fn = LK.fPath(C, function (t) { if (st.fall && t > st.fall + 5) st.fall = 0; var dy = 0, rx = 0; if (st.fall) { if (t < st.fall) rx = Math.sin(t * 50) * 0.05; else { var e = t - st.fall; dy = -Math.min(16, 10 * e * e); } } return [lx, y + 6 - B / 2 + dy, lz, rx, 0, 0]; });
         var w = k.tp(lx, lz); FX.planks.push({ x: w[0], z: w[1], y: y + 6, st: st, r: 1.0, delay: 0.55 }); wp(y + 6, 2, lx, lz); })(i); }
       // D. pont de bois + pistons qui poussent sur le côté
-      k.solid([2.2, 0.6, 14], [0, y + 6 - 0.3, 34.6], 0xa8763e, { tex: 'planks' }); wp(y + 6, 2, 0, 29); wp(y + 6, 2, 0, 40);
-      [30, 34.6, 39.2].forEach(function (pz, i) { var side = i % 2 ? 1 : -1, ph = i * 0.9;
+      k.solid([2.2, 0.6, 9.6], [0, y + 6 - 0.3, 36.8], 0xa8763e, { tex: 'planks' }); wp(y + 6, 2, 0, 33); wp(y + 6, 2, 0, 40.6);
+      [33.5, 36.8, 40.1].forEach(function (pz, i) { var side = i % 2 ? 1 : -1, ph = i * 0.9;
         k.solid([B, B * 2, B], [side * 4.4, y + 6 + B - 0.9, pz], 0xa8763e, { tex: 'planks' });
         var m = k.kin([{ size: [2.2, 1.4, 1.6], color: 0x3ac8ff, tex: 'stripes' }, { size: [0.4, 0.4, 0.4], off: [side * 1.3, 0, 0], color: 0x8a8a8a, nobody: true }], [side * 3.0, y + 6.7, pz]);
         m.fn = LK.fPath(C, function (t) { var u = (t * 0.7 + ph) % 1.6, e = u < 0.18 ? u / 0.18 : u < 0.7 ? 1 : u < 1.1 ? 1 - (u - 0.7) / 0.4 : 0; return [side * (3.0 - e * 3.6), y + 6.7, pz, 0, 0, 0]; }); });
@@ -258,8 +257,8 @@
       var tnt = new T.Mesh(new T.CylinderGeometry(0.6, 0.6, 1.2, 14), new T.MeshLambertMaterial({ map: k.tex('stripes'), color: 0xff3a2a, emissive: 0x000000 })); var tw = k.tp(1.6, 45.4); tnt.position.set(tw[0], y + 7.4, tw[1]); k.root0.add(tnt);
       FX.tnt = { mesh: tnt, x: tw[0], z: tw[1], y: y + 7.4 };
       // F. glace glissante + bloc mouvant
-      blk(-1.4, 7.4, 49.6, 'mcIce', { mat: 'ice' }); blk(1.2, 8.0, 52.4, 'mcIce', { mat: 'ice' });
-      var mv = k.kin([{ size: [B, B, B], color: 0xff5a9a, tex: 'stripes' }], [0, y + 8.6 - B / 2, 55.4]); mv.body._ride = true; mv.fn = LK.fPath(C, function (t) { return [Math.sin(t * 1.3) * 2.4, y + 8.6 - B / 2, 55.4, 0, 0, 0]; }); wp(y + 8.6, 2, 0, 55.4);
+      blk(-1.8, 7.4, 50.3, 'mcIce', { mat: 'ice' }); blk(1.8, 8.0, 53.5, 'mcIce', { mat: 'ice' });
+      var mv = k.kin([{ size: [B, B, B], color: 0xff5a9a, tex: 'stripes' }], [0, y + 8.6 - B / 2, 56.4]); mv.body._ride = true; mv.fn = LK.fPath(C, function (t) { return [Math.sin(t * 1.3) * 2.4, y + 8.6 - B / 2, 56.4, 0, 0, 0]; }); wp(y + 8.6, 2, 0, 56.4);
       // nuages
       for (var cl = 0; cl < 16; cl++) { var cx = (hash(cl, 3) - 0.5) * 32, cz = hash(cl, 7) * 60, cy = y + 3 + hash(cl, 9) * 9; for (var q2 = 0; q2 < 3; q2++) k.addGeo('far|', blob, [cx + q2 * 1.2, cy, cz + q2 * 0.5], null, [2, 1.1, 1.6], 0xffffff); }
       var top = y + 8.6; k.solid([6, 0.6, 4], [0, top - 0.3, 59.4], 0xc8945a, { tex: 'planks' }); wp(top, 6, 0, 59.4);
@@ -300,15 +299,16 @@
     var sea = seaPlane(k, T, pts, holes);
     // power-ups: ONE box per spot, spread along the whole route (often enough to matter, never two side by side,
     // so holding two at once for a god power means carrying the first through a whole section)
-    (function () { var r = k.route, n = r.length, used = {}, side = 1, rr = k.rng, fr = [0.06, 0.16, 0.27, 0.38, 0.49, 0.6, 0.71, 0.82, 0.92];
+    (function () { var r = k.route, n = r.length, used = {}, side = 1, rr = k.rng, fr = []; for (var f0 = 0.04; f0 < 0.96; f0 += 0.045) fr.push(f0);
       // + extra crates at random spots each game (seeded: same layout for every player), never right next to another one
-      for (var tries = 0, add = 0; add < 9 && tries < 200; tries++) { var nf = 0.03 + rr() * 0.93; if (fr.every(function (q) { return Math.abs(q - nf) > 0.035; })) { fr.push(nf); add++; } }
+      for (var tries = 0, add = 0; add < 10 && tries < 300; tries++) { var nf = 0.03 + rr() * 0.93; if (fr.every(function (q) { return Math.abs(q - nf) > 0.018; })) { fr.push(nf); add++; } }
       fr.sort(function (a, b) { return a - b; });
-      fr.forEach(function (f) { for (var i = Math.floor(f * n); i < n; i++) { var q = r[i]; if (!q.wp || (q.w || 0) < 8 || used[i] || k.powerups.some(function (e) { return Math.hypot(e.x - q.x, e.z - q.z) < 12; })) continue; used[i] = 1; var cy = Math.cos(q.yaw || 0), sy = Math.sin(q.yaw || 0), o = side * (0.8 + rr() * 2.4); side = rr() < 0.7 ? -side : side;
-        k.powerups.push({ x: q.x + o * cy, y: q.y - 2 + 1.0, z: q.z - o * sy }); break; } }); })();
+      fr.forEach(function (f) { for (var i = Math.floor(f * n); i < n; i++) { var q = r[i]; if (!q.wp || (q.w || 0) < 8 || used[i] || k.powerups.some(function (e) { return Math.hypot(e.x - q.x, e.z - q.z) < 8; })) continue; used[i] = 1; var cy = Math.cos(q.yaw || 0), sy = Math.sin(q.yaw || 0), o = side * (0.8 + rr() * 2.4); side = rr() < 0.7 ? -side : side;
+        if ((q.w || 0) >= 10 && rr() < 0.45) [-3.2, 0, 3.2].forEach(function (o3) { k.powerups.push({ x: q.x + o3 * cy, y: q.y - 2 + 1.0, z: q.z - o3 * sy }); }); // a row: several players grab one at once
+        else k.powerups.push({ x: q.x + o * cy, y: q.y - 2 + 1.0, z: q.z - o * sy }); break; } }); })();
     var LIFE = beachLife(k, T, FX, TR);
     var inst = k.instance(c.spawn, fin, -3, { startGate: c.startGate, puzzleArea: c.puzzleArea });
-    inst.pickRespawn = 14; // slower respawn: a power-up is a treat, a god power stays rare
+    inst.pickRespawn = 10;
     inst.kit = k; inst.beatDeco = k.beatDeco || []; inst.funName = 'Île Tropicale';
     inst.breakables = BRK;
     inst.breakIt = function (id) { var B = BRK[id]; if (!B || B.broken) return null; var out = []; BRK.forEach(function (o) { if (o.g === B.g && !o.broken) { o.broken = true; if (o.b.world) o.b.world.remove(o.b); else if (k.ctx.world.bodies.indexOf(o.b) >= 0) k.ctx.world.remove(o.b); o.m.visible = false; if (o.m.parent) o.m.parent.remove(o.m); out.push(o); } }); return out; };
