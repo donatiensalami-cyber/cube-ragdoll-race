@@ -636,15 +636,6 @@
       if (!rig.grabbing) rig.grab = null;
 
       var ragdoll = rig.knocked > 0;
-      // pelvis: rotation-locked upright (yaw only) while on its feet, so acceleration and joints can't tip or shake it;
-      // free ragdoll when knocked/climbing, and eased back upright over ~0.3 s when getting up (no pop)
-      var lockP = !ragdoll && !rig.climb;
-      if (lockP) {
-        if (!pel._lk) { pel._lk = 1; pel._inv0 = pel.invInertia.clone(); pel.invInertia.set(0, 0, 0); pel.updateInertiaWorld(true); rig._lkW = 0; }
-        rig._lkW = Math.min(1, (rig._lkW || 0) + dt * 3.5);
-        _lq.set(pel.quaternion.x, pel.quaternion.y, pel.quaternion.z, pel.quaternion.w); _lq2.setFromAxisAngle(_YAX, rig.yaw); _lq.slerp(_lq2, rig._lkW < 1 ? 0.12 + rig._lkW * 0.3 : 1);
-        pel.quaternion.set(_lq.x, _lq.y, _lq.z, _lq.w); pel.angularVelocity.set(0, 0, 0);
-      } else if (pel._lk) { pel._lk = 0; pel.invInertia.copy(pel._inv0); pel.updateInertiaWorld(true); rig._lkW = 0; }
       for (var li = 0; li < LEGS.length; li++) bodies[LEGS[li]].collisionFilterMask = ragdoll ? MASK_FULL : MASK_LEGS_UP;
       vis.setMood(ragdoll ? 'ko' : (rig.punchT > -0.3 || rig.grabbing || rig.fightMood) ? 'fight' : 'normal');
 
@@ -830,8 +821,8 @@
       var twist = rig.grounded ? 0.32 * sinp * sprint : 0;
       var latV = rig.grounded && rig.aimYaw != null ? v.x * -Math.cos(rig.yaw) + v.z * Math.sin(rig.yaw) : 0, rollT = Math.max(-0.34, Math.min(0.34, latV * 0.055));
       rig._roll = (rig._roll || 0) + (rollT - (rig._roll || 0)) * Math.min(1, dt * 7); // side lean: strafing left tilts the body left
-      var tq = qy.mult(qY(CANNON, twist * 0.5)).mult(qZ(CANNON, rig._roll)).mult(qX(CANNON, lean)); rig._torsoQ = tq; drive(P.torso, tq, 260, 22); var tw0 = bodies[P.torso].angularVelocity; tw0.x *= 0.6; tw0.z *= 0.6;
-      drive(P.pelvis, qy, 1400, 60); var pw0 = bodies[P.pelvis].angularVelocity; pw0.x *= 0.15; pw0.z *= 0.15;
+      var tq = qy.mult(qY(CANNON, twist * 0.5)).mult(qZ(CANNON, rig._roll)).mult(qX(CANNON, lean)); rig._torsoQ = tq; drive(P.torso, tq, 200, 18);
+      drive(P.pelvis, qy, 320, 26); // floppy on purpose: the run stays ragdoll
 
       var bob = rig.grounded ? 0.12 * Math.sin(ph * 2) * sprint : 0;
       drive(P.head, qy.mult(qX(CANNON, -lean * 0.6 + bob)).mult(qZ(CANNON, 0.12 * Math.sin(ph) * sprint)), 40, 3.6);
@@ -1089,16 +1080,7 @@
         var pv = bodies[P.pelvis].position, piv = new THREE.Vector3(pv.x, pv.y + 0.15, pv.z), tmp = new THREE.Vector3();
         for (var j = 0; j < vis.meshes.length; j++) { var mm = vis.meshes[j]; tmp.copy(mm.position).sub(piv).multiplyScalar(0.8).applyQuaternion(rq).add(piv); mm.position.copy(tmp); mm.quaternion.premultiply(rq); }
       }
-      if (rig.knocked <= 0 && !(rig.rollT > 0) && !rig.climb) { // moving: pelvis + chest locked on their pose (no wobble); idle: free ragdoll sway
-        var hv0 = bodies[P.pelvis].velocity, mk = Math.min(1, Math.hypot(hv0.x, hv0.z) / 1.5);
-        var lw = rig._lkW || 0; mk *= lw;
-        if (rig._torsoQ && mk > 0) { _lq2.set(rig._torsoQ.x, rig._torsoQ.y, rig._torsoQ.z, rig._torsoQ.w); vis.meshes[P.torso].quaternion.slerp(_lq2, mk); }
-        // keep the whole upper body glued to the pelvis: torso hangs from the hip joint, head + arms follow the torso rigidly
-        var Mp = vis.meshes[P.pelvis], Mt = vis.meshes[P.torso], bt = bodies[P.torso];
-        _sv1.set(0, 0.10, 0).applyQuaternion(Mp.quaternion).add(Mp.position); _sv2.set(0, 0.25, 0).applyQuaternion(Mt.quaternion); _sv1.add(_sv2);
-        _sq1.set(bt.quaternion.x, bt.quaternion.y, bt.quaternion.z, bt.quaternion.w).conjugate(); _sq1.premultiply(Mt.quaternion);
-        UPPER.forEach(function (pi) { var b = bodies[pi], m = vis.meshes[pi]; _sv2.set(b.position.x - bt.position.x, b.position.y - bt.position.y, b.position.z - bt.position.z).applyQuaternion(_sq1); m.position.copy(_sv1).add(_sv2); _sq2.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w); m.quaternion.copy(_sq1).multiply(_sq2); });
-        Mt.position.copy(_sv1); }
+
       // parkour slide: lying back, feet first, trailing elbow on the ground (visual tilt of the whole body around the hips)
       var slw = rig.sliding && !(rig.knocked > 0) ? rig.sliding : 0; rig._slV = (rig._slV || 0) + (slw - (rig._slV || 0)) * 0.25;
       if (rig._slV > 0.02) { var fs = rig.forward(), pvs = bodies[P.pelvis].position; _sv1.set(fs.z, 0, -fs.x); _sq1.setFromAxisAngle(_sv1, -1.2 * rig._slV); _sv2.set(pvs.x, pvs.y, pvs.z);

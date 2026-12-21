@@ -677,7 +677,7 @@
   function cityHud() {
     var el = document.getElementById('cityHud'); if (!el) { el = document.createElement('div'); el.id = 'cityHud'; el.style.cssText = 'position:fixed;left:18px;bottom:18px;z-index:30;pointer-events:none;font:700 13px/1.45 Arial,sans-serif;color:#fff;background:rgba(21,23,26,.72);padding:8px 12px;border-left:4px solid #ffd23f;border-radius:4px;max-width:250px'; document.body.appendChild(el); }
     var CY = S.city, D = CY.dist, built = D.list.filter(function (b) { return b.done; }).length, site = D.list.filter(function (b) { return b.started && !b.done; })[0];
-    var h = '<b style="font:900 15px Anton,Impact,sans-serif;letter-spacing:1px">LA VILLE</b><br>Caisse : <b style="color:#ffd23f">' + Math.round(CY.treasury) + ' pièces</b><br>Bâtiments : ' + built + ' / ' + D.list.length + (site ? '<br>Chantier : ' + BNAME[site.k] + ' ' + Math.round(site.n / site.pieces.length * 100) + ' %' : D.next ? '<br>Prochain : ' + BNAME[D.next.k] + ' (' + D.next.cost + ' pièces)' : '') + (CY.res ? '<br>Nourriture : <b>' + Math.round(CY.res.food) + '</b> · Matériaux : <b>' + Math.round(CY.res.mat) + '</b> · Cristaux : <b style="color:#d08aff">' + Math.round(CY.res.crys) + '</b>' + (CY.focus ? '<br>Priorité : ' + RES_NAME[CY.focus] : '') + (CY.orbs && CY.orbs.length ? '<br>Power-ups forgés : ' + CY.orbs.length : '') : '') + '<br>Moral : <b style="color:' + (CY.happy >= 75 ? '#7dff6a' : CY.happy >= 50 ? '#fff' : CY.happy >= 25 ? '#ffb13f' : '#ff5a5a') + '">' + Math.round(CY.happy) + ' / 100 ' + (CY.happy >= 75 ? 'EUPHORIE (récolte x1.5, cadeaux)' : CY.happy >= 50 ? 'content' : CY.happy >= 25 ? 'mécontent (récolte x0.75)' : 'CRISE (grève, vols, départs)') + '</b>' + (CY.whyT > S.now ? ' <span style="opacity:.7">' + CY.lastWhy + '</span>' : '') + '<br>Maire : ' + (CY.mayor ? CY.mayor.name.split(' ')[0] : 'aucun') + (CY.wave ? '<br><b style="color:#ff5a5a">VAGUE ' + CY.wave.n + ' : ' + CY.wave.mobs.filter(function (m) { return !m.dead && !m.gone; }).length + ' monstres restants</b>' : '<br>Vague ' + ((CY.waveN || 0) + 1) + ' dans ' + Math.max(0, Math.round(CY.waveT - S.now)) + ' s') + '<br>Tours de guet : ' + (CY.towers || []).length + (CY.tw ? ' (+1 en construction)' : '') + (CY.graves.length ? '<br>Cimetière : ' + CY.graves.length : '');
+    var h = '<b style="font:900 15px Anton,Impact,sans-serif;letter-spacing:1px">LA VILLE</b><br>Caisse : <b style="color:#ffd23f">' + Math.round(CY.treasury) + ' pièces</b><br>Bâtiments : ' + built + ' / ' + D.list.length + (site ? '<br>Chantier : ' + BNAME[site.k] + ' ' + Math.round(site.n / site.pieces.length * 100) + ' %' : D.next ? '<br>Prochain : ' + BNAME[D.next.k] + ' (' + D.next.cost + ' pièces)' : '') + (CY.res ? '<br>Nourriture : <b>' + Math.round(CY.res.food) + '</b> · Matériaux : <b>' + Math.round(CY.res.mat) + '</b> · Cristaux : <b style="color:#d08aff">' + Math.round(CY.res.crys) + '</b>' + (CY.focus ? '<br>Priorité : ' + RES_NAME[CY.focus] : '') + (CY.orbs && CY.orbs.length ? '<br>Power-ups forgés : ' + CY.orbs.length : '') : '') + '<br>Moral : <b style="color:' + (CY.happy >= 75 ? '#7dff6a' : CY.happy >= 50 ? '#fff' : CY.happy >= 25 ? '#ffb13f' : '#ff5a5a') + '">' + Math.round(CY.happy) + ' / 100 ' + (CY.happy >= 75 ? 'EUPHORIE (récolte x1.5, cadeaux)' : CY.happy >= 50 ? 'content' : CY.happy >= 25 ? 'mécontent (récolte x0.75)' : 'CRISE (grève, vols, départs)') + '</b>' + (CY.whyT > S.now ? ' <span style="opacity:.7">' + CY.lastWhy + '</span>' : '') + '<br>Maire : ' + (CY.mayor ? CY.mayor.name.split(' ')[0] : 'aucun') + (CY.wave ? '<br><b style="color:#ff5a5a">VAGUE ' + CY.wave.n + ' : ' + CY.wave.mobs.filter(function (m) { return !m.dead && !m.gone; }).length + ' monstres restants</b>' : '<br>Vague ' + ((CY.waveN || 0) + 1) + ' dans ' + Math.max(0, Math.round(CY.waveT - S.now)) + ' s') + '<br>Tours de guet : ' + (CY.towers || []).length + (CY.tw ? ' (+1 en construction)' : '') + (CY.ex ? '<br>Quartier neuf : ' + CY.ex.done.length + ' / ' + EXPLOTS.length + (CY.ex.cur ? ' · chantier : ' + CY.ex.cur.st.n + ' ' + Math.round(CY.ex.cur.n / CY.ex.cur.pieces.length * 100) + ' %' : '') : '') + socHud() + (CY.graves.length ? '<br>Cimetière : ' + CY.graves.length : '');
     if (h !== el._h) { el._h = h; el.innerHTML = h; }
   }
   function distInit() {
@@ -687,6 +687,9 @@
     return D;
   }
   function jobsInit(list) { var sh = list.slice().sort(function () { return Math.random() - 0.5; }); sh.forEach(function (o, i) { o.L.money = 15 + ((Math.random() * 15) | 0); o.L.hp = 3; o.L.job = i < 2 ? { k: 'constructeur' } : i === 2 ? { k: 'chasseur', g: 'food' } : i === 3 ? { k: 'carrier', g: 'mat' } : i === 4 ? { k: 'mineur', g: 'crys' } : null; }); }
+  function socHud() { var B = S.bots || [], al = B.filter(function (o) { return !o.L.dead && !o.L.away; }), cp = al.filter(function (o) { return o.L.spouse; }).length / 2, bf = al.filter(function (o) { return o.L.bff; }).length / 2, ar = al.filter(function (o) { return o.L.weapon; }).length;
+    var top = al.slice().sort(function (a, b) { return (b.L.xp || 0) - (a.L.xp || 0); })[0], loy = al.reduce(function (a, o) { return a + (o.L.loy == null ? 0.6 : o.L.loy); }, 0) / Math.max(1, al.length);
+    return '<br>Couples : ' + cp + ' · Pactes d\'amitié : ' + bf + ' · Enfants : ' + (S.babies || []).length + '<br>Armés : ' + ar + ' / ' + al.length + ' · Loyauté : ' + Math.round(loy * 100) + ' %' + (top && top.L.xp > 6 ? '<br>Figure de la ville : ' + top.name.split(' ')[0] + ' (' + rankName(top).toLowerCase() + ')' : ''); }
   function giveJob(b, list) { var j = JOBOF[b.k]; if (!j) return; var free = list.filter(function (o) { return !o.L.job && !o.L.monster; }); if (!free.length) return; var o = rnd(free);
     o.L.job = { k: j, b: b, x: b.x - b.side * 5.6, z: b.z + (Math.random() - 0.5) * 2 }; bubble(o, 'Je suis ' + j + ' maintenant !', 3); news(o.name.split(' ')[0] + ' devient ' + j); if (j === 'maire') { S.city.mayor = o; crown(o); } }
   function crown(o) { if (o.crown) return; var T = S.T, g = new T.Group(); [[0, 0], [0.12, 0.1], [-0.12, 0.1]].forEach(function (q) { var m = new T.Mesh(new T.BoxGeometry(0.1, 0.18 + q[1], 0.1), new T.MeshBasicMaterial({ color: 0xffd23f })); m.position.set(q[0], 0.1, 0); g.add(m); }); var bnd = new T.Mesh(new T.BoxGeometry(0.4, 0.08, 0.4), new T.MeshBasicMaterial({ color: 0xffb000 })); g.add(bnd); S.scene.add(g); o.crown = g; }
@@ -810,6 +813,9 @@
   function die(o, list) {
     var W = S.city.wave; if (W) W.deaths++; o.L.dead = true; vibe(-12, 'mort'); bubble(o, rnd(['Argh... dites à ma mère que...', 'Je... ne peux plus...', 'Protégez la ville...']), 3); if (H().sfx) H().sfx('buzzer');
     setTimeout(function () { if (!S || !o.L.dead) return; o.driving = true; o.rig.setVisible(false); o.rig.respawn({ x: -76 + S.bots.indexOf(o) * 2, y: -39, z: -62 }, 0); }, 1800);
+    if (o.L.spouse) { var sp9 = o.L.spouse; sp9.L.spouse = null; sp9.L.ven = Math.max(sp9.L.ven || 0, 0.5); sp9.L.venFor = o.name.split(' ')[0]; sp9.L.loy = Math.max(0, (sp9.L.loy || 0.6) - 0.2); bubble(sp9, 'MON AMOUR !! NON !!', 3); o.L.spouse = null; }
+    if (o.L.bff) { o.L.bff.L.loy = Math.max(0, (o.L.bff.L.loy || 0.6) - 0.15); bubble(o.L.bff, 'Pas toi... pas mon meilleur ami...', 3); o.L.bff.L.bff = null; o.L.bff = null; }
+    S.bots.forEach(function (q) { if (q !== o && aff(q, o) > 0.35) q.L.loy = Math.max(0, (q.L.loy || 0.6) - 0.05); });
     (S.city.funeral0 = S.city.funeral0 || []).push(o); news(o.name.split(' ')[0] + ' est mort en défendant la ville');
     var fr = list.filter(function (q) { return q !== o && !q.L.dead; }).sort(function (a, b) { return aff(o, b) - aff(o, a); })[0]; if (fr && Math.random() < 0.7) { fr.L.ven = 0.35; fr.L.venFor = o.name.split(' ')[0]; bubble(fr, 'NOOON ! ' + fr.L.venFor + ' !!', 3); }
   }
@@ -825,7 +831,107 @@
   var NEWCOMERS = ['Léa', 'Hugo', 'Inès', 'Malik', 'Chloé', 'Yanis', 'Sarah', 'Théo', 'Nora', 'Rayan', 'Jade', 'Lucas'];
   function funeralEnd(list) { var F = S.city.funeral; S.city.funeral = null; list.forEach(function (q) { if (q.L.act === 'funeral') end(q); });
     F.who.forEach(function (o, j) { setTimeout(function () { if (!S) return; o.L.dead = false; o.L.hp = 3; o.driving = false; o.rig.respawn({ x: 0, y: 0.3, z: 4 }, 0); o.rig.setVisible(true);
-      var nn = rnd(NEWCOMERS); o.name = nn + ' ' + rnd(['Martin', 'Bernard', 'Durand', 'Petit', 'Moreau', 'Laurent', 'Garcia', 'Roux']); o.L.ven = 0; o.L.anger = 0; o.L.money = 5; bubble(o, 'Bonjour, je viens m\'installer ici.', 3); news('un nouvel habitant arrive : ' + nn); }, 30000 + j * 8000); }); }
+      var nn = rnd(NEWCOMERS); o.name = nn + ' ' + rnd(['Martin', 'Bernard', 'Durand', 'Petit', 'Moreau', 'Laurent', 'Garcia', 'Roux']); o.L.ven = 0; o.L.anger = 0; o.L.money = 5; o.L.xp = 0; o.L.kills = 0; o.L.loy = 0.6; o.L.spouse = null; o.L.bff = null; o.L.weapon = null; if (o.weapMesh && o.weapMesh.parent) o.weapMesh.parent.remove(o.weapMesh); bubble(o, 'Bonjour, je viens m\'installer ici.', 3); news('un nouvel habitant arrive : ' + nn); }, 30000 + j * 8000); }); }
+  // ======================= SOCIETY: ranks, loyalty, love, friendship, gifted children, weapons =======================
+  var RANKS = { civ: ['Habitant', 'Apprenti', 'Compagnon', 'Maître', 'Notable'], mil: ['Recrue', 'Soldat', 'Sergent', 'Capitaine', 'Commandant'] }, RANK_XP = [0, 6, 18, 40, 80];
+  function rankOf(o) { var x = o.L.xp || 0, r = 0; for (var i = 0; i < RANK_XP.length; i++) if (x >= RANK_XP[i]) r = i; return r; }
+  function rankName(o) { return RANKS[(o.L.kills || 0) >= 3 ? 'mil' : 'civ'][rankOf(o)]; }
+  function rankK(o) { return 1 + rankOf(o) * 0.15; }
+  function xp(o, n) { if (!o || !o.L) return; var r0 = rankOf(o), mil0 = (o.L.kills || 0) >= 3; o.L.xp = (o.L.xp || 0) + n; var r1 = rankOf(o);
+    if (r1 > r0) { var nm = rankName(o); bubble(o, 'Promu ' + nm + ' !', 3); news(o.name.split(' ')[0] + ' devient ' + nm.toLowerCase()); if (H().sfx) H().sfx('kaching'); var p = o.rig.headPosition(); for (var i = 0; i < 6; i++) if (H().pop) H().pop({ x: p.x, y: p.y + 0.5 + i * 0.15, z: p.z }, 0xffd23f); o.L.loy = Math.min(1, (o.L.loy || 0.6) + 0.1); } }
+  function loyName(o) { var l = o.L.loy == null ? 0.6 : o.L.loy; return l > 0.8 ? 'dévoué' : l > 0.5 ? 'loyal' : l > 0.25 ? 'hésitant' : 'rebelle'; }
+  function friendName(a, b) { var f = aff(a, b); return a.L.spouse === b ? 'en couple' : f > 0.8 ? 'meilleurs amis' : f > 0.6 ? 'amis proches' : f > 0.35 ? 'amis' : f < -0.4 ? 'ennemis' : 'connaissances'; }
+  // ---- weapons: the armory turns materials (and crystals) into gear; a gun-free medieval-ish arsenal ----
+  var WEAP = { epee: { n: 'épée', mat: 6, crys: 0, dmg: 1.5, cd: 0.6 }, lance: { n: 'lance', mat: 5, crys: 0, dmg: 1.3, cd: 0.6, reach: 2.8 }, marteau: { n: 'marteau', mat: 9, crys: 0, dmg: 2.1, cd: 1.0 },
+    arc: { n: 'arc', mat: 4, crys: 0, dmg: 1.0, cd: 1.1, range: 13 }, cristal: { n: 'épée de cristal', mat: 4, crys: 2, dmg: 2.4, cd: 0.55 } };
+  function weaponMesh(o, k) { var T = S.T, RP = window.Rig.P, arm = o.rig.meshes[RP.lArmR], g = new T.Group(), L = function (c, e) { return new T.MeshLambertMaterial({ color: c, emissive: e || 0 }); };
+    function bx(w, h, d, x, y, z, m) { var b = new T.Mesh(new T.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; }
+    if (k === 'epee' || k === 'cristal') { bx(0.04, 0.12, 0.04, 0, 0, 0, L(0x5a3a1a)); bx(0.16, 0.03, 0.05, 0, -0.07, 0, L(0x8a8a8a)); bx(0.05, 0.62, 0.02, 0, -0.4, 0, k === 'cristal' ? L(0xd08aff, 0x6a20aa) : L(0xd8dde4)); }
+    else if (k === 'lance') { bx(0.035, 1.5, 0.035, 0, -0.3, 0, L(0x7a5a3a)); var tip = new T.Mesh(new T.ConeGeometry(0.06, 0.22, 4), L(0xc8ccd2)); tip.position.y = -1.15; tip.rotation.x = Math.PI; g.add(tip); }
+    else if (k === 'marteau') { bx(0.04, 0.7, 0.04, 0, -0.3, 0, L(0x6a4a2a)); bx(0.26, 0.16, 0.16, 0, -0.65, 0, L(0x6a6e74)); }
+    else if (k === 'arc') { var bow = new T.Mesh(new T.TorusGeometry(0.42, 0.025, 4, 12, Math.PI), L(0x8a5a2a)); bow.rotation.z = Math.PI / 2; bow.position.y = -0.2; g.add(bow); bx(0.005, 0.84, 0.005, -0.0, -0.2, 0, L(0xeeeeee)); }
+    g.position.set(0, -0.15, 0.06); g.rotation.x = -1.2; arm.add(g); o.weapMesh = g; }
+  function giveWeapon(o, k) { if (o.weapMesh && o.weapMesh.parent) o.weapMesh.parent.remove(o.weapMesh); o.L.weapon = k; weaponMesh(o, k); }
+  // ---- gifted children: they grow and slowly cultivate a mini power they fire whenever they choose ----
+  var KIDPOW = { foudre: 'mini-foudre', bourrasque: 'mini-bourrasque', bouclier: 'bulle protectrice', soin: 'vague de soin' }, KIDNAMES = ['Lou', 'Noé', 'Mia', 'Tom', 'Zoé', 'Léo', 'Lina', 'Sacha', 'Nina', 'Eden'];
+  function kidInit(bb) { bb.name = rnd(KIDNAMES); bb.age = 0; bb.pow = rnd(Object.keys(KIDPOW)); bb.ch = 0; var T = S.T; bb.orb = new T.Mesh(new T.OctahedronGeometry(0.12, 0), new T.MeshBasicMaterial({ color: { foudre: 0x6ad0ff, bourrasque: 0x7dff6a, bouclier: 0x3a8aff, soin: 0xff7ad0 }[bb.pow] })); bb.g.add(bb.orb); bb.orb.position.y = 1.05;
+    news('naissance de ' + bb.name + ', enfant de ' + bb.mom.name.split(' ')[0] + ' et ' + bb.dad.name.split(' ')[0] + ' (don : ' + KIDPOW[bb.pow] + ')'); vibe(5, 'naissance'); }
+  function kidUse(bb, why) { var CY = S.city, p = bb.g.position, W = CY && CY.wave, T = S.T; bb.ch = 0; if (H().center) H().center(bb.name.toUpperCase() + ' : ' + KIDPOW[bb.pow].toUpperCase() + ' !'); if (H().sfx) H().sfx(bb.pow === 'foudre' ? 'boom' : 'wow');
+    for (var i = 0; i < 16; i++) { var a = i / 16 * TAU; if (H().pop) H().pop({ x: p.x + Math.cos(a) * 1.5, y: p.y + 0.6, z: p.z + Math.sin(a) * 1.5 }, bb.orb.material.color.getHex()); }
+    var live = W ? W.mobs.filter(function (m) { return !m.dead && !m.gone; }) : [];
+    if (bb.pow === 'foudre') { var tg = null, bd = 16; live.forEach(function (m) { var q = mobPos(m), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd) { bd = d; tg = m; } }); if (tg) { var q2 = tg.rig.chestPosition(), bolt = new T.Mesh(new T.BoxGeometry(0.15, 30, 0.15), new T.MeshBasicMaterial({ color: 0xbfe8ff })); bolt.position.set(q2.x, q2.y + 15, q2.z); S.scene.add(bolt); setTimeout(function () { if (S) S.scene.remove(bolt); }, 250); hurtMob(tg, { x: 0, z: 0 }, 5); } }
+    else if (bb.pow === 'bourrasque') live.forEach(function (m) { var q = mobPos(m), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1; if (d < 8) hurtMob(m, { x: dx / d * 2.2, z: dz / d * 2.2 }, 1); });
+    else if (bb.pow === 'bouclier') [bb.mom, bb.dad].forEach(function (pa) { if (pa.rig.mods) { pa.rig.mods.shield = true; setTimeout(function () { if (pa.rig.mods) pa.rig.mods.shield = false; }, 5000); bubble(pa, 'Merci mon trésor !', 2.5); } });
+    else S.bots.forEach(function (q) { var qp = q.rig.position(); if (Math.hypot(qp.x - p.x, qp.z - p.z) < 9 && !q.L.dead) { q.L.hp = 3; q.L.anger = Math.max(0, q.L.anger - 0.3); } });
+    news(bb.name + ' utilise son don (' + KIDPOW[bb.pow] + ')' + (why ? ' ' + why : '')); xp(bb.mom, 1); xp(bb.dad, 1); }
+  function kidStep(dt, t) { (S.babies || []).forEach(function (bb) { if (!bb.name) kidInit(bb); bb.age += dt; var sc = Math.min(1.6, 1 + bb.age / 150); bb.g.scale.setScalar(sc);
+      var hap = S.city ? S.city.happy : 50; bb.ch = Math.min(1, bb.ch + dt / (110 - hap * 0.5)); bb.orb.scale.setScalar(0.3 + bb.ch * 1.2); bb.orb.rotation.y += dt * 3; bb.orb.position.y = 1.05 + Math.sin(t * 3) * 0.06;
+      if (bb.ch >= 1) { var W = S.city && S.city.wave, p = bb.g.position, near = W && W.mobs.some(function (m) { if (m.dead || m.gone) return false; var q = mobPos(m); return Math.hypot(q.x - p.x, q.z - p.z) < 12; });
+        var hurt = [bb.mom, bb.dad].some(function (pa) { return (pa.L.hp || 3) < 2; });
+        if (near) kidUse(bb, 'pour repousser les monstres'); else if (hurt && bb.pow === 'soin') kidUse(bb, 'pour soigner ses parents'); else if (!W && Math.random() < dt * 0.01) kidUse(bb, 'pour s\'amuser'); } }); }
+  // ---- the social tick: loyalty, promotions, love, friendship rituals, donations, armory ----
+  function societyStep(list, dt, t) {
+    var CY = S.city; kidStep(dt, t); CY.sT = (CY.sT || 0) + dt; if (CY.sT < 1) return; CY.sT = 0;
+    var alive = list.filter(function (o) { return !o.L.dead && !o.L.away; });
+    alive.forEach(function (o) { var L = o.L; if (L.loy == null) L.loy = 0.55 + Math.random() * 0.2;
+      L.loy = Math.max(0, Math.min(1, L.loy + (CY.happy - 50) / 50 * 0.004 + (CY.fest ? 0.01 : 0) - (L.hunger > 0.85 ? 0.006 : 0)));
+      if (L.act === 'work' || L.act === 'chantier' || L.act === 'gather') xp(o, 0.05);
+      if (L.loy > 0.85 && L.money > 20 && Math.random() < 0.01) { var don = Math.round(L.money * 0.3); L.money -= don; CY.treasury += don; bubble(o, 'Je fais un don à la ville', 2.5); news(o.name.split(' ')[0] + ' (' + rankName(o).toLowerCase() + ') donne ' + don + ' pièces'); }
+      if (L.loy < 0.2 && CY.treasury > 20 && Math.random() < 0.006 && !hasB('police')) { var vol = Math.round(CY.treasury * 0.15); CY.treasury -= vol; L.money += vol; L.loy += 0.05; news('scandale : ' + o.name.split(' ')[0] + ' a détourné ' + vol + ' pièces'); vibe(-4, 'détournement'); list.forEach(function (q) { if (q !== o) aff(q, o, -0.2); }); } });
+    // love: a strong bond may turn into a couple; a broken one splits
+    if (Math.random() < 0.08) { var single = alive.filter(function (o) { return !o.L.spouse && !o.driving; }); for (var i = 0; i < single.length; i++) for (var j = i + 1; j < single.length; j++) { var a = single[i], b = single[j]; if (aff(a, b) > 0.55 && Math.random() < 0.15) { a.L.spouse = b; b.L.spouse = a; news(a.name.split(' ')[0] + ' et ' + b.name.split(' ')[0] + ' sont amoureux'); bubble(a, 'Je crois que je t\'aime...', 3); bubble(b, 'Moi aussi !', 3); vibe(3, 'nouveau couple'); i = j = 1e9; } } }
+    alive.forEach(function (o) { var sp = o.L.spouse; if (!sp) return; if (sp.L.dead || aff(o, sp) < 0.1) { if (!sp.L.dead) { news('rupture entre ' + o.name.split(' ')[0] + ' et ' + sp.name.split(' ')[0]); bubble(o, 'C\'est fini entre nous.', 3); o.L.anger = Math.min(1, o.L.anger + 0.3); sp.L.spouse = null; } o.L.spouse = null; return; }
+      var a0 = o.rig.position(), b0 = sp.rig.position(); if (Math.hypot(a0.x - b0.x, a0.z - b0.z) < 2.5) { aff(o, sp, 0.004); if (Math.random() < 0.15 && H().pop) H().pop({ x: (a0.x + b0.x) / 2, y: a0.y + 1.2, z: (a0.z + b0.z) / 2 }, 0xff4f8a); } });
+    // platonic friendship: best friends pledge, meet up, cover each other in fights
+    alive.forEach(function (o) { if (o.L.bff && (o.L.bff.L.dead || aff(o, o.L.bff) < 0.5)) o.L.bff = null; if (o.L.bff) return; var best = null, bv = 0.8; alive.forEach(function (q) { if (q !== o && q !== o.L.spouse && aff(o, q) > bv) { bv = aff(o, q); best = q; } });
+      if (best && !best.L.bff) { o.L.bff = best; best.L.bff = o; news(o.name.split(' ')[0] + ' et ' + best.name.split(' ')[0] + ' font un pacte d\'amitié'); bubble(o, 'Amis pour la vie ?', 3); bubble(best, 'Pour la vie !', 3); } });
+    // armory: once the city has some stock, forge weapons and hand them out (crystal blades for the best)
+    CY.armT = (CY.armT || 0) + 1; if (CY.armT > 12 && CY.res) { CY.armT = 0; var unarmed = alive.filter(function (o) { return !o.L.weapon && !o.driving && !o.L.monster; }).sort(function (a, b) { return (b.L.xp || 0) - (a.L.xp || 0); });
+      if (unarmed.length && CY.res.mat > 18) { var o2 = unarmed[0], k = CY.res.crys >= 4 && rankOf(o2) >= 2 ? 'cristal' : rnd(['epee', 'lance', 'arc', 'marteau']), W2 = WEAP[k];
+        if (CY.res.mat >= W2.mat && CY.res.crys >= W2.crys) { CY.res.mat -= W2.mat; CY.res.crys -= W2.crys; giveWeapon(o2, k); bubble(o2, 'L\'armurerie me donne un' + (k === 'epee' || k === 'cristal' || k === 'lance' ? 'e ' : ' ') + W2.n + ' !', 3); news('armurerie : ' + W2.n + ' pour ' + o2.name.split(' ')[0]); CY.armed = (CY.armed || 0) + 1; } } }
+  }
+  // ======================= THE NEW QUARTER: 18 plots, the style follows the city's wealth =======================
+  var STYLES = [
+    { k: 'bois', n: 'cabane en bois', cost: 12, mat: 10, crys: 0 }, { k: 'tole', n: 'atelier en tôle', cost: 18, mat: 14, crys: 0 },
+    { k: 'moderne', n: 'immeuble moderne', cost: 40, mat: 24, crys: 0 }, { k: 'hauss', n: 'immeuble haussmannien', cost: 60, mat: 32, crys: 0 },
+    { k: 'gothique', n: 'chapelle gothique', cost: 85, mat: 38, crys: 1 }, { k: 'futur', n: 'tour futuriste', cost: 120, mat: 44, crys: 3 }];
+  var EXPLOTS = []; [-14, -28, -42].forEach(function (z) { [-36, -24, -12, 12, 24, 36].forEach(function (x) { EXPLOTS.push({ x: x, z: z }); }); });
+  function stylePieces(k, x, z) {
+    var P = [], add = function (s, p, c, tex, o) { var q = { s: s, p: p, c: c, tex: tex }; if (o) for (var kk in o) q[kk] = o[kk]; P.push(q); };
+    function walls(w, d, y0, h, c, tex, door) { add([w, h, 0.3], [x, y0 + h / 2, z + d / 2], c, tex); add([0.3, h, d], [x - w / 2, y0 + h / 2, z], c, tex); add([0.3, h, d], [x + w / 2, y0 + h / 2, z], c, tex);
+      if (door) { var g = (w - 1.6) / 2; add([g, h, 0.3], [x - w / 2 + g / 2, y0 + h / 2, z - d / 2], c, tex); add([g, h, 0.3], [x + w / 2 - g / 2, y0 + h / 2, z - d / 2], c, tex); if (y0 + h > 2.4) add([1.6, h - 2.2, 0.3], [x, y0 + 2.2 + (h - 2.2) / 2, z - d / 2], c, tex); }
+      else add([w, h, 0.3], [x, y0 + h / 2, z - d / 2], c, tex); }
+    if (k === 'bois') { add([7, 0.3, 6], [x, 0.15, z], 0x8a6a4a, 'planks'); for (var lv = 0; lv < 4; lv++) walls(6.6, 5.6, 0.3 + lv * 0.6, 0.6, lv % 2 ? 0x9a6a3a : 0x8a5a2a, 'planks', true);
+      for (var r = 0; r < 4; r++) add([7.4 - r * 1.8, 0.4, 6.4], [x, 2.9 + r * 0.4, z], 0x6a3a1a, 'planks'); add([0.6, 1.6, 0.6], [x + 2, 3.6, z + 1.5], 0x7a7a7a, 'brick'); add([1.4, 0.8, 0.1], [x - 2, 1.7, z - 2.85], 0x9ad0ff); }
+    else if (k === 'tole') { add([8, 0.3, 7], [x, 0.15, z], 0x8a867c, 'concrete'); for (var lv2 = 0; lv2 < 2; lv2++) walls(7.6, 6.6, 0.3 + lv2 * 1.5, 1.5, lv2 ? 0x9a6a4a : 0x8a8f96, 'metal', true);
+      add([8.4, 0.2, 7.4], [x, 3.4, z], 0x6a6e74, 'metal'); add([1.6, 1.8, 1.6], [x + 2.4, 4.4, z + 2], 0x5a5e64, 'metal'); add([0.2, 1.2, 0.2], [x - 3, 4, z - 3], 0x3a3a3a); add([2.4, 1.4, 0.1], [x, 1.3, z - 3.35], 0xffb03a, null, { em: 0x663300, nob: 1 }); }
+    else if (k === 'moderne') { add([8.5, 0.3, 8.5], [x, 0.15, z], 0xd8d8d8, 'concrete');
+      for (var f = 0; f < 3; f++) { var y = 0.3 + f * 3; [[-3.9, -3.9], [3.9, -3.9], [-3.9, 3.9], [3.9, 3.9]].forEach(function (c) { add([0.5, 3, 0.5], [x + c[0], y + 1.5, z + c[1]], 0xf2f2f2, 'concrete'); });
+        add([8.2, 2.2, 0.15], [x, y + 1.4, z + 3.9], 0x6ab0e0, null, { em: 0x0a2030 }); add([0.15, 2.2, 8.2], [x - 3.9, y + 1.4, z], 0x6ab0e0, null, { em: 0x0a2030 }); add([0.15, 2.2, 8.2], [x + 3.9, y + 1.4, z], 0x6ab0e0, null, { em: 0x0a2030 }); add([8.2, 2.2, 0.15], [x, y + 1.4, z - 3.9], 0x6ab0e0, null, { em: 0x0a2030 }); add([8.6, 0.35, 8.6], [x, y + 3, z], 0xf2f2f2, 'concrete'); }
+      [[0, -4.2, 8.6, 0.1], [0, 4.2, 8.6, 0.1], [-4.2, 0, 0.1, 8.6], [4.2, 0, 0.1, 8.6]].forEach(function (q) { add([q[2], 0.9, q[3]], [x + q[0], 9.8, z + q[1]], 0x9aa0a8, 'metal'); }); add([2, 0.2, 2], [x + 2, 9.5, z + 2], 0x4ac84a, 'grass'); }
+    else if (k === 'hauss') { add([8.6, 0.4, 8.6], [x, 0.2, z], 0xc8bca0, 'concrete');
+      for (var f2 = 0; f2 < 5; f2++) { var y2 = 0.4 + f2 * 2.4; walls(8, 8, y2, 2.4, f2 === 0 ? 0xd8ccb0 : 0xe8dcc0, 'concrete', f2 === 0);
+        for (var wi = -1; wi <= 1; wi++) add([1, 1.5, 0.12], [x + wi * 2.5, y2 + 1.3, z - 4.1], 0x2a3a4a); if (f2 === 1 || f2 === 4) add([8.2, 0.12, 0.7], [x, y2 + 0.4, z - 4.4], 0x222222, 'metal'); if (f2 === 1 || f2 === 4) add([8.2, 0.7, 0.06], [x, y2 + 0.75, z - 4.75], 0x222222); add([8.3, 0.18, 8.3], [x, y2 + 2.4, z], 0xd8ccb0, 'concrete'); }
+      add([8, 1.2, 8], [x, 13.2, z], 0x4a5560, 'metal'); add([6.4, 1.2, 6.4], [x, 14.4, z], 0x4a5560, 'metal'); [-2.5, 0, 2.5].forEach(function (dx) { add([0.9, 0.9, 0.6], [x + dx, 13.4, z - 4.1], 0x4a5560, 'metal'); }); add([0.7, 1.8, 0.7], [x - 2.8, 15.6, z + 1], 0xa04a3a, 'brick'); add([0.7, 1.8, 0.7], [x + 2.8, 15.6, z + 1], 0xa04a3a, 'brick'); }
+    else if (k === 'gothique') { var st = 0x6a6a72; add([8, 0.4, 9], [x, 0.2, z], 0x5a5a62, 'concrete'); for (var g3 = 0; g3 < 3; g3++) walls(6.4, 8, 0.4 + g3 * 2.6, 2.6, st, 'concrete', g3 === 0);
+      [-1, 1].forEach(function (sd) { [-2.5, 0, 2.5].forEach(function (bz) { for (var b = 0; b < 3; b++) add([0.8 - b * 0.2, 2.4, 0.8 - b * 0.2], [x + sd * (3.6 + b * 0.0), 1.6 + b * 2.4, z + bz], 0x5a5a62, 'concrete'); }); });
+      add([2.2, 2.2, 0.2], [x, 6, z - 4.1], 0xb04ad8, null, { em: 0x4a0a6a }); add([5, 0.6, 8.4], [x, 8.4, z], 0x3a3a42, 'metal'); add([3.4, 0.6, 8.4], [x, 9, z], 0x3a3a42, 'metal'); add([1.8, 0.6, 8.4], [x, 9.6, z], 0x3a3a42, 'metal');
+      [-1, 1].forEach(function (sd) { for (var tl = 0; tl < 7; tl++) { var ww = tl < 4 ? 1.6 : 1.6 - (tl - 3) * 0.35; add([ww, 2, ww], [x + sd * 2.6, 1.4 + tl * 2, z - 3.6], tl < 4 ? 0x6a6a72 : 0x3a3a42, 'concrete'); } add([0.15, 2, 0.15], [x + sd * 2.6, 16.4, z - 3.6], 0xd8c060); }); }
+    else { var wh = 0xf0f4f8; add([9, 0.4, 9], [x, 0.2, z], 0xc8d0d8, 'metal'); for (var cs = 0; cs < 8; cs++) add([3, 2.5, 3], [x, 1.65 + cs * 2.5, z], 0xdfe6ee, 'metal');
+      for (var f3 = 0; f3 < 8; f3++) { var y3 = 0.4 + f3 * 2.4, ry = f3 * 0.22; add([7.5 - f3 * 0.35, 2.1, 7.5 - f3 * 0.35], [x, y3 + 1.05, z], wh, 'metal', { ry: ry }); add([7.7 - f3 * 0.35, 0.18, 7.7 - f3 * 0.35], [x, y3 + 2.2, z], 0x3fe0ff, null, { ry: ry, em: 0x1a8aa0 }); }
+      add([0.2, 5, 0.2], [x, 22.8, z], 0xdfe6ee, 'metal'); add([1, 0.3, 1], [x, 25.4, z], 0xff2bd6, null, { em: 0x8a0a6a }); add([6, 0.2, 0.6], [x, 12, z - 4.5], 0x3fe0ff, null, { em: 0x1a8aa0, nob: 1 }); }
+    P.sort(function (a, b) { return (a.p[1] - a.s[1] / 2) - (b.p[1] - b.s[1] / 2); }); return P;
+  }
+  function anySite() { var CY = S.city; return !!(CY && ((CY.dist && CY.dist.cur) || (CY.ex && CY.ex.cur))); }
+  function pickSite() { var CY = S.city, c = []; if (CY.dist && CY.dist.cur) c.push(CY.dist.cur); if (CY.ex && CY.ex.cur) c.push(CY.ex.cur); return c.length ? rnd(c) : null; }
+  function expandStep(list, dt, t) {
+    var CY = S.city, E = CY.ex || (CY.ex = { done: [], cur: null, next: 0, styles: {} });
+    if (!E.cur && E.next < EXPLOTS.length && (!CY.dist || CY.dist.cur || CY.dist.list.every(function (b) { return b.started; }) || CY.treasury > 50)) {
+      var best = null; STYLES.forEach(function (st) { if (CY.treasury >= st.cost && CY.res.mat >= st.mat && CY.res.crys >= st.crys) best = st; });
+      if (best && (best.k !== 'bois' || CY.treasury < 40)) { var pl = EXPLOTS[E.next++]; CY.treasury -= best.cost; CY.res.mat -= best.mat; CY.res.crys -= best.crys;
+        E.cur = { x: pl.x, z: pl.z, side: -1, pieces: stylePieces(best.k, pl.x, pl.z), n: 0, st: best, px: pl.x, pz: pl.z }; news('nouveau chantier dans le quartier neuf : ' + best.n + ' (' + best.cost + ' pièces)'); } }
+    if (E.cur && E.cur.n >= E.cur.pieces.length) { var b = E.cur; b.done = true; E.cur = null; E.done.push(b); E.styles[b.st.k] = (E.styles[b.st.k] || 0) + 1; if (H().center) H().center(b.st.n.toUpperCase() + ' TERMINÉ'); if (H().sfx) H().sfx('wow'); vibe(b.st.cost > 50 ? 6 : 3, b.st.n); CY.treasury += 0; }
+  }
   // ---------------- DEFENSES: watchtowers built with materials, archers shoot every monster in range ----------------
   var TOWERS = [[72, -25], [72, 17], [-72, -10], [-72, 34], [72, 52], [-72, -48]];
   function defenseStep(list, dt, t) {
@@ -840,8 +946,8 @@
     var W = CY.wave, T = S.T;
     CY.towers.forEach(function (tw) { tw.cd -= dt; if (!W || tw.cd > 0) return; var best = null, bd = 30; W.mobs.forEach(function (mb) { if (mb.dead || mb.gone) return; var p = mobPos(mb), d = Math.hypot(p.x - tw.x, p.z - tw.z); if (d < bd) { bd = d; best = mb; } });
       if (!best) return; tw.cd = CY.res.crys > 2 ? 1.0 : 1.5; var a = new T.Mesh(new T.BoxGeometry(0.06, 0.06, 0.8), new T.MeshBasicMaterial({ color: CY.res.crys > 2 ? 0xd08aff : 0xffe8a0 })); a.position.set(tw.x, 7.2, tw.z); S.scene.add(a); CY.arrows.push({ m: a, mb: best, u: 0, x0: tw.x, z0: tw.z, cr: CY.res.crys > 2 }); if (H().sfx && Math.random() < 0.3) H().sfx('whoosh'); });
-    CY.arrows = CY.arrows.filter(function (ar) { ar.u += dt * 2.6; var q = ar.mb.gone ? null : ar.mb.rig.chestPosition(); if (!q || ar.u >= 1) { S.scene.remove(ar.m); if (q) hurtMob(ar.mb, { x: (q.x - ar.x0) / 30, z: (q.z - ar.z0) / 30 }, ar.cr ? 1.4 : 1); return false; }
-      var u = ar.u, x = ar.x0 + (q.x - ar.x0) * u, z = ar.z0 + (q.z - ar.z0) * u, y = 7.2 + (q.y - 7.2) * u + Math.sin(u * Math.PI) * 3; ar.m.position.set(x, y, z); ar.m.lookAt(q.x, q.y, q.z); return true; });
+    CY.arrows = CY.arrows.filter(function (ar) { ar.u += dt * 2.6; var q = ar.mb.gone ? null : ar.mb.rig.chestPosition(); if (!q || ar.u >= 1) { S.scene.remove(ar.m); if (q) hurtMob(ar.mb, { x: (q.x - ar.x0) / 30, z: (q.z - ar.z0) / 30 }, ar.dmg || (ar.cr ? 1.4 : 1)); return false; }
+      var u = ar.u, x = ar.x0 + (q.x - ar.x0) * u, z = ar.z0 + (q.z - ar.z0) * u, y0a = ar.y0 != null ? ar.y0 : 7.2, y = y0a + (q.y - y0a) * u + Math.sin(u * Math.PI) * (ar.y0 != null ? 1.2 : 3); ar.m.position.set(x, y, z); ar.m.lookAt(q.x, q.y, q.z); return true; });
   }
   function becomeMonster(o, list) { o.L.monster = true; o.L.ven = 0; o.L.monT = S.now; o.L.monHits = 0; if (H().tint) H().tint(o.id, 0x8a1aff, 0.9); if (H().bulk) H().bulk(o.id, 1.5); o.rig.mods.speed = 1.25;
     bubble(o, 'LA VENGEANCE M\'A CHANGÉ... GRRRAAAH', 3.5); if (H().center) H().center(o.name.split(' ')[0].toUpperCase() + ' EST DEVENU UN MONSTRE'); if (H().sfx) { H().sfx('growl'); H().sfx('howl'); } news(o.name.split(' ')[0] + ' terrorise la ville'); vibe(-10, 'monstre en ville'); start(o, 'rampage', null, list); }
@@ -855,7 +961,7 @@
     CY.payT = (CY.payT || 0) + dt; if (CY.payT > 3) { CY.payT = 0; list.forEach(function (o) { if (o.L.job && (o.L.act === 'work' || o.L.act === 'chantier')) earn(o, 2); }); CY.treasury += 0.6; }
     list.forEach(function (o) { if (o.crown) { var hp = o.rig.headPosition ? o.rig.headPosition() : o.rig.chestPosition(); o.crown.position.set(hp.x, hp.y + 0.42, hp.z); o.crown.visible = !o.driving; } });
     // waves, funerals, revenge
-    if (!CY.wave && !CY.funeral && t > CY.waveT) startWave(list); defenseStep(list, dt, t);
+    if (!CY.wave && !CY.funeral && t > CY.waveT) startWave(list); defenseStep(list, dt, t); societyStep(list, dt, t); expandStep(list, dt, t);
     waveStep(list, dt, t, me);
     if (CY.funeral && t > CY.funeral.end) funeralEnd(list);
     list.forEach(function (o) { var L = o.L; if (L.ven && !L.monster && !L.dead) { L.ven += dt * (CY.wave ? -0.004 : 0.008); if (L.say < 0 && Math.random() < 0.3) { L.say = 6; bubble(o, rnd(['Je vengerai ' + L.venFor, 'Ils vont payer pour ' + L.venFor, 'Je ne dors plus...'])); } if (L.ven >= 1.2) becomeMonster(o, list); else if (L.ven < 0.05) { L.ven = 0; bubble(o, 'J\'ai fait mon deuil.', 2.5); } }
@@ -923,10 +1029,10 @@
       drive: S.cars.some(function (c) { return !c.driver && !c.claim && !c.free; }) ? 0.45 : 0, test: 0, fight: 0.08 + L.anger * 2,
       combo: 0,
       create: 0,
-      monument: S.city && S.city.mon && !S.city.mon.done ? 0.9 : 0, chantier: S.city && S.city.dist && S.city.dist.cur ? (L.job && L.job.k === 'constructeur' ? 8 : 0.5) * (S.city.happy < 25 ? 0.1 : 1) : 0,
+      monument: S.city && S.city.mon && !S.city.mon.done ? 0.9 : 0, chantier: anySite() ? (L.job && L.job.k === 'constructeur' ? 8 : 1.2) * (S.city.happy < 25 ? 0.1 : 1) : 0,
       gather: S.city && S.city.res ? (L.job && L.job.g ? 3 : 0.5) * (S.city.focus ? 1.6 : 1) : 0,
       work: L.job && L.job.k !== 'constructeur' && !L.job.g ? 1.2 + (L.money < 5 ? 2 : 0) : 0, shop: S.city && L.money > 6 && S.city.dist && S.city.dist.list.some(function (b) { return b.done && (b.k === 'boulangerie' || b.k === 'cafe' || b.k === 'marche'); }) ? 0.6 : 0, bus: S.city && !o.L.noBus ? 0.35 : 0,
-      invite: L.home && L.home.done ? 0.3 + L.social : 0, baby: L.home && L.home.done && !L.baby && S.babies.length < 4 ? 0.25 : 0, dispute: 0.06 + L.anger * 1.0
+      invite: L.home && L.home.done ? 0.3 + L.social : 0, baby: L.spouse && !L.spouse.L.dead && !L.baby && S.babies.length < 6 ? 0.5 : 0, dispute: 0.06 + L.anger * 1.0
     };
     if (S.lawK) for (kk in w) if (S.lawK[kk]) w[kk] *= S.lawK[kk];
     var tot = 0, kk; for (kk in w) tot += w[kk];
@@ -946,9 +1052,9 @@
     else if (act === 'war') { L.dur = 999; }
     else if (act === 'invite' || act === 'baby' || act === 'dispute') {
       var cands = list.filter(function (p) { return p !== o && !p.driving && ['fight', 'drive', 'war', 'meet', 'combo'].indexOf(p.L.act) < 0; });
-      if (act === 'dispute') cands.sort(function (a, b) { return aff(o, a) - aff(o, b); }); else cands.sort(function (a, b) { return aff(o, b) - aff(o, a); });
+      if (act === 'dispute') cands.sort(function (a, b) { return aff(o, a) - aff(o, b); }); else cands.sort(function (a, b) { return aff(o, b) - aff(o, a); }); if (act === 'baby') cands = cands.filter(function (q) { return q === L.spouse; });
       var pa = cands[0]; if (!pa || (act !== 'dispute' && aff(o, pa) < (act === 'baby' ? 0.4 : 0.05))) return start(o, 'talk', R, list);
-      var q0 = o.rig.position(), tg = act === 'dispute' ? { x: q0.x, z: q0.z } : L.home.spot, kind = act === 'invite' ? 'visit' : act;
+      var q0 = o.rig.position(), tg = act === 'dispute' || !L.home || !L.home.spot ? { x: q0.x, z: q0.z } : L.home.spot, kind = act === 'invite' ? 'visit' : act;
       bubble(o, act === 'invite' ? 'Viens voir ma maison ' + pa.name.split(' ')[0] + ' !' : act === 'baby' ? 'On fonde une famille ?' : 'Toi ! Faut qu\'on parle.', 3);
       start(o, 'meet', R, list, { kind: kind, with: pa, tgt: { x: tg.x - 0.7, z: tg.z }, lead: true });
       start(pa, 'meet', R, list, { kind: kind, with: o, tgt: { x: tg.x + 0.7, z: tg.z } });
@@ -957,7 +1063,7 @@
     else if (act === 'create') { var pl = freePlot(); if (!pl) return start(o, 'talk', R, list); pl.who = o; L.plot = pl; var kd = rnd(CREA); L.proj = { kind: kd, pieces: creation(kd, pl.x, pl.z, o.color || 0xff8a3a), n: 0 }; L.tgt = { x: pl.x, z: pl.z - 4.2 }; L.dur = 90; bubble(o, 'Je vais construire ' + CNAME[kd] + ' !', 3); }
     else if (act === 'monument') { var mn = S.city.mon; L.tgt = { x: mn.x + (Math.random() - 0.5) * 6, z: mn.z - 5 }; L.dur = 40; }
     else if (act === 'bus') { var st0 = nearestStop(o.rig.position()); L.stop = st0; L.tgt = { x: st0.x, z: st0.z }; L.dur = 70; L.ride = 1 + ((Math.random() * 2) | 0); }
-    else if (act === 'chantier') { var cb = S.city.dist.cur; L.site = cb; L.tgt = { x: cb.x - cb.side * 6, z: cb.z + (Math.random() - 0.5) * 6 }; L.dur = 45; }
+    else if (act === 'chantier') { var cb = pickSite(); if (!cb) return start(o, 'talk', R, list); L.site = cb; L.tgt = { x: cb.x - cb.side * 6, z: cb.z + (Math.random() - 0.5) * 6 }; L.dur = 45; }
     else if (act === 'work') { var J = L.job; L.tgt = { x: J.x, z: J.z }; L.dur = 25 + Math.random() * 15; if (J.k === 'policier') L.patrol = 0; }
     else if (act === 'gather') { var CYg = S.city, gk = L.job && L.job.g && Math.random() < 0.7 ? L.job.g : (CYg.focus && Math.random() < 0.7 ? CYg.focus : rnd(['food', 'mat', 'crys'])); L.gk = gk; L.dur = 80; L.tgt = gk === 'food' ? { x: -45, z: 76 } : gk === 'mat' ? { x: 42, z: 75 } : { x: 40, z: -70 };
       if (Math.random() < 0.5) bubble(o, gk === 'food' ? 'Je vais chasser' : gk === 'mat' ? 'Direction la carrière' : 'Je vais miner des cristaux', 2.5); }
@@ -1110,10 +1216,10 @@
         else if (L.ph === 1) { rig.faceYaw = ST.yaw; if (BUS.wait > 0 && BUS.at === ST) { L.ph = 2; o.driving = true; rig.setVisible(false); var hold2 = S.bots.indexOf(o); rig.respawn({ x: -70 + hold2 * 2, y: -39, z: -66 }, 0); BUS.riders.push(o); L.left = L.ride; L.from = ST; } if (L.tm > 50) end(o); }
         else if (L.ph === 2) { /* riding: the bus drops us off */ }
       } else if (act === 'chantier') {
-        var SB = L.site; if (!SB || SB.done || !S.city.dist.cur) end(o);
+        var SB = L.site; if (!SB || SB.done || SB.n >= SB.pieces.length) end(o);
         else if (L.ph === 0) { s = steer(o, L.tgt.x, L.tgt.z); inp.moveX = s.moveX; inp.moveZ = s.moveZ; if (s.d < 1) { L.ph = 1; L.tm = 0; } if (L.tm > 45) end(o); }
         else { rig.faceYaw = Math.atan2(SB.x - rig.position().x, SB.z - rig.position().z); if (((L.tm * 3) | 0) !== L.hm) { L.hm = (L.tm * 3) | 0; inp.punch = true; } if (L.say < 0) { L.say = 4 + Math.random() * 4; bubble(o, rnd(JOBLINES.constructeur)); }
-          if (L.tm > 1.8 / yieldK()) { L.tm = 0; placePiece(SB.pieces[SB.n++]); earn(o, 1); if (Math.random() < 0.08) end(o); } }
+          if (L.tm > 1.8 / (yieldK() * rankK(o))) { L.tm = 0; placePiece(SB.pieces[SB.n++]); earn(o, 1); xp(o, 0.5); if (Math.random() < 0.08) end(o); } }
       } else if (act === 'work') {
         var J = L.job;
         if (J.k === 'policier') { var fz = list.filter(function (q) { return q.L.act === 'fight' || q.L.monster; })[0];
@@ -1133,15 +1239,20 @@
             if (!nd) { if (L.tm > 10) end(o); } else { s = steer(o, nd.x, nd.z - 1.4); inp.moveX = s.moveX; inp.moveZ = s.moveZ; rig.faceYaw = Math.atan2(nd.x - mp3.x, nd.z - mp3.z);
               if (s.d < 1) { L.pcd = (L.pcd || 0) - dt; if (L.pcd <= 0) { L.pcd = 0.8; inp.punch = true; if (H().pop) H().pop({ x: nd.x, y: 1, z: nd.z }, L.gk === 'mat' ? 0x9a948a : 0xb84aff); L.hits = (L.hits || 0) + 1; if (L.hits >= 3) { L.hits = 0; nd.hp--; if (nd.hp <= 0) { nd.m.visible = false; nd.regrow = t + 45; } carryMesh(o, L.gk); L.ph = 2; } } } } }
           if (L.tm > 50) end(o); }
-        else { s = steer(o, DEPOT.x, DEPOT.z, 1); inp.moveX = s.moveX; inp.moveZ = s.moveZ; if (s.d < 1.6) { var amt = Math.max(1, Math.round((L.gk === 'food' ? 4 : L.gk === 'mat' ? 5 : 1) * yieldK())); vibe(0.3, 'récolte'); CYr.res[L.gk] += amt; earn(o, 3); dropCarry(o); if (H().pop) H().pop({ x: DEPOT.x, y: 1.5, z: DEPOT.z }, 0xffd23f); bubble(o, '+' + amt + ' ' + RES_NAME[L.gk], 2); end(o); } if (L.tm > 90) { dropCarry(o); end(o); } }
+        else { s = steer(o, DEPOT.x, DEPOT.z, 1); inp.moveX = s.moveX; inp.moveZ = s.moveZ; if (s.d < 1.6) { var amt = Math.max(1, Math.round((L.gk === 'food' ? 4 : L.gk === 'mat' ? 5 : 1) * yieldK())); vibe(0.3, 'récolte'); CYr.res[L.gk] += amt; earn(o, 3); xp(o, 1); dropCarry(o); if (H().pop) H().pop({ x: DEPOT.x, y: 1.5, z: DEPOT.z }, 0xffd23f); bubble(o, '+' + amt + ' ' + RES_NAME[L.gk], 2); end(o); } if (L.tm > 90) { dropCarry(o); end(o); } }
       } else if (act === 'shop') {
         if (L.ph === 0) { s = steer(o, L.tgt.x, L.tgt.z); inp.moveX = s.moveX; inp.moveZ = s.moveZ; if (s.d < 1) { L.ph = 1; L.tm = 0; var own = list.filter(function (q) { return q.L.job && q.L.job.b === L.shopB; })[0]; if (pay(o, 4, own || 'city')) { bubble(o, rnd(['Une baguette svp', 'Un café bien serré', 'C\'est combien ?', 'Je prends tout !']), 2.5); L.hunger = Math.max(0, L.hunger - 0.5); L.mood = Math.min(1, (L.mood || 0) + 0.2); if (own) bubble(own, 'Merci, bonne journée !', 2); } } if (L.tm > 40) end(o); }
         else if (L.tm > 4) end(o);
       } else if (act === 'defend') {
         var WV = S.city && S.city.wave; if (!WV) end(o);
         else { var mc = rig.position(), tg = null, bd = 1e9; WV.mobs.forEach(function (m) { if (m.hp <= 0 || m.gone) return; var mq0 = mobPos(m), d = Math.hypot(mq0.x - mc.x, mq0.z - mc.z); if (d < bd) { bd = d; tg = m; } });
-          if (tg) { var tq0 = mobPos(tg); s = steer(o, tq0.x, tq0.z, 1); inp.moveX = s.moveX; inp.moveZ = s.moveZ; rig.faceYaw = Math.atan2(tq0.x - mc.x, tq0.z - mc.z);
-            L.pcd = (L.pcd || 0) - dt; if (bd < 2 && L.pcd <= 0 && !(rig.knocked > 0)) { L.pcd = 0.6 + Math.random() * 0.4; inp.punch = true; hurtMob(tg, rig.forward(), (L.ven ? 1.6 : 0.8) * (WV.cw ? 1.5 : 1) * (L.pow ? 1.6 : 1)); } }
+          if (L.loy != null && L.loy < 0.2 && !L.ven) { if (L.say < 0) { L.say = 5; bubble(o, 'Débrouillez-vous sans moi !', 2); } s = steer(o, 0, 30, 1); inp.moveX = s.moveX; inp.moveZ = s.moveZ; tg = null; }
+          if (tg) { var tq0 = mobPos(tg), Wp = L.weapon ? WEAP[L.weapon] : null, reach = Wp && Wp.range ? Wp.range : Wp && Wp.reach ? Wp.reach : 2;
+            if (Wp && Wp.range && bd < 6) { s = steer(o, mc.x - (tq0.x - mc.x), mc.z - (tq0.z - mc.z), 1); } else s = steer(o, tq0.x, tq0.z, 1); if (!(Wp && Wp.range && bd < reach && bd > 6)) { inp.moveX = s.moveX; inp.moveZ = s.moveZ; } rig.faceYaw = Math.atan2(tq0.x - mc.x, tq0.z - mc.z);
+            L.pcd = (L.pcd || 0) - dt; if (bd < reach && L.pcd <= 0 && !(rig.knocked > 0)) { L.pcd = (Wp ? Wp.cd : 0.6) + Math.random() * 0.4; inp.punch = true;
+              var dmg = (L.ven ? 1.6 : 0.8) * (WV.cw ? 1.5 : 1) * (L.pow ? 1.6 : 1) * (Wp ? Wp.dmg : 1) * (1 + rankOf(o) * 0.2) * (L.loy > 0.8 ? 1.2 : 1) * (L.bff && L.bff.L.act === 'defend' && (L.bff.L.hp || 3) < 3 ? 1.3 : 1);
+              if (Wp && Wp.range) { var T9 = S.T, ar = new T9.Mesh(new T9.BoxGeometry(0.05, 0.05, 0.7), new T9.MeshBasicMaterial({ color: 0xffe8a0 })), cp9 = rig.chestPosition(); ar.position.set(cp9.x, cp9.y, cp9.z); S.scene.add(ar); S.city.arrows = S.city.arrows || []; S.city.arrows.push({ m: ar, mb: tg, u: 0, x0: cp9.x, z0: cp9.z, y0: cp9.y, cr: false, dmg: dmg }); }
+              else hurtMob(tg, rig.forward(), dmg); if (tg.hp <= 0) { L.kills = (L.kills || 0) + 1; xp(o, 3); } else xp(o, 0.3); } }
           if (L.say < 0) { L.say = 3 + Math.random() * 3; bubble(o, rnd(['Prends ça !', 'Couvre-moi !', 'Ensemble !', 'Derrière toi !', 'Pour la ville !'])); } }
       } else if (act === 'funeral') {
         var FN = S.city && S.city.funeral; if (!FN) end(o);
