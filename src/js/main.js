@@ -766,6 +766,7 @@
     // checkpoint markers (flags) + pickups
     var cpTex = makeCpTexture(), cpGeo = new THREE.PlaneGeometry(2.4, 1.3, 10, 1);
     (lvl.checkpoints || []).forEach(function (c) {
+      if (lvl.hideCp) return;
       var pole = new THREE.Mesh(new THREE.BoxGeometry(0.16, 4.6, 0.16), new THREE.MeshLambertMaterial({ color: 0xffffff }));
       var cy = Math.cos(c.yaw || 0), sy = Math.sin(c.yaw || 0);
       [-1, 1].forEach(function (s) {

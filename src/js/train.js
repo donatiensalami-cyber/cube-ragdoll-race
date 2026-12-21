@@ -20,7 +20,7 @@
     var rng = k.rng, S = { v: 0, vt: V0, started: false, end: null, endT: 0, cars: [], dyn: [], fx: [], scen: [], tilt: 0 };
 
     // ---------------- turbulence schedule (same on every client: seeded) ----------------
-    var EV = []; (function () { var t = 9; while (t < 400) { t += 14 + rng() * 10; EV.push({ t: t, dur: 1.2 + rng() * 0.6, roll: (rng() < 0.5 ? -1 : 1) * (0.04 + rng() * 0.04), bump: 0.08 + rng() * 0.1 }); } })();
+    var EV = []; (function () { var t = 9; while (t < 400) { t += 16 + rng() * 14; EV.push({ t: t, dur: 1.5 + rng() * 0.6, roll: (rng() < 0.5 ? -1 : 1) * (0.13 + rng() * 0.08), bump: 0.3 + rng() * 0.2 }); } })();
     var ZMAX = 0;
     function turb(t, zc) {
       var d = (ZMAX - zc) / 70, tt = t - d, o = { y: 0.025 * Math.sin(t * 23 + zc), r: 0.006 * Math.sin(t * 7 + zc * 0.3), x: 0, on: 0 };
@@ -109,7 +109,7 @@
     // ---------------- route, checkpoints, power-ups (roofs only) ----------------
     function wp(x, y, z, w) { k.route.push({ x: x, y: y + 2, z: z, w: w || CW, h: 4, d: w || CW, yaw: 0, wp: true }); }
     CARS.forEach(function (c) { var tp = top(c);
-      if (c.cp) k.checkpoint(0, c.z0 + 1.2, tp, CW);
+      if (c.cp) { var cb = k.tBox({ x: 0, y: tp + 2, z: c.z0 + 1.2, w: CW, h: 4, d: 2.4 }); cb.yaw = 0; k.checkpoints.push(cb); k.route.push(cb); }
       if (c.t === 'loco') { wp(0, 3.6, c.z0 + 2); return; }
       wp(0, tp, c.z0 + 1.5); if (c.stairs || c.spawn) wp(0, ROOF, c.z1 - 1); else wp(0, c.step ? 4.1 : tp, c.z1 - 1.2);
       if (c.pu && tp >= 3.5) for (var p = 0; p < c.pu; p++) k.powerups.push({ x: 0, y: tp + 1, z: c.z0 + c.L * (p + 1) / (c.pu + 1) }); });
@@ -325,8 +325,9 @@
       sigZ -= dz; if (sigZ > ZMAX + 30 && sigZ < ZMAX + 30 + dz * 1.01 + 0.01 && me && onRoof(me)) H.flash('PANNEAU ! SAUTE !');
       if (sigZ < ZMAX + 60 && sigZ > ZMAX + 60 - dz - 0.01) H.sfx('riser');
       // --- turbulence: knock riders off the roofs (local player; bots on the host) ---
-      var tb = S.turbAt(t); if (tb > 0.5 && !S.end) { sfxT -= dt; if (sfxT <= 0) { sfxT = 0.7; H.shake(0.2); var sg = Math.sin(t * 9) > 0 ? 1 : -1;
-        localRacers(R).forEach(function (o) { if (!(o.me || (o.bot && host))) return; var p = o.rig.position(); if (onRoof(p) && o.rig.grounded) o.rig.addVel(new C.Vec3(sg * (1.2 + tb * 1.2), 0.8, 0)); }); } }
+      if (!S.end && S.turbAt(t + 1) > 0.3 && S.turbAt(t + 1 - dt) <= 0.3 && S.turbAt(t) < 0.1) { H.flash('TURBULENCES ! ACCROCHE-TOI'); H.sfx('riser'); }
+      var tb = S.turbAt(t); if (tb > 0.5 && !S.end) { sfxT -= dt; if (sfxT <= 0) { sfxT = 0.45; H.shake(0.7); var sg = Math.sin(t * 9) > 0 ? 1 : -1;
+        localRacers(R).forEach(function (o) { if (!(o.me || (o.bot && host))) return; var p = o.rig.position(); if (onRoof(p) && o.rig.grounded) o.rig.addVel(new C.Vec3(sg * (3 + tb * 3), 2.6, 0)); }); } }
       // --- loose wagon: its front coupling is broken: it pitches down and sways ---
       CARS.forEach(function (c) { var e = c.extra; e.x = 0; e.y = 0; e.r = 0; e.p = 0;
         if (c.loose && !S.end) { var u = (t % 7) / 7, dip = u > 0.55 && u < 0.9 ? Math.sin((u - 0.55) / 0.35 * Math.PI) : 0; e.p = 0.09 * dip; e.y = -0.5 * dip; e.r = 0.05 * Math.sin(t * 2.3); }
@@ -407,7 +408,7 @@
       return true;
     }
     var inst = k.instance(spawn, fin, -50, {});
-    inst.kit = k; inst.ownIntro = true; inst.funName = 'Le Train'; inst.noCollapse = true; inst.noMecha = true; inst.pickRespawn = 9; inst.trainState = S;
+    inst.kit = k; inst.ownIntro = true; inst.hideCp = true; inst.funName = 'Le Train'; inst.noCollapse = true; inst.noMecha = true; inst.pickRespawn = 9; inst.trainState = S;
     inst.walkPts = CARS.map(function (c) { return { x: 0, z: c.zc, y: top(c), w: c.L, m: 'g' }; });
     // falling off: off the sides -> back to the checkpoint at once; in a gap -> as soon as you hit the ballast
     inst.killAt = function (x, zz) { if (S.end || !S.started) return -60; if (Math.abs(x) > (zz < CARS[0].z1 ? 5 : CW / 2 + 1.6)) return 1e4; return 0.8; };
