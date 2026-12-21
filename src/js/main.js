@@ -565,7 +565,7 @@
         break;
       case 'wtf': if (R && R.mode === 'race') startWtf(m.kind, m.at); break;
       case 'pick':
-        if (R && R.pickups[m.i]) { R.pickups[m.i].availableAt = m.t + PICK_RESPAWN; }
+        if (R && R.pickups[m.i]) { R.pickups[m.i].availableAt = m.t + (R.lvl.pickRespawn || PICK_RESPAWN); }
         break;
       case 'swing': // someone threw a punch: if I did too, right at the same moment, face to face -> CLASH
         if (R && R.rig && R.mode === 'race' && !R.clash && !(R.launchHoldT > 0) && R.remotes[from] && performance.now() - (R.lastSwing || -1e9) < 260 && Net.id < from) {
@@ -3279,7 +3279,7 @@
         var c = R.rig.chestPosition(), dx = c.x - pk.x, dy = c.y - pk.y, dz = c.z - pk.z;
         var pp = R.rig.position(), ex = pp.x - pk.x, ey = pp.y - pk.y, ez = pp.z - pk.z;
         if (dx * dx + dy * dy + dz * dz < 1.3 * 1.3 || ex * ex + ey * ey + ez * ez < 1.3 * 1.3) {
-          pk.availableAt = t + PICK_RESPAWN;
+          pk.availableAt = t + (R.lvl.pickRespawn || PICK_RESPAWN);
           Net.send({ type: 'pick', i: pk.i, t: t });
           // weighted: fewer shockwaves in solo (nobody to hit)
           var pool = game.solo ? ['turbo', 'turbo', 'saut', 'bouclier', 'muscle', 'muscle', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane'] : ['turbo', 'turbo', 'saut', 'muscle', 'muscle', 'bouclier', 'onde', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane'];

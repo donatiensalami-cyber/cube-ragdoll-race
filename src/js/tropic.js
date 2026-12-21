@@ -298,12 +298,14 @@
 
     var TR = terrain(k, T, pts);
     var sea = seaPlane(k, T, pts, holes);
-    // power-ups: few spots, far apart (2 per spot)
-    (function () { var r = k.route, n = r.length, used = {};
-      [0.1, 0.3, 0.5, 0.7, 0.88].forEach(function (f) { for (var i = Math.floor(f * n); i < n; i++) { var q = r[i]; if (!q.wp || (q.w || 0) < 9 || used[i]) continue; used[i] = 1; var cy = Math.cos(q.yaw || 0), sy = Math.sin(q.yaw || 0);
-        [-2.4, 2.4].forEach(function (o) { k.powerups.push({ x: q.x + o * cy, y: q.y - 2 + 1.0, z: q.z - o * sy }); }); break; } }); })();
+    // power-ups: ONE box per spot, spread along the whole route (often enough to matter, never two side by side,
+    // so holding two at once for a god power means carrying the first through a whole section)
+    (function () { var r = k.route, n = r.length, used = {}, side = 1;
+      [0.06, 0.16, 0.27, 0.38, 0.49, 0.6, 0.71, 0.82, 0.92].forEach(function (f) { for (var i = Math.floor(f * n); i < n; i++) { var q = r[i]; if (!q.wp || (q.w || 0) < 8 || used[i]) continue; used[i] = 1; var cy = Math.cos(q.yaw || 0), sy = Math.sin(q.yaw || 0), o = side * (1 + Math.random() * 1.6); side = -side;
+        k.powerups.push({ x: q.x + o * cy, y: q.y - 2 + 1.0, z: q.z - o * sy }); break; } }); })();
     var LIFE = beachLife(k, T, FX, TR);
     var inst = k.instance(c.spawn, fin, -3, { startGate: c.startGate, puzzleArea: c.puzzleArea });
+    inst.pickRespawn = 14; // slower respawn: a power-up is a treat, a god power stays rare
     inst.kit = k; inst.beatDeco = k.beatDeco || []; inst.funName = 'Île Tropicale';
     inst.breakables = BRK;
     inst.breakIt = function (id) { var B = BRK[id]; if (!B || B.broken) return null; var out = []; BRK.forEach(function (o) { if (o.g === B.g && !o.broken) { o.broken = true; if (o.b.world) o.b.world.remove(o.b); else if (k.ctx.world.bodies.indexOf(o.b) >= 0) k.ctx.world.remove(o.b); o.m.visible = false; if (o.m.parent) o.m.parent.remove(o.m); out.push(o); } }); return out; };
