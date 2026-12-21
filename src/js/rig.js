@@ -652,6 +652,7 @@
 
       // ----- facing -----
       var mx = input.moveX || 0, mz = input.moveZ || 0;
+      if (rig.freezeT > 0) { rig.freezeT -= dt; mx = 0; mz = 0; input.jump = false; v.x *= 0.5; v.z *= 0.5; if (rig.grounded) v.y = Math.min(v.y, 0); }
       var mlen = Math.sqrt(mx * mx + mz * mz);
       if (mlen > 1) { mx /= mlen; mz /= mlen; mlen = 1; }
       if (mlen > 0.1 && !rig.grab) {

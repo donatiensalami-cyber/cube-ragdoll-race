@@ -88,6 +88,21 @@ kbd{font-family:inherit;font-weight:800;font-size:12px;background:#fff;color:var
 #board div{margin-bottom:3px}
 #power{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;font-size:22px}
 #power .slot{width:60px;height:60px;border-radius:6px;background:rgba(0,0,0,.4);border:3px solid rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;font-size:32px}
+#pname{display:none}
+#keyHud{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:30;pointer-events:none;text-align:center;font:900 22px/1.25 Anton,Impact,sans-serif;color:#fff;text-shadow:2px 2px 0 #000,0 0 10px rgba(0,0,0,.6);letter-spacing:1px}
+#keyHud div{margin:4px 0;white-space:nowrap}
+#keyHud small{font:700 14px sans-serif;opacity:.85}
+#keyHud .kc{display:inline-block;min-width:34px;padding:3px 9px;margin-right:10px;border-radius:7px;background:#fff;color:#111;text-shadow:none;box-shadow:0 4px 0 #888,0 0 0 2px #111;font-size:20px;transform:translateY(-2px)}
+#keyHud .kg{color:#fff;animation:kgGlow 1s linear infinite}
+#keyHud .kg .kc{background:linear-gradient(90deg,#ff3a5a,#ffe23a,#3ae0ff,#b86aff);color:#000}
+#keyHud .ka .kc{background:#ffd23f}
+@keyframes kgGlow{0%{text-shadow:2px 2px 0 #000,0 0 14px #ff3a5a}33%{text-shadow:2px 2px 0 #000,0 0 14px #3ae0ff}66%{text-shadow:2px 2px 0 #000,0 0 14px #ffe23a}100%{text-shadow:2px 2px 0 #000,0 0 14px #ff3a5a}}
+#godWin{position:fixed;right:-320px;top:26%;width:250px;z-index:41;pointer-events:none;transition:right .35s cubic-bezier(.2,1.4,.4,1);--gc:#ffd23f}
+#godWin.on{right:18px;animation:gwOut 3.4s forwards}
+@keyframes gwOut{0%,88%{opacity:1}100%{opacity:0;transform:translateX(40px)}}
+#godWin .gwName{font:900 15px/1 Anton,Impact,sans-serif;color:#fff;letter-spacing:1px;padding:5px 10px;background:#111;border-left:5px solid var(--gc);display:inline-block;transform:skewX(-10deg);text-shadow:0 0 8px var(--gc)}
+#godWinView{width:250px;height:140px;margin-top:4px;border:2px solid var(--gc);border-radius:4px 16px 4px 16px;box-shadow:0 0 18px var(--gc),inset 0 0 22px rgba(0,0,0,.5);background:transparent}
+#godWin .gwPow{margin-top:4px;text-align:right;font:900 17px/1 Anton,Impact,sans-serif;color:#fff;text-shadow:0 0 10px var(--gc),2px 2px 0 #000;letter-spacing:2px}
 #godCut{position:fixed;left:0;right:0;top:38%;height:0;pointer-events:none;z-index:40;display:none}
 #godCut.on{display:block;animation:gcIn .95s ease-out forwards}
 #godCut.on::before{content:'';position:absolute;left:-10%;right:-10%;top:-46px;height:92px;background:linear-gradient(90deg,transparent,var(--gc) 15%,#15171a 50%,var(--gc) 85%,transparent);transform:skewY(-4deg);box-shadow:0 0 40px var(--gc)}
@@ -306,6 +321,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
   <div id="toast"></div>
   <div id="center"></div>
   <div id="active"></div>
+  <div id="keyHud"></div><div id="godWin"><div class="gwName"></div><div id="godWinView"></div><div class="gwPow"></div></div>
   <div id="godCut"></div><div id="power"><div class="slot" id="pslot"></div><div class="slot" id="pslot2"></div><span id="pname"></span><div class="slot wpn" id="wslot" style="display:none"></div><span id="wname" style="display:none"></span></div>
   <div id="helpbar"></div>
   <div id="ping"></div>

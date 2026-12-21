@@ -654,6 +654,11 @@
       case 'scratch': noise('bandpass', 600, 2800, 3, 0.12, 0.3); noise('bandpass', 2600, 500, 3, 0.12, 0.3, 0.12); break;
       case 'kaching': osc('triangle', 2093, 2093, 0.35, 0.1); osc('sine', 3136, 3136, 0.4, 0.07, 0.07); noise('highpass', 5000, 9000, 1, 0.08, 0.12); thump(300, 200, 0.06, 0.2); break;
       case 'wow': osc('sawtooth', 220, 520, 0.5, 0.05); osc('sine', 330, 780, 0.5, 0.08); rev(out, 0.5); break;
+      case 'piaf': osc('square', 1800, 2700, 0.07, 0.13); osc('square', 2700, 1500, 0.09, 0.11, 0.08); osc('sine', 2300, 3200, 0.06, 0.1, 0.19); osc('square', 1600, 2400, 0.08, 0.09, 0.27); break;
+      case 'flap': noise('bandpass', 900, 380, 1.4, 0.13, 0.3); noise('bandpass', 700, 300, 1.4, 0.1, 0.2, 0.06); break;
+      case 'howl': osc('sawtooth', 260, 560, 0.45, 0.09); osc('sawtooth', 560, 600, 0.5, 0.09, 0.42); osc('sawtooth', 600, 380, 0.6, 0.08, 0.9); osc('sine', 520, 600, 1.2, 0.1, 0.4); break;
+      case 'growl': noise('lowpass', 300, 180, 2, 0.4, 0.4); osc('sawtooth', 90, 70, 0.4, 0.12); break;
+      case 'dash': noise('highpass', 2000, 7000, 1, 0.22, 0.3); osc('sine', 700, 2600, 0.18, 0.14); osc('triangle', 2600, 4200, 0.12, 0.08, 0.1); break;
       case 'boing': osc('sine', 140, 600, 0.2, 0.25); osc('sine', 600, 300, 0.25, 0.12, 0.18); break;
       case 'riser': noise('highpass', 400, 6000, 1, 1.6, 0.12, 0, 1.4); osc('sawtooth', 110, 880, 1.6, 0.03, 0, 1.4); break;
       case 'dropstab': osc('sawtooth', 220, 220, 0.25, 0.1); osc('sawtooth', 277, 277, 0.25, 0.08); osc('sawtooth', 330, 330, 0.25, 0.08); osc('sine', 55, 40, 0.4, 0.4); rev(out, 0.6); break;
