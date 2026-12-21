@@ -11694,7 +11694,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       if (manual || p.y < (lvl.killAt ? lvl.killAt(p.x, p.z) : lvl.killY != null ? lvl.killY : -20) || !isFinite(p.y) || b.downT > 6) {
         b.downT = 0;
         if (b.fallCp !== b.lastCp) { b.fallCp = b.lastCp; b.fallN = 0; }
-        if (++b.fallN > 3) { for (var nc = b.lastCp + 1; nc < cps.length; nc++) if (!cps[nc].wp && cps[nc] !== lvl.finish) { b.lastCp = nc; b.respawn = { x: cps[nc].x, y: cps[nc].y - cps[nc].h / 2, z: cps[nc].z, yaw: cps[nc].yaw || 0 }; break; } b.fallN = 0; }
+        if (++b.fallN > 3 && false) { for (var nc = b.lastCp + 1; nc < cps.length; nc++) if (!cps[nc].wp && cps[nc] !== lvl.finish) { b.lastCp = nc; b.respawn = { x: cps[nc].x, y: cps[nc].y - cps[nc].h / 2, z: cps[nc].z, yaw: cps[nc].yaw || 0 }; break; } b.fallN = 0; }
         var wr = b.wpRes && b.wpRes.i > b.lastCp && b.fallN <= 3 ? b.wpRes : null; if (wr) { rig.respawn({ x: wr.x, y: wr.y + 0.1, z: wr.z }, wr.yaw); b.cpIdx = wr.i; b.prev = null; return; }
         rig.respawn({ x: b.respawn.x, y: b.respawn.y + 0.1, z: b.respawn.z }, b.respawn.yaw); b.cpIdx = b.lastCp; b.prev = null; return;
       }
