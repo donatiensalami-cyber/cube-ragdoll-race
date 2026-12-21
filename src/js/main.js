@@ -1302,7 +1302,7 @@
     var R = game.race, k = abilityKind(), t = raceTime(); if (!k) return false;
     if (R.rig.knocked > 0 || (R.abCd || 0) > t) return true;
     var f = R.rig.forward(), c = R.rig.chestPosition();
-    if (k === 'muscle') { if (R.charge) return true; R.charge = { t: 0, dur: 1.9, dir: { x: f.x, z: f.z }, hit: {}, air: false }; R.abCd = t + 99; sfx('boom'); sfx('growl'); R.shake = 0.5; impactFrame(false); flashNote('CHARGE !!!'); }
+    if (k === 'muscle') { if (R.charge) return true; R.charge = { t: 0, wind: 0.55, dur: 1.9, dir: { x: f.x, z: f.z }, hit: {}, air: false }; R.abCd = t + 99; sfx('growl'); sfx('riser'); flashNote('ÇA CHARGE…'); }
     else if (k === 'turbo') { R.dash = { t: 0, hit: {} }; R.abCd = t + 1.0; sfx('dash'); flashNote('DASH !'); R.rig.addVel(new CANNON.Vec3(f.x * 12, 2.5, f.z * 12)); }
     else if (k === 'loup') {
       R.abCd = t + 1.6; R.rig.addVel(new CANNON.Vec3(f.x * 9, 4.5, f.z * 9)); sfx('growl'); R.biteAnim = t + 0.4;
@@ -1381,7 +1381,10 @@
     vineReticle(R, powOn('liane'));
     if (R.sjAir && t - R.sjAir.t0 > 0.3 && rig.grounded) { var SJ = R.sjAir; R.sjAir = null; superLand(SJ.c); }
     if (R.sjAir && rig.knocked > 0) R.sjAir = null;
-    if (R.charge) { var C = R.charge; C.t += dt; var sp = Math.min(24, 13 + C.t * 9);
+    if (R.charge && R.charge.wind > 0) { var CW = R.charge; CW.wind -= dt; rig.freezeT = Math.max(rig.freezeT || 0, 0.05); R.auras[Net.id] = { k: 'charge', until: t + 0.1 };
+      var fp = rig.position(); if (Math.random() < 0.8) { var aa = Math.random() * 6.283; part({ x: fp.x + Math.sin(aa) * 1.6, y: fp.y - 0.7, z: fp.z + Math.cos(aa) * 1.6 }, 0xff3a1a, 0.35, 0.3, { x: -Math.sin(aa) * 5, y: 1.5, z: -Math.cos(aa) * 5 }, true); }
+      R.shake = Math.max(R.shake || 0, 0.15); if (CW.wind <= 0) { sfx('boom'); R.shake = 0.6; impactFrame(false); flashNote('CHARGE !!!'); spawnRing({ x: fp.x, y: fp.y - 0.85, z: fp.z }, 0xff3a1a); } }
+    else if (R.charge) { var C = R.charge; C.t += dt; var sp = Math.min(24, 13 + C.t * 9);
       // one long, heavy charge: the direction only turns slowly toward where you steer
       var ca = Math.atan2(C.dir.x, C.dir.z), ta = Math.atan2(f.x, f.z), dA = Math.atan2(Math.sin(ta - ca), Math.cos(ta - ca)); ca += Math.max(-0.8 * dt, Math.min(0.8 * dt, dA)); C.dir.x = Math.sin(ca); C.dir.z = Math.cos(ca); var cf = C.dir;
       rig.addVel(new CANNON.Vec3((cf.x * sp - v.x) * 0.55, 0, (cf.z * sp - v.z) * 0.55)); rig.yaw = ca;
@@ -1463,8 +1466,8 @@
   function routePt(u) { var R = game.race, rt = R._rt || R.lvl.route || []; var i = Math.max(0, Math.min(rt.length - 2, Math.floor(u))), f = Math.max(0, Math.min(1, u - i)), a = rt[i], b = rt[i + 1] || a; return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f - 2, z: a.z + (b.z - a.z) * f }; }
   function godHitAll(from, x, y, z, r, fn) { // fn(dx,dz,d) -> impulse; local rig + (host) bots
     var R = game.race, hit = false;
-    function tryRig(rg, isMe) { if (!rg) return; var q = rg.position(), dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz); if (d < r && Math.abs(q.y - y) < 5) { var v = fn(dx, dz, d); rg.applyHit(isMe ? v : new CANNON.Vec3(v.x, v.y, v.z), 3); hit = true; if (isMe) { impactFrame(true); R.shake = 0.9; flashNote(GODS[R._godK || 'lance'].name + ' !!'); sfx('knock'); } } }
-    if (from !== Net.id && !R.rig.mods.shield && !(R._godHitT > raceTime())) { var w0 = hit; tryRig(R.rig, true); if (hit) R._godHitT = raceTime() + 1.2; hit = hit || w0; }
+    function tryRig(rg, isMe) { if (!rg) return; var q = rg.position(), dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz); if (d < r && Math.abs(q.y - y) < 5) { var v = fn(dx, dz, d); v = { x: v.x * 1.3, y: v.y * 1.2, z: v.z * 1.3 }; rg.applyHit(isMe ? v : new CANNON.Vec3(v.x, v.y, v.z), 2.2); hit = true; if (isMe) { impactFrame(true); R.shake = 1.1; flashNote(GODS[R._godK || 'lance'].name + ' !! (revanche dans 2 s)'); sfx('knock'); R.revengeT = raceTime() + 4.7; } } }
+    if (from !== Net.id && !R.rig.mods.shield && !(R._godHitT > raceTime())) { var w0 = hit; tryRig(R.rig, true); if (hit) R._godHitT = raceTime() + 4; hit = hit || w0; }
     if ((game.solo || Net.isHost) && R.botsInit && window.Bots) Bots.list().forEach(function (b) { if (b.id !== from && !(b._godHit > raceTime())) { var was = hit; hit = false; tryRig(b.rig, false); if (hit) b._godHit = raceTime() + 1.2; hit = hit || was; } });
     return hit;
   }
@@ -1474,16 +1477,15 @@
     R.gods = R.gods || []; R._godK = m.k;
     if (!m.quiet && from !== Net.id) $('center').textContent = 'POUVOIR DE DIEU : ' + G.name; setTimeout(function () { if ($('center').textContent.indexOf('POUVOIR') === 0) $('center').textContent = ''; }, 1500);
     if (!m.quiet) { sfx('airhorn'); sfx('boom'); impactFrame(false);
-      var gf = $('godFx'); gf.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); gf.className = from === Net.id ? '' : 'other'; void gf.offsetWidth; gf.classList.add('on'); clearTimeout(gf._t); gf._t = setTimeout(function () { gf.classList.remove('on'); }, 2000);
+      var gf = $('godFx'); gf.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); gf.className = 'other'; void gf.offsetWidth; gf.classList.add('on'); clearTimeout(gf._t); gf._t = setTimeout(function () { gf.classList.remove('on'); }, 2000);
       if (from === Net.id) { R.godFov = performance.now(); }
       // world shockwave: a huge ring rolling out over the ground
       var sw = new THREE.Mesh(new THREE.RingGeometry(0.8, 2, 48), new THREE.MeshBasicMaterial({ color: G.c, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); sw.rotation.x = -Math.PI / 2; sw.position.set(m.x, m.y - 0.6, m.z); R.ctx.scene.add(sw);
       var sw0 = performance.now(); (function swa() { var k = (performance.now() - sw0) / 1100; if (k >= 1 || !game.race) { R.ctx.scene.remove(sw); sw.geometry.dispose(); return; } sw.scale.setScalar(1 + k * 16); sw.material.opacity = 0.9 * (1 - k); requestAnimationFrame(swa); })(); }
     sfx('riser'); R.shake = Math.max(R.shake || 0, m.quiet ? 0.2 : from === Net.id ? 1.1 : 0.6);
     // activation: anime cut-in band + a light pillar and spinning rings around the caster
-    if (from === Net.id) R.godCam = { t0: performance.now() };
-    else if (!m.nowin) { var gw = $('godWin'); gw.querySelector('.gwName').textContent = R.names[from] || '?'; gw.querySelector('.gwPow').textContent = G.name; gw.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); gw.classList.remove('on'); void gw.offsetWidth; gw.classList.add('on'); R.godWin = { from: from, t0: performance.now(), yaw: m.yaw }; }
-    var cut = $('godCut'); if (from !== Net.id) cut = { style: { setProperty: function () { } }, classList: { remove: function () { }, add: function () { } } }; cut.innerHTML = '<span>' + esc(R.names[from] || '') + '</span><b>' + G.name + '</b>'; cut.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); cut.classList.remove('on'); void cut.offsetWidth; cut.classList.add('on');
+    if (!m.nowin) { var gw = $('godWin'); gw.querySelector('.gwName').textContent = R.names[from] || '?'; gw.querySelector('.gwPow').textContent = G.name; gw.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); gw.classList.remove('on'); void gw.offsetWidth; gw.classList.add('on'); R.godWin = { from: from, t0: performance.now(), yaw: m.yaw }; }
+    var cut = $('godCut'); if (from !== Net.id || true) cut = { style: { setProperty: function () { } }, classList: { remove: function () { }, add: function () { } } }; cut.innerHTML = '<span>' + esc(R.names[from] || '') + '</span><b>' + G.name + '</b>'; cut.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); cut.classList.remove('on'); void cut.offsetWidth; cut.classList.add('on');
     var pil = new THREE.Mesh(new THREE.CylinderGeometry(m.quiet ? 1.2 : 2.2, m.quiet ? 1.6 : 3, m.quiet ? 40 : 90, 16, 1, true), new THREE.MeshBasicMaterial({ color: G.c, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
     pil.position.set(m.x, m.y + (m.quiet ? 19 : 44), m.z); R.ctx.scene.add(pil);
     var rgs = [0, 1, 2].map(function (i) { var r = new THREE.Mesh(new THREE.TorusGeometry(1.4 + i * 0.5, 0.08, 6, 30), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffffff : G.c, transparent: true, opacity: 0.9, depthWrite: false })); r.rotation.x = Math.PI / 2; R.ctx.scene.add(r); return r; });
@@ -1730,12 +1732,12 @@
     var on = function (k) { return a[k] != null && a[k] > t; };
     var bb = R.beatBoostT > 0 ? 1 + 0.12 * R.beatCombo : 1;
     if (R.beatPenT > 0) bb *= 0.82;
-    R.rig.mods.speed = (R.mode !== 'race' ? 1 : R.rhythm ? 1.22 : 0.85) * (on('turbo') ? 1.55 : 1) * (wtfOn('cafe') ? 1.5 : 1) * bb * (R.wingsT > 0 ? 2 : 1) * (R.rig._draftB > t ? 1.35 : 1);
+    R.rig.mods.speed = (R.mode !== 'race' ? 1 : R.rhythm ? 1.22 : 0.85) * (on('turbo') ? 1.55 : 1) * (wtfOn('cafe') ? 1.5 : 1) * bb * (R.wingsT > 0 ? 2 : 1) * (R.rig._draftB > t ? 1.35 : 1) * (R.revengeT > t && R.revengeT - t < 2.5 ? 1.3 : 1);
     R.rig.mods.jump = on('saut') ? 1 : on('loup') ? 2.5 : 1;
     if (on('loup')) R.rig.mods.speed *= 1.12;
     if (on('muscle')) R.rig.mods.speed *= 1 + 0.08 * (R.muscleLvl || 0); else R.muscleLvl = 0;
     var gr = !!godOf(R.power, R.power2); R.godReady = R.godReady || {}; R.godReady[Net.id] = gr ? 1e9 : 0; if (gr !== !!R._gr) { R._gr = gr; Net.send({ type: 'fx', godready: gr }); }
-    keyHud(R, t, on);
+    keyHud(R, t, on); if (R.rig && R.ctx) heldGear(R);
     R.rig.mods.shield = on('bouclier');
     if (!on('muscle')) R.megaHits = 0;
     R.rig.mods.muscle = on('muscle');
@@ -2619,11 +2621,24 @@
         if (n === 'torso') { var core = new THREE.Mesh(new THREE.CircleGeometry(0.08, 6), new THREE.MeshBasicMaterial({ color: 0xaaf8ff, side: THREE.DoubleSide })); core.position.set(0, 0.05, 0.17); m.add(core); m.userData.core = core; }
         game.race.ctx.scene.add(m); rg._armor.push({ m: m, src: src, n: n }); });
     }
-    var hit = rg._armZap && performance.now() < rg._armZap;
+    var hit = rg._armZap && performance.now() < rg._armZap, nowA = performance.now();
+    if (!rg._armT0) { rg._armT0 = nowA; sfx('riser'); } var hand = rg.fists ? rg.fists()[1] : rg.chestPosition();
     ARM_EDGE.opacity = 0.6 + 0.4 * Math.sin(t * 6); ARM_MAT.emissive.setHex(hit ? 0x3a9aff : 0x0a2a6a);
-    rg._armor.forEach(function (a) { a.m.visible = K > 0.05; a.m.position.copy(a.src.position); a.m.quaternion.copy(a.src.quaternion); var sc = (a.n === 'head' ? 1.14 : 1.12) * (0.6 + 0.4 * K); a.m.scale.set(sc * a.src.scale.x, sc * a.src.scale.y, sc * a.src.scale.z); if (a.m.userData.core) a.m.userData.core.scale.setScalar(1 + 0.3 * Math.sin(t * 10)); });
+    rg._armor.forEach(function (a, ai) { var u = Math.min(1, Math.max(0, (nowA - rg._armT0 - ai * 45) / 320)), e = 1 - Math.pow(1 - u, 3); if (u >= 1 && !a.done) { a.done = 1; if (rg === game.race.rig && ai === rg._armor.length - 1) { sfx('hit'); spawnRing(rg.chestPosition(), 0x6af0ff); } }
+      a.m.visible = K > 0.05 && u > 0; a.m.position.set(hand.x + (a.src.position.x - hand.x) * e, hand.y + (a.src.position.y - hand.y) * e, hand.z + (a.src.position.z - hand.z) * e); var Ka = Math.min(K, 0.3 + 0.7 * e); a.m.quaternion.copy(a.src.quaternion); var sc = (a.n === 'head' ? 1.14 : 1.12) * (0.6 + 0.4 * Ka) * (0.3 + 0.7 * e); a.m.scale.set(sc * a.src.scale.x, sc * a.src.scale.y, sc * a.src.scale.z); if (a.m.userData.core) a.m.userData.core.scale.setScalar(1 + 0.3 * Math.sin(t * 10)); });
   }
-  function dropArmor(rg) { if (rg._armor) { rg._armor.forEach(function (a) { if (a.m.parent) a.m.parent.remove(a.m); a.m.children.forEach(function (c) { if (c.isLineSegments) c.geometry.dispose(); }); }); rg._armor = null; } }
+  function heldGear(R) {
+    var rg = R.rig, has = function (k) { return R.power === k || R.power2 === k; };
+    var vine = has('liane') || powOn('liane'), orb = has('bouclier') && !powOn('bouclier');
+    if (vine && !rg._coil) { var arm = rg.meshes[Rig.P.lArmR], g = new THREE.Group(), lm = new THREE.MeshLambertMaterial({ color: 0x3aa83a }), lf = new THREE.MeshLambertMaterial({ color: 0x5ad84a });
+      for (var i = 0; i < 16; i++) { var a = i * 0.9, b = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), lm); b.position.set(Math.cos(a) * 0.1, -0.16 + i * 0.022, Math.sin(a) * 0.1); g.add(b); if (i % 4 === 2) { var lf2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.07), lf); lf2.position.set(Math.cos(a) * 0.16, b.position.y, Math.sin(a) * 0.16); lf2.rotation.y = -a; g.add(lf2); } }
+      var tail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.35, 0.05), lm); tail.position.set(0.1, -0.35, 0); tail.rotation.z = 0.4; g.add(tail); g.userData.tail = tail;
+      arm.add(g); rg._coil = g; g.scale.setScalar(0.01); g.userData.t0 = performance.now(); }
+    if (rg._coil) { if (!vine) { rg._coil.parent && rg._coil.parent.remove(rg._coil); rg._coil = null; } else { var u = Math.min(1, (performance.now() - rg._coil.userData.t0) / 400); rg._coil.scale.setScalar(u < 1 ? u * (1 + 0.4 * Math.sin(u * 9)) : 1); rg._coil.userData.tail.rotation.z = 0.4 + 0.3 * Math.sin(performance.now() / 200); } }
+    if (orb && !rg._orb) { var o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), new THREE.MeshBasicMaterial({ color: 0x6af0ff }))); o.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.19, 0), new THREE.MeshBasicMaterial({ color: 0x2a6aff, wireframe: true }))); o.add(glowSprite(0x6af0ff, 0.7)); R.ctx.scene.add(o); rg._orb = o; }
+    if (rg._orb) { if (!orb) { R.ctx.scene.remove(rg._orb); rg._orb = null; } else { var hp = rg.handsPosition ? rg.handsPosition() : rg.chestPosition(), fs = rg.fists ? rg.fists() : null, q = fs ? fs[1] : hp, tt = performance.now() / 1000; rg._orb.position.set(q.x, q.y + 0.12 + 0.04 * Math.sin(tt * 5), q.z); rg._orb.children[1].rotation.set(tt * 2, tt * 3, 0); } }
+  }
+  function dropArmor(rg) { rg._armT0 = 0; if (rg._armor) { rg._armor.forEach(function (a) { if (a.m.parent) a.m.parent.remove(a.m); a.m.children.forEach(function (c) { if (c.isLineSegments) c.geometry.dispose(); }); }); rg._armor = null; } }
   function armorZap(rg) { rg._armZap = performance.now() + 250; var c = rg.chestPosition(); spawnRing(c, 0x6af0ff); sfx('hit'); for (var i = 0; i < 10; i++) part({ x: c.x, y: c.y, z: c.z }, 0x9ff4ff, 0.2, 0.3, { x: (Math.random() - 0.5) * 10, y: (Math.random() - 0.5) * 10, z: (Math.random() - 0.5) * 10 }, true); }
   function scaleParts(rg, list, sx, sy, sz) { list.forEach(function (n) { var m = rg.meshes[Rig.P[n]]; if (m) m.scale.set(sx, sy, sz); }); }
   function resetXf(rg) { if (rg._xf === 'loup' && rg.setBulk) rg.setBulk(0); dropCostume(rg); dropArmor(rg); tintRig(rg, 0, 0); rg.meshes.forEach(function (m) { m.scale.set(1, 1, 1); }); if (rg._halo) { rg._halo.parent && rg._halo.parent.remove(rg._halo); rg._halo = null; } rg._xf = null; }
@@ -2887,7 +2902,7 @@
   }
   var TEST_ACTIONS = {
     turbo: function () { giveSelf('turbo'); }, saut: function () { giveSelf('saut'); }, muscle: function () { giveSelf('muscle'); }, bouclier: function () { giveSelf('bouclier'); },
-    onde: function () { var R = game.race; R.power = 'onde'; usePower(); }, guerre: function () { if (window.Sandbox) Sandbox.war(); }, loup: function () { giveSelf('loup'); }, oiseau: function () { giveSelf('oiseau'); }, liane: function () { giveSelf('liane'); }, ailes: function () { grantWings(12); },
+    onde: function () { var R = game.race; R.power = 'onde'; usePower(); }, guerre: function () { if (window.Sandbox) Sandbox.war(); }, ville: function () { if (window.Sandbox) Sandbox.city(); }, loup: function () { giveSelf('loup'); }, oiseau: function () { giveSelf('oiseau'); }, liane: function () { giveSelf('liane'); }, ailes: function () { grantWings(12); },
     meteorite: function () { window.__meteorSelf(); }, meteormode: function () { window.__clashLose(); },
     lune: function () { forceWtf('lune'); }, tetes: function () { forceWtf('tetes'); }, poulets: function () { forceWtf('poulets'); }, vent: function () { forceWtf('vent'); }, cafe: function () { forceWtf('cafe'); },
     ralenti: function () { game.timeScale = game.timeScale === 0.35 ? 1 : 0.35; flashNote(game.timeScale < 1 ? 'Ralenti ON' : 'Ralenti OFF'); },

@@ -97,12 +97,12 @@ kbd{font-family:inherit;font-weight:800;font-size:12px;background:#fff;color:var
 #keyHud .kg .kc{background:linear-gradient(90deg,#ff3a5a,#ffe23a,#3ae0ff,#b86aff);color:#000}
 #keyHud .ka .kc{background:#ffd23f}
 @keyframes kgGlow{0%{text-shadow:2px 2px 0 #000,0 0 14px #ff3a5a}33%{text-shadow:2px 2px 0 #000,0 0 14px #3ae0ff}66%{text-shadow:2px 2px 0 #000,0 0 14px #ffe23a}100%{text-shadow:2px 2px 0 #000,0 0 14px #ff3a5a}}
-#godWin{position:fixed;right:-320px;top:26%;width:250px;z-index:41;pointer-events:none;transition:right .35s cubic-bezier(.2,1.4,.4,1);--gc:#ffd23f}
-#godWin.on{right:18px;animation:gwOut 3.4s forwards}
+#godWin{position:fixed;left:-320px;top:108px;width:250px;z-index:41;pointer-events:none;transition:left .35s cubic-bezier(.2,1.4,.4,1);--gc:#ffd23f}
+#godWin.on{left:18px;animation:gwOut 3.4s forwards}
 @keyframes gwOut{0%,88%{opacity:1}100%{opacity:0;transform:translateX(40px)}}
 #godWin .gwName{font:900 15px/1 Anton,Impact,sans-serif;color:#fff;letter-spacing:1px;padding:5px 10px;background:#111;border-left:5px solid var(--gc);display:inline-block;transform:skewX(-10deg);text-shadow:0 0 8px var(--gc)}
 #godWinView{width:250px;height:140px;margin-top:4px;border:2px solid var(--gc);border-radius:4px 16px 4px 16px;box-shadow:0 0 18px var(--gc),inset 0 0 22px rgba(0,0,0,.5);background:transparent}
-#godWin .gwPow{margin-top:4px;text-align:right;font:900 17px/1 Anton,Impact,sans-serif;color:#fff;text-shadow:0 0 10px var(--gc),2px 2px 0 #000;letter-spacing:2px}
+#godWin .gwPow{margin-top:4px;text-align:left;font:900 17px/1 Anton,Impact,sans-serif;color:#fff;text-shadow:0 0 10px var(--gc),2px 2px 0 #000;letter-spacing:2px}
 #keyHud .ka{font-size:15px;opacity:.8}
 #keyHud .ka .kc{font-size:13px;min-width:0;padding:2px 6px;box-shadow:0 2px 0 #888,0 0 0 1px #111}
 #keyHud .kg{font-size:34px;margin:8px 0}
@@ -252,7 +252,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
 <div id="testPanel"><b>TEST</b> <small>(Échap pour la souris)</small>
 <div class="tg">POWER-UPS</div><button data-test="turbo">Turbo</button><button data-test="saut">Super saut</button><button data-test="muscle">Hyper musclé</button><button data-test="bouclier">Armure</button><button data-test="onde">Onde de choc</button><button data-test="ailes">Ailes</button>
 <div class="tg">POUVOIRS DE DIEU</div><button data-test="god_lance">Lance de foudre</button><button data-test="god_roche">Lames de roche</button><button data-test="god_vent">Bourrasque divine</button><button data-test="god_poing">Giga poing</button><button data-test="god_meute">Meute fantôme</button><button data-test="god_nuee">Nuée de perroquets</button><button data-test="god_jungle">Jungle divine</button><button data-test="god_comete">Comète humaine</button><button data-test="god_bot">Un PNJ lance un pouvoir</button>
-<div class="tg">VILLAGE</div><button data-test="guerre">Déclencher la GUERRE</button><button data-test="loup">Loup-garou</button><button data-test="oiseau">Oiseau</button><button data-test="liane">Liane</button>
+<div class="tg">VILLAGE</div><button data-test="guerre">Déclencher la GUERRE</button><button data-test="ville">Passer en mode VILLE</button><button data-test="loup">Loup-garou</button><button data-test="oiseau">Oiseau</button><button data-test="liane">Liane</button>
 <div class="tg">CHAOS</div><button data-test="meteorite">Météorite sur moi</button><button data-test="meteormode">Mode météore (clash perdu)</button><button data-test="claude">Claude : action !</button>
 <div class="tg">ÉVÈNEMENTS</div><button data-test="lune">Gravité lunaire</button><button data-test="tetes">Grosses têtes</button><button data-test="poulets">Pluie de poulets</button><button data-test="vent">Tempête</button><button data-test="cafe">4 cafés</button>
 <div class="tg">OBJETS</div><button data-test="caisse">Lâcher une caisse</button><button data-test="ballon">Lâcher un ballon</button><button data-test="tonneau">Lâcher un tonneau</button><button data-test="boule">Lâcher une boule</button><button data-test="resetobj">Remettre les objets</button>
