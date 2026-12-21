@@ -6501,7 +6501,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       function floorAt(x, y, z) { ray.reset(); world.raycastClosest(new C.Vec3(x, y + 2.5, z), new C.Vec3(x, y - 1.2, z), { collisionFilterMask: 1, skipBackfaces: true }, ray); return ray.hasHit && ray.body && ray.body.type === C.Body.STATIC && !ray.body._terrain ? ray.hitPointWorld.y : null; }
       for (var i = 0; i < pts.length; i++) { var p = pts[i]; if (p.zone) continue;
         if (prev) { var st = Math.hypot(p.x - prev.x, p.z - prev.z); if (st < 6) run += st; else run = next; } var pv = prev; prev = p;
-        if (p.m !== 'g' || run < next || !pv) continue; run = 0; next = 14 + rr() * 8; if (rr() < 0.1) continue;
+        if (p.m !== 'g' || run < next || !pv) continue; run = 0; next = 22 + rr() * 10; if (rr() < 0.1) continue;
         var dx = p.x - pv.x, dz = p.z - pv.z, dl = Math.hypot(dx, dz) || 1, sx = dz / dl, sz = -dx / dl, w = Math.min(p.w || 6, 16);
         (w >= 9 ? [-3, 0, 3] : w >= 4.5 ? [-1.4, 1.4] : [0]).forEach(function (o) { var x = p.x + sx * o, z = p.z + sz * o, fy = floorAt(x, p.y, z); if (fy != null) k.powerups.push({ x: x, y: fy + 1.0, z: z }); });
       }
