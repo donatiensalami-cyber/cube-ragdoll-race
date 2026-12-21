@@ -6217,7 +6217,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       hemiSky: 0xeaf6ff, hemiGround: 0xf2d8a0, hemiI: 0.5, sun: 0xfff2dc, sunI: 0.85, sunDir: [-0.4, 0.8, -0.45] });
     var c = new Course(k, { floor: { tex: 'planks', tint: PLANK }, base: { tex: 'sand', tint: 0xffffff, bottom: -3 }, fence: 'wood', truss: 0x8a5a2a, killY: -3 });
     c.x = 0; c.top = 0; c.startPen({ tex: 'planks', tint: PLANK, wallTex: 'planks', wallTint: 0xb07a40 });
-    var P = { x: 0, z: c.z, yaw: 0, y: 0, d: 0 }, pts = [], waterKill = [], tubeRects = [], holes = [], FX = { zones: [], crabs: [], waves: [], geysers: [], planks: [], clams: [], currents: [], fish: [], tsu: null, spin: [] };
+    var P = { x: 0, z: c.z, yaw: 0, y: 0, d: 0 }, pts = [], waterKill = [], tubeRects = [], tubeIn = [], holes = [], FX = { zones: [], crabs: [], waves: [], geysers: [], planks: [], clams: [], currents: [], fish: [], tsu: null, spin: [] };
     for (var pz = -16; pz < c.z; pz += 2) pts.push({ x: 0, z: pz, y: 0, m: 'g', w: 16 });
 
     // ---------- helpers (local frame: +z forward) ----------
@@ -6412,7 +6412,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       for (var fs = 0; fs < 7; fs++) { var grp = new T.Group(), fc = cols[fs % cols.length]; for (var f2 = 0; f2 < 6; f2++) { var fish = new T.Mesh(new T.ConeGeometry(0.22, 0.8, 6), new T.MeshLambertMaterial({ color: fc, emissive: fc, emissiveIntensity: 0.2 })); fish.rotation.z = -Math.PI / 2; fish.position.set(f2 * 0.5 % 1.5, (f2 % 3) * 0.4, (f2 / 3 | 0) * 0.6); grp.add(fish); }
         var cz2 = Lr + 4 + fs * 9, ctr = k.tp((fs % 2 ? 1 : -1) * (R + 4), cz2); k.root0.add(grp); FX.fish.push({ g: grp, cx: ctr[0], cz: ctr[1], y: D + 2 + (fs % 3), r: 3 + (fs % 2) * 2, sp: 0.5 + fs * 0.07 }); }
       for (var ls = 0; ls < 8; ls++) { var sh2 = new T.Mesh(new T.PlaneGeometry(2.5, 14), new T.MeshBasicMaterial({ color: 0xc8f8ff, transparent: true, opacity: 0.12, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending })); var lp = k.tp((ls % 2 ? 1 : -1) * (R + 2 + ls), Lr + 4 + ls * 7.5); sh2.position.set(lp[0], D + 4, lp[1]); sh2.rotation.set(0, P.yaw + ls, 0.3); sh2.userData.noCamBlock = true; k.root0.add(sh2); }
-      tubeRects.push(rect(-(TW / 2 + 3), TW / 2 + 3, -2, LL + 2));
+      tubeRects.push(rect(-(TW / 2 + 3), TW / 2 + 3, -2, LL + 2)); tubeIn.push({ A: A, x0: -(TW / 2 + 0.4), x1: TW / 2 + 0.4, z0: -2, z1: LL + 2 });
       wp(D, TW, 0, Lr + 8); wp(D, TW, 0, Lr + 26); wp(D, TW, 0, Lr + Lt - 4);
       adv(LL); P.y = y0;
     })();
@@ -6513,10 +6513,10 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     inst.breakables = BRK;
     inst.breakIt = function (id) { var B = BRK[id]; if (!B || B.broken) return null; var out = []; BRK.forEach(function (o) { if (o.g === B.g && !o.broken) { o.broken = true; if (o.b.world) o.b.world.remove(o.b); else if (k.ctx.world.bodies.indexOf(o.b) >= 0) k.ctx.world.remove(o.b); o.m.visible = false; if (o.m.parent) o.m.parent.remove(o.m); out.push(o); } }); return out; };
     function inR(L, x, z) { for (var i = 0; i < L.length; i++) { var r = L[i]; if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return true; } return false; }
-    inst.killAt = function (x, z) { if (inR(tubeRects, x, z)) return -16; if (inR(waterKill, x, z)) return -1.6;
+    inst.killAt = function (x, z) { for (var ti = 0; ti < tubeIn.length; ti++) { var tr = tubeIn[ti], lm0 = toL(tr.A, x, z); if (lm0[0] > tr.x0 && lm0[0] < tr.x1 && lm0[1] > tr.z0 && lm0[1] < tr.z1) return -16; } if (inR(tubeRects, x, z)) return SEA_Y + 0.2; if (inR(waterKill, x, z)) return -1.6;
       // no shortcuts: wander more than 8 m past the edge of the course and you go back to your checkpoint
       var off = 1e9; for (var i = 0; i < pts.length; i++) { var q = pts[i], d = Math.hypot(q.x - x, q.z - z) - q.w / 2; if (d < off) { off = d; if (off < 8) break; } }
-      if (off > 8) return 1e4; return SEA_Y - 0.6; };
+      if (off > 8) return 1e4; return SEA_Y + 0.2; };
     var fogSave = null;
     inst.onFrame = function (R, dt, t, cam, H) { frameFx(R, dt, t, cam, H); LIFE(dt, t, R); };
 
@@ -14434,115 +14434,6 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
 })();
 
 </script>
-<script>/* js/bat.js */
-// Hell bat transformation model: big head, long articulated arms (shoulder, elbow, wrist, clawed thumb,
-// four two-segment fingers), membranes stretched between the bones and rebuilt every frame, small clawed hind legs.
-// BatModel.create(THREE) -> { root, update(dt, t, flapK) }
-(function () {
-  function create(T) {
-    var fur = new T.MeshStandardMaterial({ color: 0x2a1e1e, roughness: 1, metalness: 0 });
-    var fur2 = new T.MeshStandardMaterial({ color: 0x3a2826, roughness: 1, metalness: 0 });
-    var bone = new T.MeshStandardMaterial({ color: 0x1c1416, roughness: 0.8 });
-    var jointM = new T.MeshStandardMaterial({ color: 0x241a1a, roughness: 0.9 });
-    var claw = new T.MeshStandardMaterial({ color: 0xd8d0c0, roughness: 0.4 });
-    var memM = new T.MeshStandardMaterial({ color: 0x8a1a12, emissive: 0x2a0402, roughness: 0.75, side: T.DoubleSide, transparent: true, opacity: 0.93 });
-    var eyeM = new T.MeshBasicMaterial({ color: 0xff2a10 });
-    var mouthM = new T.MeshStandardMaterial({ color: 0x4a0a0a, roughness: 1 });
-    var root = new T.Group(), body = new T.Group(); root.add(body);
-    function box(p, s, pos, m, rot) { var o = new T.Mesh(new T.BoxGeometry(s[0], s[1], s[2]), m); o.position.set(pos[0], pos[1], pos[2]); if (rot) o.rotation.set(rot[0], rot[1], rot[2]); o.castShadow = true; p.add(o); return o; }
-    function sph(p, r, pos, m) { var o = new T.Mesh(new T.SphereGeometry(r, 10, 8), m); o.position.set(pos[0], pos[1], pos[2]); o.castShadow = true; p.add(o); return o; }
-    function cone(p, r, h, pos, rot, m) { var o = new T.Mesh(new T.ConeGeometry(r, h, 6), m); o.position.set(pos[0], pos[1], pos[2]); o.rotation.set(rot[0], rot[1], rot[2]); p.add(o); return o; }
-    function piv(p, pos) { var g = new T.Group(); g.position.set(pos[0], pos[1], pos[2]); p.add(g); return g; }
-    // a bone along local +x (s = side) from the pivot, with a joint ball at the start
-    function seg(p, s, len, r0, r1) { var c = new T.Mesh(new T.CylinderGeometry(r1, r0, len, 6), bone); c.rotation.z = -s * Math.PI / 2; c.position.x = s * len / 2; c.castShadow = true; p.add(c); sph(p, r0 * 1.35, [0, 0, 0], jointM); var end = piv(p, [s * len, 0, 0]); return end; }
-
-    // ---- torso: chest, belly, fur tufts ----
-    box(body, [0.62, 0.62, 0.5], [0, 0.18, 0], fur);
-    box(body, [0.5, 0.42, 0.42], [0, -0.28, -0.02], fur);
-    box(body, [0.66, 0.2, 0.54], [0, 0.42, 0.0], fur2);
-    for (var i = 0; i < 5; i++) box(body, [0.12, 0.14, 0.1], [-0.2 + i * 0.1, 0.0 + (i % 2) * 0.08, 0.27], fur2, [0.3, 0, (i - 2) * 0.2]);
-    // ---- big head ----
-    var neck = piv(body, [0, 0.55, 0.05]), head = piv(neck, [0, 0.32, 0.04]);
-    box(head, [0.66, 0.56, 0.58], [0, 0, 0], fur);
-    box(head, [0.7, 0.16, 0.6], [0, 0.26, -0.02], fur2);
-    box(head, [0.38, 0.26, 0.3], [0, -0.1, 0.38], fur2);
-    box(head, [0.14, 0.12, 0.06], [0, 0.02, 0.55], mouthM);
-    cone(head, 0.07, 0.16, [0, 0.11, 0.55], [0, 0, 0], fur);
-    var jaw = piv(head, [0, -0.2, 0.3]); box(jaw, [0.32, 0.08, 0.26], [0, -0.04, 0.08], fur2); box(jaw, [0.24, 0.04, 0.2], [0, 0.0, 0.09], mouthM);
-    [-1, 1].forEach(function (s) {
-      cone(head, 0.04, 0.16, [s * 0.1, -0.24, 0.48], [Math.PI, 0, 0], claw);
-      cone(jaw, 0.025, 0.1, [s * 0.08, 0.06, 0.18], [0, 0, 0], claw);
-      sph(head, 0.075, [s * 0.16, 0.08, 0.3], eyeM);
-      var ear = piv(head, [s * 0.22, 0.28, -0.04]); ear.rotation.z = -s * 0.28;
-      cone(ear, 0.16, 0.62, [0, 0.3, 0], [0, 0, 0], fur); cone(ear, 0.1, 0.48, [0, 0.27, 0.06], [0.08, 0, 0], mouthM);
-    });
-    // ---- wings ----
-    var wings = [-1, 1].map(function (s) {
-      var sh = piv(body, [s * 0.32, 0.3, 0.02]);
-      var el = seg(sh, s, 0.95, 0.07, 0.055);
-      var wr = seg(el, s, 1.35, 0.06, 0.045);
-      sph(wr, 0.085, [0, 0, 0], jointM);
-      var th = piv(wr, [0, 0.03, 0.05]); th.rotation.set(0, -s * 0.5, s * 0.6); var thE = seg(th, s, 0.22, 0.035, 0.025); cone(thE, 0.04, 0.16, [s * 0.05, 0.02, 0], [0, 0, -s * 1.9], claw);
-      var fingers = [[1.55, 0.95], [1.45, 1.15], [1.25, 0.95], [1.05, 0.75]].map(function (L, f) {
-        var a = piv(wr, [0, 0, 0]), m = seg(a, s, L[0], 0.04, 0.03), b = piv(m, [0, 0, 0]), tip = seg(b, s, L[1], 0.03, 0.015);
-        return { a: a, b: b, mid: m, tip: tip };
-      });
-      return { s: s, sh: sh, el: el, wr: wr, fingers: fingers, mem: null };
-    });
-    // ---- small hind legs, clawed feet, tail membrane ----
-    var legs = [-1, 1].map(function (s) {
-      var hp = piv(body, [s * 0.2, -0.46, -0.08]); sph(hp, 0.08, [0, 0, 0], jointM);
-      box(hp, [0.1, 0.3, 0.1], [0, -0.15, 0], fur); var kn = piv(hp, [0, -0.3, 0]); sph(kn, 0.06, [0, 0, 0], jointM);
-      box(kn, [0.07, 0.26, 0.07], [0, -0.13, 0], bone); var ft = piv(kn, [0, -0.27, 0]); box(ft, [0.14, 0.05, 0.16], [0, 0, 0.04], bone);
-      for (var c = 0; c < 4; c++) cone(ft, 0.02, 0.12, [-0.05 + c * 0.033, -0.03, 0.14], [Math.PI / 2 + 0.6, 0, 0], claw);
-      return { hp: hp, kn: kn, ft: ft };
-    });
-    // membranes (one buffer per wing + tail), filled every frame from the joints
-    function memMesh(n) { var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 9), 3)); var m = new T.Mesh(g, memM); m.frustumCulled = false; root.add(m); return m; }
-    wings.forEach(function (w) { w.mem = memMesh(16); });
-    var tailMem = memMesh(2);
-
-    var V = [], tmp = new T.Vector3(); for (var q = 0; q < 16; q++) V.push(new T.Vector3());
-    function lp(o, out) { o.getWorldPosition(out); return root.worldToLocal(out); }
-    function tri(arr, k, a, b, c) { arr[k] = a.x; arr[k + 1] = a.y; arr[k + 2] = a.z; arr[k + 3] = b.x; arr[k + 4] = b.y; arr[k + 5] = b.z; arr[k + 6] = c.x; arr[k + 7] = c.y; arr[k + 8] = c.z; return k + 9; }
-    function scallop(a, b, w, out) { return out.copy(a).add(b).multiplyScalar(0.5).lerp(w, 0.22); }
-
-    var me = { root: root, head: head, jaw: jaw };
-    me.update = function (dt, t, flap) {
-      flap = flap == null ? 1 : flap;
-      var ph = t * (6 + 4 * flap), down = Math.sin(ph), open = 0.55 + 0.45 * Math.max(0, Math.sin(ph + 0.6)); // fold on the upstroke, spread on the downstroke
-      wings.forEach(function (w) {
-        var s = w.s;
-        w.sh.rotation.set(0, s * (0.15 + 0.25 * (1 - open)), s * (0.25 + 0.75 * down));
-        w.el.rotation.set(0, s * (0.35 + 1.1 * (1 - open)), -s * 0.15 * down);
-        w.wr.rotation.set(0, -s * (0.25 + 1.0 * (1 - open)), -s * 0.1 * down);
-        w.fingers.forEach(function (F, f) { var spread = [-0.08, 0.32, 0.72, 1.12][f]; F.a.rotation.set(0, s * spread * (0.35 + 0.65 * open), -s * 0.06 * f); F.b.rotation.set(0, s * 0.1 * f * open, -s * (0.1 + 0.25 * (1 - open))); });
-        // membrane outline: shoulder, elbow, wrist, finger tips, scallops, flank
-        root.updateMatrixWorld(true);
-        var SH = lp(w.sh, V[0]), EL = lp(w.el, V[1]), WR = lp(w.wr, V[2]), T2 = lp(w.fingers[0].tip, V[3]), T3 = lp(w.fingers[1].tip, V[4]), T4 = lp(w.fingers[2].tip, V[5]), T5 = lp(w.fingers[3].tip, V[6]);
-        var K2 = lp(w.fingers[0].mid, V[7]), FL = V[8].set(s * 0.22, -0.5, -0.1), FL2 = V[9].set(s * 0.3, 0.05, -0.05);
-        var a = w.mem.geometry.attributes.position.array, k = 0;
-        var s23 = scallop(T2, T3, WR, V[10]), s34 = scallop(T3, T4, WR, V[11]), s45 = scallop(T4, T5, WR, V[12]), s5F = scallop(T5, FL, EL, V[13]);
-        k = tri(a, k, WR, K2, T2); k = tri(a, k, WR, T2, s23); k = tri(a, k, WR, s23, T3); k = tri(a, k, WR, T3, s34); k = tri(a, k, WR, s34, T4);
-        k = tri(a, k, WR, T4, s45); k = tri(a, k, WR, s45, T5); k = tri(a, k, WR, T5, s5F); k = tri(a, k, WR, s5F, EL); k = tri(a, k, EL, s5F, FL); k = tri(a, k, EL, FL, FL2); k = tri(a, k, EL, FL2, SH);
-        k = tri(a, k, SH, EL, V[14].copy(SH).lerp(WR, 0.5).add(tmp.set(0, 0.06, 0.12))); k = tri(a, k, V[14], EL, WR);
-        while (k < a.length) a[k++] = 0;
-        w.mem.geometry.attributes.position.needsUpdate = true; w.mem.geometry.computeVertexNormals();
-      });
-      // body bob against the flap, head looks ahead, jaw snaps, little legs dangle
-      body.position.y = -0.12 * down; body.rotation.x = 0.1 * down;
-      head.rotation.x = -0.1 * down; jaw.rotation.x = 0.15 + 0.12 * Math.max(0, Math.sin(t * 3)) + (me.bite > 0 ? 0.5 : 0); if (me.bite > 0) me.bite -= dt;
-      legs.forEach(function (L, i) { L.hp.rotation.set(0.9 + 0.15 * Math.sin(ph + i), 0, (i ? -1 : 1) * 0.15); L.kn.rotation.x = -1.3; L.ft.rotation.x = 0.6; });
-      var ta = tailMem.geometry.attributes.position.array, f0 = lp(legs[0].ft, V[0]), f1 = lp(legs[1].ft, V[1]), b0 = V[2].set(0, -0.45, -0.15), c0 = V[3].set(0, -0.75, -0.35);
-      var kk = tri(ta, 0, f0, b0, c0); tri(ta, kk, b0, f1, c0); tailMem.geometry.attributes.position.needsUpdate = true; tailMem.geometry.computeVertexNormals();
-    };
-    me.spit = function () { me.bite = 0.25; };
-    return me;
-  }
-  window.BatModel = { create: create };
-})();
-
-</script>
 <script>/* js/main.js */
 // Cube Ragdoll Race — game glue: menus, lobby, race flow, punches, power-ups, camera, HUD.
 (function () {
@@ -14579,8 +14470,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     loup: { name: 'Loup-garou', icon: 'W', dur: 10 },
     oiseau: { name: 'Oiseau', icon: 'v', dur: 8 },
     liane: { name: 'Liane', icon: '~', dur: 10 },
-    mdma: { name: 'MDMA', icon: '+', dur: 0 },
-    chauve: { name: 'Chauve-souris des enfers', icon: 'M', dur: 9 }
+    mdma: { name: 'MDMA', icon: '+', dur: 0 }
   };
   var POWER_KEYS = Object.keys(POWERS);
   var PICK_RESPAWN = 8; // s
@@ -15043,8 +14933,6 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       case 'meteor': if (R && R.mode === 'race') spawnMeteor(from, m); break;
       case 'pill': if (R && R.mode === 'race') spawnPill(from, m); break;
       case 'mecha': if (R && R.mode === 'race') mechaNet(R, from, m); break;
-      case 'glob': if (R && R.mode === 'race') { var gg = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshBasicMaterial({ color: 0x7aff3a })); gg.position.set(m.p[0], m.p[1], m.p[2]); R.ctx.scene.add(gg); (R.globs || (R.globs = [])).push({ g: gg, v: { x: m.v[0], y: m.v[1], z: m.v[2] }, t: 0, mine: false }); } break;
-      case 'poison': if (R && R.rig) { R.rig.slowT = m.d || 4; flashNote('EMPOISONNÉ ! Ralenti'); } break;
       case 'god': if (R && R.mode === 'race') spawnGod(from, m); break;
       case 'newpartie': game.totals = {}; game.partieOver = null; break;
       case 'lvl': if (from !== Net.id) { game.levelIdx = m.i | 0; renderLobby(); } break;
@@ -15639,9 +15527,9 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     // rumble when the front is close to me
     var me = R.rig.position(), dMe = Math.hypot(me.x - pt.x, me.z - pt.z); C.sndT -= dt; if (dMe < 45 && C.sndT <= 0) { C.sndT = 0.8; sfx(dMe < 15 ? 'boom' : 'knock'); } if (dMe < 30) R.shake = Math.max(R.shake || 0, 0.25 * (1 - dMe / 30));
     // caught by the collapse: the floor vanishes under you
-    if (!R.finished && !R.spec && !R.engulfed && routeProgress(me) < C.f - 0.03) { R.engulfed = true; R.engulfT = 0; engulfRig(R.rig); $('center').textContent = 'ENGLOUTI !'; sfx('buzzer'); R.shake = 0.8; Net.send({ type: 'engulf' }); rev('fall', { id: Net.id }); }
+    if (!R.finished && !R.spec && !R.engulfed && C.f > 0.5 && routeProgress(me) < C.f - 0.03) { R.engulfed = true; R.engulfT = 0; engulfRig(R.rig); $('center').textContent = 'ENGLOUTI !'; sfx('buzzer'); R.shake = 0.8; Net.send({ type: 'engulf' }); rev('fall', { id: Net.id }); }
     if (R.engulfed) { R.engulfT += dt; if (R.engulfT > 2.5 && $('center').textContent === 'ENGLOUTI !') $('center').textContent = ''; }
-    if ((game.solo || Net.isHost) && R.botsInit) Bots.list().forEach(function (b) { if (b.finished != null || b.engulfed) return; if (routeProgress(b.rig.position()) < C.f - 0.03) { b.engulfed = true; b.finished = 9e9; engulfRig(b.rig); toast(esc(b.name) + ' est englouti par l\'effondrement !'); } });
+    if ((game.solo || Net.isHost) && R.botsInit) Bots.list().forEach(function (b) { if (b.finished != null || b.engulfed) return; if (C.f > 0.5 && routeProgress(b.rig.position()) < C.f - 0.03) { b.engulfed = true; b.finished = 9e9; engulfRig(b.rig); toast(esc(b.name) + ' est englouti par l\'effondrement !'); } });
   }
   // who to watch once I've been swallowed: the best racer still running
   function colWatch() { var R = game.race, best = null, bp = -1e9;
@@ -15656,7 +15544,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       if (R.engulfed && R.engulfT < 3) return;
       var tt = raceTime(), bl = Bots.list(), mine = R.finishTimes[Net.id];
       var botsDone = bl.every(function (b) { return b.finished != null; });
-      if (R.spec || R.engulfed ? !(botsDone || tt > 240) : !((mine != null && (botsDone || tt - mine > COL_DUR + 3)) || tt > 240)) return;
+      if (R.spec || R.engulfed ? !(botsDone || tt > 240) : !((mine != null && ((botsDone && !R.firstMine) || tt - mine > COL_DUR + 3)) || tt > 240)) return;
       R.ended = true;
       var ids = (R.spec ? [] : [Net.id]).concat(bl.map(function (b) { return b.id; }));
       var pr = {}; bl.forEach(function (b) { pr[b.id] = Bots.progress(b, R.lvl); }); pr[Net.id] = -1e9;
@@ -15899,6 +15787,31 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   }
   window.__godAs = function (id, k) { var R = game.race, rg = rigOf(id), p = rg.position(); spawnGod(id, { type: 'god', k: k, x: p.x, y: p.y, z: p.z, yaw: 0, at: raceTime() + 0.35, pr: routeProgress(p) }); };
   window.__givePow = function (a) { var R = game.race; R.power = a; R.power2 = null; updatePowerHud(); };
+  // ---------------- DEBUG MENU (F2): teleports, robot, power-ups ----------------
+  (function () {
+    var el = null;
+    function btn(lbl, fn) { var b = document.createElement('button'); b.textContent = lbl; b.style.cssText = 'display:block;width:100%;margin:3px 0;padding:6px 8px;font:600 13px Inter,Arial,sans-serif;background:#2a2d33;color:#fff;border:1px solid #555;border-radius:4px;cursor:pointer;text-align:left'; b.onclick = function (e) { e.stopPropagation(); try { fn(); } catch (er) { console.error(er); } }; el.appendChild(b); }
+    function title(t) { var d = document.createElement('div'); d.textContent = t; d.style.cssText = 'margin:8px 0 2px;font:700 11px Inter,Arial,sans-serif;color:#ffb36a;text-transform:uppercase'; el.appendChild(d); }
+    function R0() { var R = game.race; if (!R || !R.rig) { toast('Lance une course d\'abord'); return null; } return R; }
+    function build() {
+      el = document.createElement('div'); el.id = 'dbgMenu';
+      el.style.cssText = 'position:fixed;top:70px;right:12px;width:230px;max-height:80vh;overflow:auto;background:rgba(15,17,20,.92);border:2px solid #ff7a1a;border-radius:6px;padding:8px 10px;z-index:9999;color:#fff;display:none';
+      var h = document.createElement('div'); h.textContent = 'DEBUG (F2)'; h.style.cssText = 'font:400 18px Anton,Impact,sans-serif;margin-bottom:4px'; el.appendChild(h);
+      title('Téléport');
+      btn('TP à l\'arrivée', function () { var R = R0(); if (!R) return; var f = R.lvl.finish; if (!f) return; R.rig.respawn({ x: f.x, y: f.y - (f.h || 4) / 2 + 1, z: f.z }, f.yaw || 0); });
+      btn('TP checkpoint suivant', function () { var R = R0(); if (!R) return; var cps = R.lvl.checkpoints, i = Math.min(cps.length - 1, (R.cpIdx != null ? R.cpIdx : -1) + 1), c = cps[i]; R.rig.respawn({ x: c.x, y: c.y - (c.h || 4) / 2 + 1, z: c.z }, c.yaw || 0); });
+      title('Robot');
+      btn('Lancer le robot ici', function () { var R = R0(); if (R) { R.mecha = null; mechaStart(R); } });
+      title('Power-ups');
+      Object.keys(POWERS).forEach(function (k) { btn(POWERS[k].name, function () { var R = R0(); if (!R) return; R.power = k; R.power2 = null; updatePowerHud(); toast(POWERS[k].name + ' (E)'); }); });
+      title('Autres');
+      btn('Pouvoir de dieu (2 power-ups)', function () { var R = R0(); if (!R) return; var ks = Object.keys(POWERS); R.power = ks[0]; R.power2 = ks[3]; updatePowerHud(); toast('Pouvoir de dieu prêt (G)'); });
+      btn('Vision MDMA sur moi', function () { var R = R0(); if (R) R.highT = raceTime() + 5; });
+      btn('Effondrement de la map', function () { var R = R0(); if (R && !R.col) collapseStart(); });
+      document.body.appendChild(el);
+    }
+    window.addEventListener('keydown', function (e) { if (e.code !== 'F2') return; e.preventDefault(); if (!el) build(); var on = el.style.display === 'none'; el.style.display = on ? 'block' : 'none'; if (on && document.exitPointerLock) document.exitPointerLock(); });
+  })();
   window.__giveGod = function (a, b) { var R = game.race; R.power = a; R.power2 = b; updatePowerHud(); return godOf(a, b); };
   function useGod() {
     var R = game.race; if (!R || R.mode !== 'race' || R.rig.knocked > 0) return;
@@ -15908,9 +15821,9 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     Net.send(m); spawnGod(Net.id, m);
   }
   // ---------------- power-up abilities (R) : charge, dash, bite, vine, flap ----------------
-  var ABIL = { muscle: 'COUP (clic) / 2 GROSSES CHARGES (clic maintenu)', turbo: 'DASH ÉTINCELANT', loup: 'MORSURE', liane: 'LANCER LA LIANE', chauve: 'POISON (clic) / ESPACE monter', oiseau: 'BATTRE DES AILES (Espace)' };
+  var ABIL = { muscle: 'COUP (clic) / 2 GROSSES CHARGES (clic maintenu)', turbo: 'DASH ÉTINCELANT', loup: 'MORSURE', liane: 'LANCER LA LIANE', oiseau: 'BATTRE DES AILES (Espace)' };
   function powOn(k) { var R = game.race; return !!(R && R.active[k] != null && R.active[k] > raceTime()); }
-  function abilityKind() { var ks = ['loup', 'oiseau', 'liane', 'muscle', 'turbo', 'chauve']; for (var i = 0; i < ks.length; i++) if (powOn(ks[i])) return ks[i]; return null; }
+  function abilityKind() { var ks = ['loup', 'oiseau', 'liane', 'muscle', 'turbo']; for (var i = 0; i < ks.length; i++) if (powOn(ks[i])) return ks[i]; return null; }
   function others(R) {
     var L = []; Object.keys(R.remotes).forEach(function (id) { var r = R.remotes[id]; if (!r.hasPose || r.hasPose()) L.push({ id: id, rig: r, bot: false }); });
     if ((game.solo || Net.isHost) && R.botsInit && window.Bots) Bots.list().forEach(function (b) { L.push({ id: b.id, rig: b.rig, bot: true }); });
@@ -15933,7 +15846,6 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     }
     else if (k === 'liane') { R.abCd = t + 0.9; fireVine(); }
     else if (k === 'oiseau') flap();
-    else if (k === 'chauve') { R.abCd = t + 0.55; spitPoison(); }
     return true;
   }
   var VINE_R = 16;
@@ -16025,7 +15937,6 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
         setTimeout(function () { if (/CLASH GAGNÉ|ÉCHAPPE/.test($('center').textContent)) $('center').textContent = ''; }, 1400); } }
     if (powOn('oiseau')) { var fw = { x: Math.sin(camYaw + Math.PI), z: Math.cos(camYaw + Math.PI) }; rig.addVel(new CANNON.Vec3((fw.x * 10 - v.x) * 0.15, v.y < -8 ? (-8 - v.y) : 0, (fw.z * 10 - v.z) * 0.15)); rig.faceYaw = Math.atan2(fw.x, fw.z); R._bird = true;
       if (v.y < -2.5 && !(R.peckT > t)) others(R).forEach(function (o) { if (R.peckT > t) return; var q = o.rig.headPosition(), p = rig.position(), dx = q.x - p.x, dz = q.z - p.z; if (Math.hypot(dx, dz) < 1.7 && p.y - q.y > -0.6 && p.y - q.y < 2.6) { R.peckT = t + 0.5; var a = Math.random() * 6.283; hitOther(o, { x: Math.cos(a) * 15, y: 13, z: Math.sin(a) * 15 }, 2.4); sfx('piaf'); spawnPop(q, 0xffd23f); spawnRing(q, 0xff3a3a); rig.addVel(new CANNON.Vec3(0, 9 - v.y, 0)); flashNote('PIAF !'); } }); }
-    else if (powOn('chauve')) { var fwb = aimDir(), hb = Math.hypot(fwb.x, fwb.z) || 1, upw = keys.Space ? 8 : -1.2, ab2 = Math.min(1, dt * 7); rig.addVel(new CANNON.Vec3((fwb.x / hb * 14 - v.x) * ab2, (upw - v.y) * ab2, (fwb.z / hb * 14 - v.z) * ab2)); rig.faceYaw = Math.atan2(fwb.x, fwb.z); rig.airT = Math.max(rig.airT || 0, 0.2); R._bird = true; }
     else if (R._bird) { R._bird = false; rig.faceYaw = null; }
   }
   // god power ready: multicolour fire aura + burning eyes
@@ -16042,8 +15953,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
   function costume(rg, k) {
     var g = new THREE.Group(), L = function (c, e) { return new THREE.MeshLambertMaterial({ color: c, emissive: e || 0 }); };
     function bx(p, w, h, d, x, y, z, m) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); p.add(b); return b; }
-    if (k === 'chauve' && window.BatModel) { var bm = BatModel.create(THREE); g.add(bm.root); g.userData.bat = bm; }
-    else if (k === 'loup') { var fur = L(0x6a5e54), dark = L(0x3a322c), head = new THREE.Group(); g.add(head); g.userData.head = head;
+    if (k === 'loup') { var fur = L(0x6a5e54), dark = L(0x3a322c), head = new THREE.Group(); g.add(head); g.userData.head = head;
       bx(head, 0.52, 0.46, 0.5, 0, 0.05, 0, fur); var snout = bx(head, 0.28, 0.2, 0.36, 0, -0.02, 0.4, fur); bx(head, 0.1, 0.08, 0.06, 0, 0.06, 0.6, L(0x111111));
       var jaw = new THREE.Group(); jaw.position.set(0, -0.12, 0.25); head.add(jaw); bx(jaw, 0.26, 0.08, 0.34, 0, 0, 0.14, dark); g.userData.jaw = jaw;
       for (var tt = 0; tt < 4; tt++) bx(jaw, 0.04, 0.06, 0.04, -0.09 + tt * 0.06, 0.06, 0.28, L(0xffffff));
@@ -16063,7 +15973,6 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var g = rg._costume || costume(rg, k), f = rg.forward ? rg.forward() : { x: 0, z: 1 }, yaw = Math.atan2(f.x, f.z), R = game.race;
     if (k === 'loup') { var h = rg.headPosition(), p = rg.position(); g.position.set(0, 0, 0); g.userData.head.position.set(h.x, h.y, h.z); g.userData.head.rotation.y = yaw; g.userData.tail.position.set(p.x - f.x * 0.25, p.y + 0.05, p.z - f.z * 0.25); g.userData.tail.rotation.set(-0.5 + Math.sin(t * 9) * 0.15, yaw + Math.sin(t * 7) * 0.4, 0, 'YXZ');
       var bite = rg === R.rig && (R.bite || R.biteAnim > raceTime()); g.userData.jaw.rotation.x = bite ? 0.5 + 0.4 * Math.sin(t * 30) : 0.1; }
-    else if (g.userData.bat) { var cb = rg.chestPosition(); g.position.set(cb.x, cb.y + 0.3, cb.z); g.rotation.y = yaw; g.rotation.x = 0.2; g.userData.bat.update(1 / 60, t, 1); rg.meshes.forEach(function (m) { m.visible = false; }); }
     else { var c = rg.chestPosition(); g.position.set(c.x, c.y - 0.1, c.z); g.rotation.y = yaw; var fl = rg === R.rig && R.flapT > raceTime() ? 1 : 0.35; g.userData.wings.forEach(function (w) { w.rotation.z = w.userData.s * Math.sin(t * (fl > 0.5 ? 30 : 8)) * 0.7 * fl; }); rg.meshes.forEach(function (m) { m.visible = false; }); }
   }
   function dropCostume(rg) { if (rg._costume) { if (rg._costume.parent) rg._costume.parent.remove(rg._costume); rg._costume = null; } rg.meshes.forEach(function (m) { m.visible = true; }); }
@@ -16396,7 +16305,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       R.ondeT = 0.5; R.ondeY = R.rig.position().y; Net.send({ type: 'fx', pow: 'onde', charge: 1 });
       flashNote('Onde de choc…');
     } else {
-      ['loup', 'oiseau', 'liane', 'muscle', 'turbo', 'chauve'].forEach(function (q) { if (q !== p) delete R.active[q]; });
+      ['loup', 'oiseau', 'liane', 'muscle', 'turbo'].forEach(function (q) { if (q !== p) delete R.active[q]; });
       R.active[p] = t + POWERS[p].dur; R.abCd = 0; R.charge = null;
       if (p === 'muscle') { R.chargesLeft = 2; R.megaHits = 99; R.shake = 0.25; }
       flashNote(POWERS[p].name + ' !');
@@ -17234,28 +17143,6 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     (R.pills || (R.pills = [])).push({ from: from, to: m.to, t0: raceTime(), at: m.at, g: g, p0: { x: f.x, y: f.y, z: f.z } });
     sfx('swing'); if (m.to === Net.id) toast(esc(R.names[from] || '?') + ' te lance une pilule de MDMA !');
   }
-  // ---- hell bat poison: a green glob toward the aim, slows whoever it splashes ----
-  function spitPoison() {
-    var R = game.race, rig = R.rig, h = rig.headPosition(), d = aimDir(), g = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshBasicMaterial({ color: 0x7aff3a }));
-    g.position.set(h.x + d.x, h.y + d.y, h.z + d.z); R.ctx.scene.add(g); sfx('swing');
-    if (rig._costume && rig._costume.userData.bat) rig._costume.userData.bat.spit();
-    (R.globs || (R.globs = [])).push({ g: g, v: { x: d.x * 26, y: d.y * 26 + 2, z: d.z * 26 }, t: 0, mine: true });
-    Net.send({ type: 'glob', p: [g.position.x, g.position.y, g.position.z], v: [d.x * 26, d.y * 26 + 2, d.z * 26] });
-  }
-  function updateGlobs(R, dt) {
-    if (!R.globs) return;
-    for (var i = R.globs.length - 1; i >= 0; i--) {
-      var G = R.globs[i], p = G.g.position; G.t += dt; G.v.y -= 9 * dt; p.x += G.v.x * dt; p.y += G.v.y * dt; p.z += G.v.z * dt;
-      if (Math.random() < 0.7) part({ x: p.x, y: p.y, z: p.z }, Math.random() < 0.5 ? 0x7aff3a : 0x2a8a1a, 0.6, 0.5, { x: 0, y: -0.5, z: 0 });
-      var hit = null; if (G.mine) others(R).forEach(function (o) { var q = o.rig.chestPosition(); if (!hit && Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < 2.2) hit = o; });
-      if (hit || G.t > 2.5) {
-        R.ctx.scene.remove(G.g); G.g.geometry.dispose(); R.globs.splice(i, 1);
-        for (var j = 0; j < 16; j++) { var a = Math.random() * 6.283, sp = 2 + Math.random() * 4; part({ x: p.x, y: p.y, z: p.z }, j % 2 ? 0x7aff3a : 0x2a8a1a, 0.8, 0.7, { x: Math.cos(a) * sp, y: 1 + Math.random() * 3, z: Math.sin(a) * sp }); }
-        if (hit) { spawnRing(hit.rig.chestPosition(), 0x7aff3a); flashNote('EMPOISONNÉ : ' + (R.names[hit.id] || '?'));
-          if (hit.bot) { hit.rig.slowT = 4; } else Net.sendTo(hit.id, { type: 'poison', d: 4 }); }
-      }
-    }
-  }
   // ---------------- MECHA: the first to finish pilots a giant walker on the sides of the course ----------------
   function mechaCoursePts(R) { return R.lvl.walkPts || (R.lvl.route || R.lvl.checkpoints || []).map(function (g) { return { x: g.x, z: g.z, y: g.y - 2, w: g.w || 10 }; }); }
   function mechaNearest(R, x, z) { var P = mechaCoursePts(R), best = null, bd = 1e9; for (var i = 0; i < P.length; i++) { var q = P[i]; if (q.zone) continue; var d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; best = q; } } return { p: best, d: bd }; }
@@ -17458,7 +17345,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     }
   }
   // ---- physical transformations while a power is active (every rig, local and remote) ----
-  var XF = { loup: 0x7a6a5a, chauve: 0x9a1a14, oiseau: 0xff3a3a, liane: 0x3aa83a, clash: 0xffd23f, impact: 0xffffff, launch: 0xff3a00, turbo: 0xff5a00, saut: 0x2bff88, muscle: 0xff1a1a, bouclier: 0x66c8ff, wings: 0xfff0a0, charge: 0xffe14a };
+  var XF = { loup: 0x7a6a5a, oiseau: 0xff3a3a, liane: 0x3aa83a, clash: 0xffd23f, impact: 0xffffff, launch: 0xff3a00, turbo: 0xff5a00, saut: 0x2bff88, muscle: 0xff1a1a, bouclier: 0x66c8ff, wings: 0xfff0a0, charge: 0xffe14a };
   var _xc = new THREE.Color(), ghostMats = {};
   function rgMats(rg) {
     if (rg._mats) return rg._mats; var a = [];
@@ -17525,7 +17412,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     } else if (k === 'launch') { // atmospheric re-entry: fire, smoke, afterimages
       au.gT = (au.gT || 0) + dt; if (au.gT > 0.035) { au.gT = 0; ghost(rg, Math.random() < 0.5 ? 0xff3a00 : 0xffd23f); }
       for (var fi = 0; fi < 3; fi++) part({ x: ch.x + (Math.random() - 0.5) * 0.6, y: ch.y + (Math.random() - 0.5) * 0.8, z: ch.z + (Math.random() - 0.5) * 0.6 }, [0xff3a00, 0xffd23f, 0x555555][fi], fi === 2 ? 0.9 : 0.6, fi === 2 ? 0.9 : 0.4, { x: 0, y: fi === 2 ? 0.5 : -1, z: 0 }, true);
-    } else if (k === 'loup' || k === 'oiseau' || k === 'chauve') {
+    } else if (k === 'loup' || k === 'oiseau') {
       if (k === 'loup' && rg.setBulk) rg.setBulk(K * 0.7);
       wearCostume(rg, k, t);
     } else if (k === 'clash') {
@@ -17837,7 +17724,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     }
     if (R.mode === 'race' && !preStart && !R.finished && !R.spec && !R.grabbedBy) { // power-ups upgrade the moves you already know
       var abk = abilityKind();
-      if (edges.punch && !R.weapon && (abk === 'loup' || abk === 'turbo' || abk === 'chauve')) { useAbility(); edges.punch = false; }
+      if (edges.punch && !R.weapon && (abk === 'loup' || abk === 'turbo')) { useAbility(); edges.punch = false; }
       // hyper musclé: a TAP on left click is a (huge) punch, HOLDING it launches the charge
       if (abk === 'muscle' && !R.weapon) { if (mouseL || keys.KeyF) { R.lHold = (R.lHold || 0) + frameDt; if (R.lHold > 0.32 && !R.lHoldUsed) { R.lHoldUsed = true; useAbility(); } } else { R.lHold = 0; R.lHoldUsed = false; } }
       if (edges.grabE && abk === 'liane') useAbility();
@@ -17894,7 +17781,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     if (edges.reset && !preStart && !R.finished && R.mode === 'race' && !R.spec) respawnAt(R, R.respawn);
     if (edges.reset && !preStart && R.mode === 'zones') Zones.superGo();
     if (R.mode === 'race') { updateWtf(t, frameDt); updatePuzzle(frameDt, t); }
-    updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updatePills(frameDt, raceTime()); updateMecha(R, frameDt); updateGlobs(R, frameDt); updateHigh(raceTime()); updateCasts(frameDt); updateTornados(frameDt); updateCollapse(frameDt); if (window.Destruct) Destruct.step(frameDt); updateGods(frameDt, raceTime()); updateWingsFx(frameDt, t); if (R.lvl.onFrame) { try { R.lvl.onFrame(R, frameDt, raceTime(), camera, LH); } catch (e) { console.error(e); R.lvl.onFrame = null; } }
+    updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updatePills(frameDt, raceTime()); updateMecha(R, frameDt); updateHigh(raceTime()); updateCasts(frameDt); updateTornados(frameDt); updateCollapse(frameDt); if (window.Destruct) Destruct.step(frameDt); updateGods(frameDt, raceTime()); updateWingsFx(frameDt, t); if (R.lvl.onFrame) { try { R.lvl.onFrame(R, frameDt, raceTime(), camera, LH); } catch (e) { console.error(e); R.lvl.onFrame = null; } }
     if (R.mode === 'race' && !preStart && (inp.jump || inp.punch)) beatAction();
     var pendJump = inp.jump, pendPunch = inp.punch;
     edges = {};
@@ -18012,7 +17899,8 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     if (!R.finished && fb && (insideBox(pos, fb, 0.3) || crossedF) && t > 0) {
       R.finished = true; R.myTime = t;
       R.finishTimes[Net.id] = t; collapseStart();
-      if (Object.keys(R.finishTimes).length === 1 && R.mode === 'race' && !R.spec && window.Mecha) setTimeout(function () { if (game.race === R && !R.ended) mechaStart(R); }, 1200);
+      if (Object.keys(R.finishTimes).length === 1 && R.mode === 'race' && !R.spec && window.Mecha) R.firstMine = true;
+      if (R.firstMine) setTimeout(function () { if (game.race === R && !R.ended) mechaStart(R); }, 1200);
       rev('finish', { id: Net.id, rank: Object.keys(R.finishTimes).length, time: t });
       Net.send({ type: 'finish', time: t });
       var place = Object.keys(R.finishTimes).length;
@@ -18044,7 +17932,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
           Net.send({ type: 'pick', i: pk.i, t: t });
           if (R.power && Math.random() > 0.3) { pk.mesh.visible = false; spawnPop(pk, 0x888888); toast('Caisse vide... (pouvoir de dieu : 30 % de chance)'); return; }
           // weighted: fewer shockwaves in solo (nobody to hit)
-          var pool = game.solo ? ['turbo', 'turbo', 'saut', 'bouclier', 'muscle', 'muscle', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane', 'mdma', 'mdma', 'chauve'] : ['turbo', 'turbo', 'saut', 'muscle', 'muscle', 'bouclier', 'onde', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane', 'mdma', 'mdma', 'chauve'];
+          var pool = game.solo ? ['turbo', 'turbo', 'saut', 'bouclier', 'muscle', 'muscle', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane', 'mdma', 'mdma'] : ['turbo', 'turbo', 'saut', 'muscle', 'muscle', 'bouclier', 'onde', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane', 'mdma', 'mdma'];
           var got = pool[(Math.random() * pool.length) | 0];
           if (!game.solo && Math.random() < 0.12 && leaderId(false) !== Net.id) got = 'meteore';
           if (R.power && got === R.power) got = pool[(pool.indexOf(got) + 1 + ((Math.random() * (pool.length - 1)) | 0)) % pool.length]; // a 2nd one is always different

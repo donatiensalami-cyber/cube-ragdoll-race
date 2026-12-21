@@ -20,7 +20,7 @@
       hemiSky: 0xeaf6ff, hemiGround: 0xf2d8a0, hemiI: 0.5, sun: 0xfff2dc, sunI: 0.85, sunDir: [-0.4, 0.8, -0.45] });
     var c = new Course(k, { floor: { tex: 'planks', tint: PLANK }, base: { tex: 'sand', tint: 0xffffff, bottom: -3 }, fence: 'wood', truss: 0x8a5a2a, killY: -3 });
     c.x = 0; c.top = 0; c.startPen({ tex: 'planks', tint: PLANK, wallTex: 'planks', wallTint: 0xb07a40 });
-    var P = { x: 0, z: c.z, yaw: 0, y: 0, d: 0 }, pts = [], waterKill = [], tubeRects = [], holes = [], FX = { zones: [], crabs: [], waves: [], geysers: [], planks: [], clams: [], currents: [], fish: [], tsu: null, spin: [] };
+    var P = { x: 0, z: c.z, yaw: 0, y: 0, d: 0 }, pts = [], waterKill = [], tubeRects = [], tubeIn = [], holes = [], FX = { zones: [], crabs: [], waves: [], geysers: [], planks: [], clams: [], currents: [], fish: [], tsu: null, spin: [] };
     for (var pz = -16; pz < c.z; pz += 2) pts.push({ x: 0, z: pz, y: 0, m: 'g', w: 16 });
 
     // ---------- helpers (local frame: +z forward) ----------
@@ -215,7 +215,7 @@
       for (var fs = 0; fs < 7; fs++) { var grp = new T.Group(), fc = cols[fs % cols.length]; for (var f2 = 0; f2 < 6; f2++) { var fish = new T.Mesh(new T.ConeGeometry(0.22, 0.8, 6), new T.MeshLambertMaterial({ color: fc, emissive: fc, emissiveIntensity: 0.2 })); fish.rotation.z = -Math.PI / 2; fish.position.set(f2 * 0.5 % 1.5, (f2 % 3) * 0.4, (f2 / 3 | 0) * 0.6); grp.add(fish); }
         var cz2 = Lr + 4 + fs * 9, ctr = k.tp((fs % 2 ? 1 : -1) * (R + 4), cz2); k.root0.add(grp); FX.fish.push({ g: grp, cx: ctr[0], cz: ctr[1], y: D + 2 + (fs % 3), r: 3 + (fs % 2) * 2, sp: 0.5 + fs * 0.07 }); }
       for (var ls = 0; ls < 8; ls++) { var sh2 = new T.Mesh(new T.PlaneGeometry(2.5, 14), new T.MeshBasicMaterial({ color: 0xc8f8ff, transparent: true, opacity: 0.12, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending })); var lp = k.tp((ls % 2 ? 1 : -1) * (R + 2 + ls), Lr + 4 + ls * 7.5); sh2.position.set(lp[0], D + 4, lp[1]); sh2.rotation.set(0, P.yaw + ls, 0.3); sh2.userData.noCamBlock = true; k.root0.add(sh2); }
-      tubeRects.push(rect(-(TW / 2 + 3), TW / 2 + 3, -2, LL + 2));
+      tubeRects.push(rect(-(TW / 2 + 3), TW / 2 + 3, -2, LL + 2)); tubeIn.push({ A: A, x0: -(TW / 2 + 0.4), x1: TW / 2 + 0.4, z0: -2, z1: LL + 2 });
       wp(D, TW, 0, Lr + 8); wp(D, TW, 0, Lr + 26); wp(D, TW, 0, Lr + Lt - 4);
       adv(LL); P.y = y0;
     })();
@@ -316,10 +316,10 @@
     inst.breakables = BRK;
     inst.breakIt = function (id) { var B = BRK[id]; if (!B || B.broken) return null; var out = []; BRK.forEach(function (o) { if (o.g === B.g && !o.broken) { o.broken = true; if (o.b.world) o.b.world.remove(o.b); else if (k.ctx.world.bodies.indexOf(o.b) >= 0) k.ctx.world.remove(o.b); o.m.visible = false; if (o.m.parent) o.m.parent.remove(o.m); out.push(o); } }); return out; };
     function inR(L, x, z) { for (var i = 0; i < L.length; i++) { var r = L[i]; if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return true; } return false; }
-    inst.killAt = function (x, z) { if (inR(tubeRects, x, z)) return -16; if (inR(waterKill, x, z)) return -1.6;
+    inst.killAt = function (x, z) { for (var ti = 0; ti < tubeIn.length; ti++) { var tr = tubeIn[ti], lm0 = toL(tr.A, x, z); if (lm0[0] > tr.x0 && lm0[0] < tr.x1 && lm0[1] > tr.z0 && lm0[1] < tr.z1) return -16; } if (inR(tubeRects, x, z)) return SEA_Y + 0.2; if (inR(waterKill, x, z)) return -1.6;
       // no shortcuts: wander more than 8 m past the edge of the course and you go back to your checkpoint
       var off = 1e9; for (var i = 0; i < pts.length; i++) { var q = pts[i], d = Math.hypot(q.x - x, q.z - z) - q.w / 2; if (d < off) { off = d; if (off < 8) break; } }
-      if (off > 8) return 1e4; return SEA_Y - 0.6; };
+      if (off > 8) return 1e4; return SEA_Y + 0.2; };
     var fogSave = null;
     inst.onFrame = function (R, dt, t, cam, H) { frameFx(R, dt, t, cam, H); LIFE(dt, t, R); };
 
