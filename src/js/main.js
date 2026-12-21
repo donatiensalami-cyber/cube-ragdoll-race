@@ -85,6 +85,7 @@
   var sideTap = null; // a quick tap left/right just before punching aims the punch to that side
   window.addEventListener('keydown', function (e) {
     if (e.target && e.target.tagName === 'INPUT') return;
+    lastInputT = performance.now();
     if (!keys[e.code]) {
       if (e.code === 'Space') pressEdge('jump');
       if (e.code === 'KeyF') pressEdge('punch');
@@ -1398,7 +1399,7 @@
     renderer.getSize(_gsz); renderer.setScissorTest(true); renderer.setScissor(x, y, r.width, r.height); renderer.setViewport(x, y, r.width, r.height);
     renderer.render(R.ctx.scene, cam2); renderer.setScissorTest(false); renderer.setViewport(0, 0, _gsz.x, _gsz.y);
   }
-  function routePt(u) { var R = game.race, rt = R.lvl.route || []; var i = Math.max(0, Math.min(rt.length - 2, Math.floor(u))), f = Math.max(0, Math.min(1, u - i)), a = rt[i], b = rt[i + 1] || a; return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f - 2, z: a.z + (b.z - a.z) * f }; }
+  function routePt(u) { var R = game.race, rt = R._rt || R.lvl.route || []; var i = Math.max(0, Math.min(rt.length - 2, Math.floor(u))), f = Math.max(0, Math.min(1, u - i)), a = rt[i], b = rt[i + 1] || a; return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f - 2, z: a.z + (b.z - a.z) * f }; }
   function godHitAll(from, x, y, z, r, fn) { // fn(dx,dz,d) -> impulse; local rig + (host) bots
     var R = game.race, hit = false;
     function tryRig(rg, isMe) { if (!rg) return; var q = rg.position(), dx = q.x - x, dz = q.z - z, d = Math.hypot(dx, dz); if (d < r && Math.abs(q.y - y) < 5) { var v = fn(dx, dz, d); rg.applyHit(isMe ? v : new CANNON.Vec3(v.x, v.y, v.z), 3); hit = true; if (isMe) { impactFrame(true); R.shake = 0.9; flashNote(GODS[R._godK || 'lance'].name + ' !!'); sfx('knock'); } } }
@@ -1410,11 +1411,11 @@
     var R = game.race; if (!R) return;
     var G = GODS[m.k]; if (!G) return;
     R.gods = R.gods || []; R._godK = m.k;
-    $('center').textContent = 'POUVOIR DE DIEU : ' + G.name; setTimeout(function () { if ($('center').textContent.indexOf('POUVOIR') === 0) $('center').textContent = ''; }, 1500);
-    sfx('airhorn'); sfx('riser'); R.shake = Math.max(R.shake || 0, 0.5); impactFrame(false);
+    if (!m.quiet) $('center').textContent = 'POUVOIR DE DIEU : ' + G.name; setTimeout(function () { if ($('center').textContent.indexOf('POUVOIR') === 0) $('center').textContent = ''; }, 1500);
+    if (!m.quiet) { sfx('airhorn'); impactFrame(false); } sfx('riser'); R.shake = Math.max(R.shake || 0, m.quiet ? 0.2 : 0.5);
     // activation: anime cut-in band + a light pillar and spinning rings around the caster
     if (from === Net.id) R.godCam = { t0: performance.now() };
-    else { var gw = $('godWin'); gw.querySelector('.gwName').textContent = R.names[from] || '?'; gw.querySelector('.gwPow').textContent = G.name; gw.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); gw.classList.remove('on'); void gw.offsetWidth; gw.classList.add('on'); R.godWin = { from: from, t0: performance.now(), yaw: m.yaw }; }
+    else if (!m.nowin) { var gw = $('godWin'); gw.querySelector('.gwName').textContent = R.names[from] || '?'; gw.querySelector('.gwPow').textContent = G.name; gw.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); gw.classList.remove('on'); void gw.offsetWidth; gw.classList.add('on'); R.godWin = { from: from, t0: performance.now(), yaw: m.yaw }; }
     var cut = $('godCut'); if (from !== Net.id) cut = { style: { setProperty: function () { } }, classList: { remove: function () { }, add: function () { } } }; cut.innerHTML = '<span>' + esc(R.names[from] || '') + '</span><b>' + G.name + '</b>'; cut.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); cut.classList.remove('on'); void cut.offsetWidth; cut.classList.add('on');
     var pil = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.6, 40, 16, 1, true), new THREE.MeshBasicMaterial({ color: G.c, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
     pil.position.set(m.x, m.y + 19, m.z); R.ctx.scene.add(pil);
@@ -1443,14 +1444,14 @@
   function updateGods(dt, t) {
     var R = game.race; if (!R || !R.gods || !R.gods.length) return;
     for (var gi = R.gods.length - 1; gi >= 0; gi--) {
-      var o = R.gods[gi], m = o.m, e = t - m.at, done = false;
+      var o = R.gods[gi], m = o.m, e = t - m.at, done = false; R._rt = m.route || null;
       if (e < 0) continue;
       if (o.k === 'lance') { // flies along the route ahead, across the whole map
         var u = m.pr + e * 3.2, p = routePt(u), p2 = routePt(u + 0.15), yy = p.y + 1.6;
         o.spear.position.set(p.x, yy, p.z); o.spear.lookAt(p2.x, yy, p2.z); o.spear.rotateX(Math.PI / 2); o.glow.position.copy(o.spear.position);
         for (var q = 0; q < 3; q++) part({ x: p.x, y: yy, z: p.z }, q ? 0xfff27a : 0xffffff, 0.9, 0.5, { x: (Math.random() - 0.5) * 6, y: (Math.random() - 0.5) * 6, z: (Math.random() - 0.5) * 6 });
         if (godHitAll(o.from, p.x, yy - 1, p.z, 2.6, function (dx, dz, d) { var i = 1 / Math.max(d, 0.4); return { x: dx * i * 10, y: 16, z: dz * i * 10 }; })) { sfx('boom'); }
-        if (u >= (R.lvl.route || []).length - 1.2 || e > 9) done = true;
+        if (u >= (R._rt || R.lvl.route || []).length - 1.2 || e > 9) done = true;
       } else if (o.k === 'roche') { // blades of rock burst out of the ground, row by row, ahead of the caster
         var rows = Math.min(28, Math.floor(e * 14));
         while (o.spikes.length < rows) { var j = o.spikes.length, pr = routePt(m.pr + 0.3 + j * 0.12), pn = routePt(m.pr + 0.4 + j * 0.12), ax = pn.z - pr.z, az = -(pn.x - pr.x), al = Math.hypot(ax, az) || 1;
@@ -1482,7 +1483,7 @@
           wg.position.set(a.x + ox, a.y + 2 + Math.abs(Math.sin(e * 12 + wg.userData.ph)) * 0.6, a.z + oz); wg.lookAt(b.x + ox, wg.position.y, b.z + oz);
           if (Math.random() < 0.4) part(wg.position, 0x7ae8ff, 0.6, 0.5, { x: 0, y: 1, z: 0 });
           if (godHitAll(o.from, wg.position.x, wg.position.y - 1, wg.position.z, 1.9, function (dx, dz, d) { var i = 1 / Math.max(d, 0.4); return { x: dx * i * 9 + (b.x - a.x) * 4, y: 14, z: dz * i * 9 + (b.z - a.z) * 4 }; })) sfx('growl'); });
-        if (e > 6 || uw >= (R.lvl.route || []).length - 1) done = true;
+        if (e > 6 || uw >= (R._rt || R.lvl.route || []).length - 1) done = true;
       } else if (o.k === 'nuee') { // a swarm of parrots dive-bombing the course ahead
         var cn = routePt(m.pr + 1.5 + e * 1.7);
         o.birds.forEach(function (bg, i) { var a = e * 3 + bg.userData.ph, dive = Math.max(0, Math.sin(e * 2.2 + i)) * 4; bg.position.set(cn.x + Math.cos(a) * bg.userData.r, cn.y + 6 - dive, cn.z + Math.sin(a) * bg.userData.r); bg.rotation.y = -a; bg.children.forEach(function (c) { if (c.userData.s) c.rotation.z = c.userData.s * Math.sin(t * 30 + i) * 0.8; }); });
@@ -2803,7 +2804,7 @@
   }
   var TEST_ACTIONS = {
     turbo: function () { giveSelf('turbo'); }, saut: function () { giveSelf('saut'); }, muscle: function () { giveSelf('muscle'); }, bouclier: function () { giveSelf('bouclier'); },
-    onde: function () { var R = game.race; R.power = 'onde'; usePower(); }, ailes: function () { grantWings(12); },
+    onde: function () { var R = game.race; R.power = 'onde'; usePower(); }, guerre: function () { if (window.Sandbox) Sandbox.war(); }, loup: function () { giveSelf('loup'); }, oiseau: function () { giveSelf('oiseau'); }, liane: function () { giveSelf('liane'); }, ailes: function () { grantWings(12); },
     meteorite: function () { window.__meteorSelf(); }, meteormode: function () { window.__clashLose(); },
     lune: function () { forceWtf('lune'); }, tetes: function () { forceWtf('tetes'); }, poulets: function () { forceWtf('poulets'); }, vent: function () { forceWtf('vent'); }, cafe: function () { forceWtf('cafe'); },
     ralenti: function () { game.timeScale = game.timeScale === 0.35 ? 1 : 0.35; flashNote(game.timeScale < 1 ? 'Ralenti ON' : 'Ralenti OFF'); },
@@ -2813,7 +2814,13 @@
     resetobj: function () { if (window.Sandbox) Sandbox.resetProps(); flashNote('Objets remis en place'); }
   };
   function sbDrop(kind) { var R = game.race; if (!window.Sandbox || !Sandbox.active()) { flashNote('Seulement dans le bac à sable'); return; } var p = R.rig.chestPosition(); Sandbox.spawnProp(kind, { x: p.x, y: p.y, z: p.z, f: R.rig.forward() }); }
-  window.__sbFx = { note: function (t) { flashNote(t); }, pop: function (p, c) { spawnPop(p, c); }, sfx: function (k) { sfx(k); } };
+  var lastInputT = 0;
+  window.__sbFx = { godAs: function (id, k, pts, o) { var R = game.race, rg = rigOf(id); if (!R || !rg) return; var p = rg.position(), a = pts[0], b = pts[pts.length - 1];
+      spawnGod(id, { type: 'god', k: k, x: p.x, y: p.y, z: p.z, yaw: Math.atan2(b.x - a.x, b.z - a.z), at: raceTime() + 0.35, pr: 0, route: pts, quiet: true, nowin: o && o.nowin }); },
+    aura: function (id, k, d) { var R = game.race; if (R) R.auras[id] = { k: k, until: raceTime() + d }; },
+    center: function (t) { $('center').textContent = t; setTimeout(function () { if ($('center').textContent === t) $('center').textContent = ''; }, 2500); },
+    cam: function (fn) { var R = game.race; if (R) R.sbCam = fn; },
+    note: function (t) { flashNote(t); }, pop: function (p, c) { spawnPop(p, c); }, sfx: function (k) { sfx(k); } };
   function giveSelf(p) { var R = game.race; R.power = p; usePower(); }
   function forceWtf(kind) { var R = game.race; if (R.wtf) endWtf(); startWtf(kind, raceTime() + 0.5); }
   document.addEventListener('click', function (e) { var bt = e.target.closest && e.target.closest('[data-test]'); if (!bt || !game.race) return; e.stopPropagation(); TEST_ACTIONS[bt.dataset.test](); bt.blur(); });
@@ -3194,7 +3201,7 @@
       else { // keep remotes animating behind results
         Object.keys(R.remotes).forEach(function (id) { R.remotes[id].update(Net.now() - (Net.interpDelay || 110), dt, now / 1000, camera); });
       }
-      if (!(window.Intro && Intro.camera(camera, dt)) && !godCamera(camera)) updateCamera(dt);
+      if (!(window.Intro && Intro.camera(camera, dt)) && !godCamera(camera) && !(R.sbCam && performance.now() - lastInputT > 2500 && R.sbCam(camera))) updateCamera(dt);
       if (window.__camHook) window.__camHook(camera); // tests: frame a close-up
       renderer.render(R.ctx.scene, camera); renderGodWin();
     } else if (game.state !== 'custom' && menuRace()) {
