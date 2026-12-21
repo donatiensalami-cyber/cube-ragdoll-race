@@ -6795,12 +6795,12 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       P.push({ size: [2.6, 0.5, 3.2], off: [0, 0.75, bz], color: 0x2a2a2a, tex: 'metal', nobody: true });
       [-1.2, 1.2].forEach(function (wz) { [-1, 1].forEach(function (s) { P.push({ size: [0.2, 0.9, 0.9], off: [s * 1.25, 0.45, bz + wz], color: 0x1a1a1a, nobody: true }); }); }); }); }
     function shell(P, c, col, tex, win) { var CW = c.w || 3.6, L = c.L, h = ROOF - 0.3 - FLOOR, yc = FLOOR + h / 2, dw = 1.3, dh = 2.2;
-      [-1, 1].forEach(function (s) { P.push({ size: [0.2, h, L], off: [s * (CW / 2 - 0.1), yc, 0], color: col, tex: tex });
+      [-1, 1].forEach(function (s) { P.push({ size: [0.5, h, L], off: [s * (CW / 2 - 0.25), yc, 0], color: col, tex: tex });
         if (win) for (var wz = -L / 2 + 2; wz < L / 2 - 1.5; wz += 2.4) P.push({ size: [0.04, 0.8, 1.6], off: [s * (CW / 2 + 0.01), FLOOR + 1.7, wz + 0.8], color: 0x9ad8f0, nobody: true }); });
       [-1, 1].forEach(function (e) { var ez = e * (L / 2 - 0.1), sw = (CW - dw) / 2;
-        if (c.inGang && e < 0 || c.outGang && e > 0) { [-1, 1].forEach(function (s) { P.push({ size: [sw, h, 0.2], off: [s * (dw / 2 + sw / 2), yc, ez], color: col, tex: tex }); }); P.push({ size: [dw, h - dh, 0.2], off: [0, FLOOR + dh + (h - dh) / 2, ez], color: col, tex: tex }); }
-        else P.push({ size: [CW, h, 0.2], off: [0, yc, ez], color: col, tex: tex }); });
-      P.push({ size: [CW + 0.2, 0.3, L + 0.1], off: [0, ROOF - 0.15, 0], color: 0x6a6a6a, tex: 'metal' }); }
+        if (c.inGang && e < 0 || c.outGang && e > 0) { [-1, 1].forEach(function (s) { P.push({ size: [sw, h, 0.5], off: [s * (dw / 2 + sw / 2), yc, ez - e * 0.15], color: col, tex: tex }); }); P.push({ size: [dw, h - dh, 0.5], off: [0, FLOOR + dh + (h - dh) / 2, ez - e * 0.15], color: col, tex: tex }); }
+        else P.push({ size: [CW, h, 0.5], off: [0, yc, ez - e * 0.15], color: col, tex: tex }); });
+      P.push({ size: [CW + 0.2, 0.7, L + 0.1], off: [0, ROOF - 0.35, 0], color: 0x6a6a6a, tex: 'metal' }); }
     function person(col, x, y, z0) { return [{ size: [0.55, 1.8, 0.4], off: [0, 0.9, 0], invisible: true }, { size: [0.2, 0.8, 0.22], off: [-0.13, 0.4, 0], color: 0x2a3a5a, nobody: true }, { size: [0.2, 0.8, 0.22], off: [0.13, 0.4, 0], color: 0x2a3a5a, nobody: true },
       { size: [0.5, 0.6, 0.3], off: [0, 1.1, 0], color: col, nobody: true }, { size: [0.14, 0.55, 0.14], off: [-0.33, 1.1, 0], color: col, nobody: true }, { size: [0.14, 0.55, 0.14], off: [0.33, 1.1, 0], color: col, nobody: true },
       { size: [0.3, 0.32, 0.3], off: [0, 1.58, 0], color: 0xe0b090, nobody: true }]; }
@@ -7094,8 +7094,6 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
         (function (rx, rz) { S.fx.push({ t: 0, dur: 1.3, done: function () { dyn('rock', [rx, 22, rz], [0, -18, 0], 0.8 + rng() * 0.5, 0x7a6a5a, 4); } }); })(rx, rz); });
       // --- spider: webs the local player (glued to the roof) ---
       spLegs.forEach(function (l, i) { l.rotation.x = Math.sin(t * 8 + i * 1.3) * 0.3; });
-      spNext -= dt; if (spNext <= 0 && R.rig && !R.finished && t > 0 && !S.end) { spNext = 2.6; var sp0 = spM.body.position, d2 = Math.hypot(mc.x - sp0.x, mc.z - sp0.z);
-        if (d2 < 14) { var wb = boxM([0.4, 0.4, 0.4], 0xf0f0f0); wb.position.set(sp0.x, sp0.y + 1.2, sp0.z); k.root0.add(wb); S.fx.push({ m: wb, t: 0, dur: 0.55, web: { a: [sp0.x, sp0.y + 1.2, sp0.z], b: [mc.x, mc.y, mc.z] } }); H.sfx('swing'); } }
       // --- fx + dynamic bodies ---
       for (var i = S.fx.length - 1; i >= 0; i--) { var f = S.fx[i]; f.t += dt; var kf = f.t / f.dur;
         if (f.fly && f.m) { f.m.position.x -= f.fly[0] * dt * 0.0 + 6 * dt; f.m.position.z += f.fly[2] * dt * 0.2; f.m.rotation.x += dt * 5; }
@@ -7172,7 +7170,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
 
   window.Levels = window.Levels || [];
   window.Levels.push({ id: 'train', bpm: 124, name: 'Le Train', rname: 'Le Train', size: 'grande', classic: true,
-    description: "Du dernier wagon jusqu'à la cabine de la loco, sur un train lancé à pleine vitesse : turbulences, lanceurs de tonneaux, éboulements, panneau de signalisation, wagon décroché, araignée géante. Le premier arrivé conduit le train.",
+    description: "Du dernier wagon jusqu'à la cabine de la loco, sur un train lancé à pleine vitesse : turbulences, lanceurs de tonneaux, éboulements, panneau de signalisation, wagon décroché, araignée géante qui patrouille. Le premier arrivé conduit le train.",
     build: function (ctx) { return build(ctx); } });
 })();
 
