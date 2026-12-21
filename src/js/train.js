@@ -171,7 +171,7 @@
     road.rotation.x = -Math.PI / 2; road.position.set(-24, 0.02, ZMAX / 2); road.userData.noCamBlock = true; k.root0.add(road); var rTex = road.material.map;
     for (var cr2 = 0; cr2 < 9; cr2++) { var dir = cr2 % 3 === 0 ? -1 : 1, cc = [0xd82a2a, 0x2a6ad8, 0xf0c020, 0xe8e8e8, 0x2a9a4a, 0x8a2ad8][cr2 % 6];
       var car = grp([[1.8, 0.8, 4, 0, 0.7, 0, cc], [1.6, 0.7, 2.2, 0, 1.45, -0.2, 0x9ad8f0], [0.4, 0.5, 0.5, -0.9, 0.3, 1.3, 0x1a1a1a], [0.4, 0.5, 0.5, 0.9, 0.3, 1.3, 0x1a1a1a], [0.4, 0.5, 0.5, -0.9, 0.3, -1.3, 0x1a1a1a], [0.4, 0.5, 0.5, 0.9, 0.3, -1.3, 0x1a1a1a]]);
-      if (dir < 0) car.rotation.y = Math.PI; car.userData.vz = dir > 0 ? 22 + rng() * 14 : -18; scen(car, rng() * SPAN, -24 + (dir > 0 ? -1.7 : 1.7)); }
+      if (dir < 0) car.rotation.y = Math.PI; var fj = cr2 - Math.floor(cr2 / 3) - 1; car.userData.vz = dir > 0 ? 27 : -18; scen(car, dir > 0 ? 80 + (fj + 1) * SPAN / 7 : (cr2 / 3) * 300 + 40, -24 + (dir > 0 ? -1.7 : 1.7)); }
     // a river crossing under a bridge
     var riv = new T.Mesh(new T.PlaneGeometry(400, 26), new T.MeshLambertMaterial({ color: 0x3a8ac8, transparent: true, opacity: 0.9 })); riv.rotation.x = -Math.PI / 2; riv.position.y = 0.05; riv.userData.noCamBlock = true; scen(riv, 470, 0);
     var bridge = grp([[0.3, 1.2, 28, -3.2, 0.9, 0, 0x6a6a6a], [0.3, 1.2, 28, 3.2, 0.9, 0, 0x6a6a6a], [7, 0.4, 28, 0, 0.1, 0, 0x5a5a5a]]); scen(bridge, 470, 0);
@@ -206,7 +206,7 @@
     var heli = grp([[2.2, 1.8, 5, 0, 0, 0, 0x2a3a6a], [0.5, 0.5, 4, 0, 0.3, -4, 0x2a3a6a], [0.2, 1.4, 0.6, 0, 0.9, -6, 0x2a3a6a], [1.8, 0.1, 0.4, 0, -1.2, 0, 0x1a1a1a]]); var rotor = bmesh([9, 0.08, 0.4], basic(0x1a1a1a)); rotor.position.y = 1.1; heli.add(rotor);
     var beam = new T.Mesh(new T.CylinderGeometry(0.3, 4, 20, 12, 1, true), basic(0xfff8c0, 0.18)); beam.position.y = -10; heli.add(beam); heli.position.set(0, 22, -8); chase.add(heli);
     var chaseBills = bills(chase, 0, 1.6, -2, 10, 3), chaseLights = flashers([].concat(cops[0].userData.lights, cops[1].userData.lights, cops[2].userData.lights));
-    chase.userData.vz = 31; chase.userData.anim = function (t) { chaseLights(t); chaseBills(t); rotor.rotation.y = t * 25; getaway.position.x = Math.sin(t * 1.7) * 1.4; getaway.rotation.y = Math.cos(t * 1.7) * 0.25; cops.forEach(function (c2, i) { c2.rotation.y = Math.sin(t * 1.5 + i) * 0.15; }); heli.rotation.z = Math.sin(t * 0.8) * 0.1; };
+    chase.userData.vz = 27; chase.userData.anim = function (t) { chaseLights(t); chaseBills(t); rotor.rotation.y = t * 25; getaway.position.x = Math.sin(t * 1.7) * 1.4; getaway.rotation.y = Math.cos(t * 1.7) * 0.25; cops.forEach(function (c2, i) { c2.rotation.y = Math.sin(t * 1.5 + i) * 0.15; }); heli.rotation.z = Math.sin(t * 0.8) * 0.1; };
     scen(chase, 80, -24 - 1.7);
 
     // 2. a bank robbery in a small town: robbers with loot running out, police surrounding it
@@ -228,7 +228,7 @@
     var pFire = fire(pile, 0, 1.4, 0, 6, 1), pSmoke = smoke(pile, 0, 2, 0, 8, true, 1), pL = flashers(aL);
     var meds = [dude(0xf8f8f8), dude(0xf8f8f8), dude(0xe0a040)]; meds.forEach(function (m, i) { m.position.set(-4 + i * 1.3, 0, 10 + i); pile.add(m); });
     pile.userData.anim = function (t) { pFire(t); pSmoke(t); pL(t); meds.forEach(function (m, i) { m.position.x = -4 + i * 1.3 + Math.sin(t * 2 + i * 2) * 1.2; m.rotation.y = Math.sin(t * 2 + i * 2) > 0 ? 1.5 : -1.5; }); };
-    scen(pile, 420, -24);
+    scen(pile, 420, -33);
 
     // 4. a farmhouse on fire, firemen spraying water
     var blaze = new T.Group(), bh = house(0xe8d8b8, 0x9a3a2a); blaze.add(bh); var bF = fire(blaze, 0, 5.5, 0, 9, 1.6), bS = smoke(blaze, 0, 7, 0, 10, true, 1.4);
@@ -241,9 +241,9 @@
     // 5. an overturned truck at the level crossing, barrels rolling everywhere
     var spill = new T.Group(), tk2 = grp([[2.4, 2.6, 4, 0, 1.3, 2.5, 0x3a6aaa], [2.6, 3, 9, 0, 1.5, -4, 0xc8c8c8]]); tk2.rotation.z = Math.PI / 2; tk2.position.set(-1, 1.3, 0); spill.add(tk2);
     var barrels = []; for (var br2 = 0; br2 < 8; br2++) { var bm = new T.Mesh(new T.CylinderGeometry(0.45, 0.45, 1.1, 10), new T.MeshLambertMaterial({ color: [0x2a7ac8, 0xd82a2a, 0xf0c020][br2 % 3] })); bm.rotation.x = Math.PI / 2; spill.add(bm); barrels.push(bm); }
-    var sp2 = smoke(spill, -1, 3, -4, 5, false, 0.8), sl = new T.Mesh(new T.CircleGeometry(5, 16), basic(0x3aff4a, 0.5)); sl.rotation.x = -Math.PI / 2; sl.position.set(4, 0.06, -2); spill.add(sl);
-    spill.userData.anim = function (t) { sp2(t); barrels.forEach(function (bm, i) { var u = (t * 0.15 + i / 8) % 1; bm.position.set(2 + u * 14 + i * 0.4, 0.45, -6 + i * 1.6); bm.rotation.y = 0; bm.rotation.z = u * 30; }); };
-    scen(spill, 740, -30);
+    var sp2 = smoke(spill, -1, 3, -4, 5, false, 0.8), sl = new T.Mesh(new T.CircleGeometry(5, 16), basic(0x3aff4a, 0.5)); sl.rotation.x = -Math.PI / 2; sl.position.set(-6, 0.06, -2); spill.add(sl);
+    spill.userData.anim = function (t) { sp2(t); barrels.forEach(function (bm, i) { var u = (t * 0.15 + i / 8) % 1; bm.position.set(-2 - u * 14 - i * 0.4, 0.45, -6 + i * 1.6); bm.rotation.y = 0; bm.rotation.z = u * 30; }); };
+    scen(spill, 740, -34);
 
     // 6. a UFO abducting a cow
     var ufo = new T.Group(), disc = new T.Mesh(new T.CylinderGeometry(6, 8, 1.4, 20), new T.MeshLambertMaterial({ color: 0x9aa0b0 })); ufo.add(disc); var cup = new T.Mesh(new T.SphereGeometry(3, 14, 8, 0, 6.3, 0, 1.6), new T.MeshLambertMaterial({ color: 0x8af0ff, transparent: true, opacity: 0.7 })); cup.position.y = 0.6; ufo.add(cup);
