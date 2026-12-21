@@ -6645,7 +6645,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     // the sand around the course is solid ground (a heightfield) wherever it is dry beach next to a sand stretch
     try { var C0 = k.C, data = [];
       for (var hi = 0; hi < nx; hi++) { var col0 = []; for (var hj = nz - 1; hj >= 0; hj--) { var wx = x0 + hi * cell, wz = z0 + hj * cell, nn = nearest(wx, wz), ee = nn.d - (nn.p.w / 2 + 0.6), hy = pos[(hj * nx + hi) * 3 + 1];
-        col0.push(nn.p.m === 'g' && ee < 16 && hy > -0.7 ? hy : -6); } data.push(col0); }
+        col0.push(nn.p.m === 'g' && ee < 16 && hy > -0.7 ? hy : -30); } data.push(col0); }
       var hf = new C0.Heightfield(data, { elementSize: cell }), hb = new C0.Body({ mass: 0 }); hb.addShape(hf);
       hb.quaternion.setFromEuler(-Math.PI / 2, 0, 0); hb.position.set(x0, 0, z0 + (nz - 1) * cell); hb._terrain = true; hb.collisionFilterGroup = 1; hb.collisionFilterMask = -1;
       k.ctx.world.addBody(hb); k.bodies.push(hb); } catch (e) { console.error(e); }
