@@ -2826,21 +2826,39 @@
   // ---- FEU (sensual pink fireball: the target dances while burning) / GLACE (ice cone: the target is frozen in a block) ----
   // Both are charged: hold E (bigger, slower to charge), release to fire straight ahead. The projectiles have glowing white eyes.
   function elemEyes(g, r, z) { [-1, 1].forEach(function (s) { var e = new THREE.Mesh(new THREE.BoxGeometry(r * 0.28, r * 0.2, 0.05), new THREE.MeshBasicMaterial({ color: 0xffffff })); e.position.set(s * r * 0.3, r * 0.2, z); g.add(e); var gl = glowSprite(0xffffff, r * 0.9); gl.position.copy(e.position); g.add(gl); }); }
+  var ADD = THREE.AdditiveBlending;
+  function flameMat(c, o, add) { return new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: add ? ADD : THREE.NormalBlending, depthWrite: false }); }
   function elemMesh(k, r) {
-    var g = new THREE.Group();
-    if (k === 'feu') { var b = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff4ab8 })); g.add(b); g.add(glowSprite(0xff5ad8, r * 4)); var core = glowSprite(0xffd0f0, r * 2); g.add(core); elemEyes(g, r, r * 0.95); }
-    else { var cg = new THREE.ConeGeometry(r, r * 3.2, 7); cg.rotateX(Math.PI / 2); var c = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ color: 0x9ae8ff, emissive: 0x2a6a9a, transparent: true, opacity: 0.88 })); g.add(c); g.add(glowSprite(0x9ae8ff, r * 3)); elemEyes(g, r, -r * 1.0); g.children.forEach(function (o) { if (o.isMesh && o !== c) o.position.z = -r * 0.9; }); }
+    var g = new THREE.Group(), L = [];
+    if (k === 'feu') { // layered flames: white-hot core, orange body, pink outer licks, flame tongues trailing behind
+      var core = new THREE.Mesh(new THREE.IcosahedronGeometry(r * 0.45, 1), new THREE.MeshBasicMaterial({ color: 0xffe27a })); g.add(core);
+      var mid = new THREE.Mesh(new THREE.IcosahedronGeometry(r * 0.78, 1), flameMat(0xff7a1a, 0.9)); g.add(mid);
+      var out = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), flameMat(0xff2a8a, 0.55)); g.add(out);
+      var tongues = []; for (var i = 0; i < 9; i++) { var cg = new THREE.ConeGeometry(r * 0.32, r * 1.6, 6); cg.translate(0, r * 0.8, 0); var tm = new THREE.Mesh(cg, flameMat(i % 3 ? 0xff5a1a : 0xff3a9a, 0.85)); var a2 = i / 9 * Math.PI * 2;
+        tm.position.set(Math.cos(a2) * r * 0.45, Math.sin(a2) * r * 0.45, -r * 0.3); tm.rotation.x = -Math.PI / 2 - Math.sin(a2) * 0.5; tm.rotation.y = Math.cos(a2) * 0.5; g.add(tm); tongues.push(tm); }
+      g.add(glowSprite(0xa8306a, r * 2.6)); elemEyes(g, r * 0.9, r * 0.82);
+      g.userData.anim = function (t) { mid.rotation.set(t * 3, t * 4, 0); out.rotation.set(-t * 2, t * 5, t); var f = 1 + 0.12 * Math.sin(t * 37); out.scale.set(f, 1 / f, f); mid.scale.setScalar(1 + 0.08 * Math.sin(t * 29 + 1));
+        tongues.forEach(function (tm, i) { tm.scale.set(1, 0.7 + 0.6 * Math.abs(Math.sin(t * 18 + i * 1.7)), 1); }); };
+    } else { // ice: a cluster of jagged crystals
+      var im = new THREE.MeshLambertMaterial({ color: 0xbaf0ff, emissive: 0x2a6a9a, transparent: true, opacity: 0.85 });
+      for (var j = 0; j < 7; j++) { var cg2 = new THREE.ConeGeometry(r * (j ? 0.3 : 0.45), r * (j ? 1.6 : 2.6), 5); cg2.translate(0, r * (j ? 0.8 : 1.3), 0); var cm = new THREE.Mesh(cg2, im); cm.rotation.set((Math.random() - 0.5) * 1.6, Math.random() * 6, (Math.random() - 0.5) * 1.6); if (!j) cm.rotation.set(0, 0, 0); g.add(cm); }
+      g.add(glowSprite(0x9ae8ff, r * 3)); elemEyes(g, r * 0.6, r * 0.3); g.children.forEach(function (o) { if (o.isMesh && o.material.color && o.material.color.getHex() === 0xffffff) o.position.y += r * 1.2; });
+      g.userData.anim = function (t) { g.rotation.y = t * 1.5; };
+    }
     return g;
   }
+  // one ice spike erupting from the ground, bottom to top
+  function iceSpike(R, x, y, z, h, w) { var cg = new THREE.ConeGeometry(w, h, 5); cg.translate(0, h / 2, 0); var m = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ color: Math.random() < 0.5 ? 0xbaf0ff : 0xdaf8ff, emissive: 0x2a5a8a, transparent: true, opacity: 0.9 }));
+    m.position.set(x, y - 0.1, z); m.rotation.set((Math.random() - 0.5) * 0.5, Math.random() * 6, (Math.random() - 0.5) * 0.5); m.scale.y = 0.01; R.ctx.scene.add(m); (R.spikes || (R.spikes = [])).push({ m: m, t: 0 }); }
   function elemCharge(from, k) {
     var R = game.race; if (!R) return; R.elemChg = R.elemChg || {}; var old = R.elemChg[from]; if (old) R.ctx.scene.remove(old.g);
     var g = elemMesh(k, 1); R.ctx.scene.add(g); R.elemChg[from] = { k: k, g: g, t0: performance.now() }; sfx('riser');
   }
   function elemFire(from, m) {
     var R = game.race; if (!R) return; if (R.elemChg && R.elemChg[from]) { R.ctx.scene.remove(R.elemChg[from].g); delete R.elemChg[from]; }
-    var c = m.c, r = (m.k === 'feu' ? 0.35 : 0.3) + c * (m.k === 'feu' ? 1.1 : 0.9), g = elemMesh(m.k, r); g.position.set(m.p[0], m.p[1], m.p[2]); R.ctx.scene.add(g);
+    var c = m.c, r = (m.k === 'feu' ? 0.35 : 0.3) + c * (m.k === 'feu' ? 1.1 : 0.9), g = elemMesh(m.k, r); g.position.set(m.p[0], m.k === 'glace' ? m.gy : m.p[1], m.p[2]); R.ctx.scene.add(g);
     var sp = m.k === 'feu' ? 20 : 27; g.lookAt(m.p[0] + m.d[0], m.p[1], m.p[2] + m.d[1]);
-    (R.elems || (R.elems = [])).push({ k: m.k, from: from, c: c, r: r, g: g, v: { x: m.d[0] * sp, z: m.d[1] * sp }, life: 2.4, hit: {} }); sfx(m.k === 'feu' ? 'swing' : 'swing');
+    (R.elems || (R.elems = [])).push({ k: m.k, from: from, c: c, r: r, g: g, v: { x: m.d[0] * sp, z: m.d[1] * sp }, life: m.k === 'glace' ? 1.3 + c * 0.6 : 2.4, hit: {}, gy: m.gy, sd: 0 }); sfx(m.k === 'feu' ? 'swing' : 'swing');
   }
   function elemAfflict(R, id, rig, k, c) {
     var dur = k === 'feu' ? 2.2 + 2 * c : 1.6 + 2.4 * c, t = raceTime(), mine = id === Net.id, auth = mine || ((Net.isHost || game.solo) && !R.remotes[id]);
@@ -2855,18 +2873,26 @@
     var R = game.race; if (!R) return;
     if (R.chg) { var ck = Math.min(1, (performance.now() - R.chg.t0) / 1300);
       if (!keys.KeyE || performance.now() - R.chg.t0 > 4000) { var f = { x: -Math.sin(camYaw), z: -Math.cos(camYaw) }, fl = Math.hypot(f.x, f.z) || 1, h = R.rig.chestPosition();
-        var m = { type: 'elem', st: 'fire', k: R.chg.k, c: +ck.toFixed(2), p: [h.x + f.x / fl * 1.2, h.y + 0.4, h.z + f.z / fl * 1.2], d: [f.x / fl, f.z / fl] }; R.chg = null;
-        Net.send(m); elemFire(Net.id, m); R.rig.punch && R.rig.punch(0.05); R.shake = 0.15 + ck * 0.3; } }
+        var m = { type: 'elem', st: 'fire', k: R.chg.k, c: +ck.toFixed(2), p: [h.x + f.x / fl * 1.2, h.y + 0.4, h.z + f.z / fl * 1.2], d: [f.x / fl, f.z / fl], gy: R.rig.position().y - 0.95 }; R.chg = null;
+        var hd = R.rig.fistPosition(); m.p = [hd.x + f.x / fl * 0.8, hd.y + 0.3, hd.z + f.z / fl * 0.8];
+        Net.send(m); elemFire(Net.id, m); R.throwT = performance.now(); R.shake = 0.15 + ck * 0.3; } }
+    if (R.throwT) { var tu = (performance.now() - R.throwT) / 380; if (tu >= 1) { R.throwT = 0; R.rig.castPose = null; } else R.rig.castPose = { p: 'throw', u: 0.82 + 0.18 * Math.min(1, tu * 2.5) }; }
     Object.keys(R.elemChg || {}).forEach(function (id) { var C = R.elemChg[id], rg = rigOf(id); if (!rg) return; var k2 = Math.min(1, (performance.now() - C.t0) / 1300), hp = rg.headPosition(), fw = id === Net.id ? { x: -Math.sin(camYaw), z: -Math.cos(camYaw) } : (rg.forward ? rg.forward() : { x: 0, z: 1 });
-      var sc = 0.3 + k2 * (C.k === 'feu' ? 1.1 : 0.9); C.g.scale.setScalar(sc); C.g.position.set(hp.x + fw.x * (0.9 + sc), hp.y + 0.6 + sc * 0.5, hp.z + fw.z * (0.9 + sc)); C.g.lookAt(C.g.position.x + fw.x, C.g.position.y, C.g.position.z + fw.z); C.g.rotation.z += Math.sin(performance.now() / 60) * 0.05 * k2;
+      var sc = 0.3 + k2 * (C.k === 'feu' ? 1.1 : 0.9), hand = id === Net.id ? (rg.punchArm = 'R', rg.fistPosition()) : (rg.fists ? rg.fists()[1] : hp); C.g.scale.setScalar(sc); C.g.position.set(hand.x, hand.y + sc * 0.6, hand.z);
+      if (id === Net.id) rg.castPose = { p: 'throw', u: 0.3 + k2 * 0.45 }; C.g.lookAt(C.g.position.x + fw.x, C.g.position.y, C.g.position.z + fw.z); C.g.rotation.z += Math.sin(performance.now() / 60) * 0.05 * k2;
+      if (C.g.userData.anim) C.g.userData.anim(t);
       if (Math.random() < 0.5) part(C.g.position, C.k === 'feu' ? 0xff5ad8 : 0xbaf0ff, 0.4 + k2 * 0.5, 0.4, { x: (Math.random() - 0.5) * 2, y: 1.5, z: (Math.random() - 0.5) * 2 }); });
     var cand = [{ id: Net.id, rig: R.rig }]; Object.keys(R.remotes || {}).forEach(function (id) { cand.push({ id: id, rig: R.remotes[id] }); }); if (R.botsInit) Bots.list().forEach(function (b) { cand.push({ id: b.id, rig: b.rig }); });
     for (var i = (R.elems || []).length - 1; i >= 0; i--) { var E = R.elems[i], p = E.g.position; p.x += E.v.x * dt; p.z += E.v.z * dt; E.life -= dt;
       if (E.k === 'feu') { E.g.children[0].scale.setScalar(1 + 0.08 * Math.sin(t * 30)); if (Math.random() < 0.9) part(p, [0xff4ab8, 0xff9a2a, 0xffd0f0][(Math.random() * 3) | 0], E.r * 1.4, 0.5, { x: -E.v.x * 0.05, y: 1.2, z: -E.v.z * 0.05 }); }
-      else { E.g.rotateZ(dt * 6); if (Math.random() < 0.6) part(p, 0xeaffff, E.r, 0.5, { x: 0, y: -0.5, z: 0 }); }
+      else { E.sd -= Math.hypot(E.v.x, E.v.z) * dt; while (E.sd <= 0) { E.sd += 0.55; var hh = 1.1 + E.c * 2.6, ww = 0.25 + E.c * 0.35; for (var n2 = 0; n2 < 3; n2++) iceSpike(R, p.x + (Math.random() - 0.5) * (0.8 + E.c), E.gy, p.z + (Math.random() - 0.5) * 0.5, hh * (0.5 + Math.random() * 0.6), ww); }
+        if (Math.random() < 0.7) part({ x: p.x, y: E.gy + 0.3, z: p.z }, 0xeaffff, 0.6, 0.5, { x: (Math.random() - 0.5) * 3, y: 2.5, z: (Math.random() - 0.5) * 3 }); }
+      if (E.g.userData.anim) E.g.userData.anim(t);
       var done = E.life <= 0;
-      cand.forEach(function (o) { if (done || o.id === E.from || E.hit[o.id] || !o.rig || !o.rig.chestPosition) return; if (o.id === Net.id && R.finished) return; var q = o.rig.chestPosition(); if (Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) < E.r + 0.75) { E.hit[o.id] = 1; elemAfflict(R, o.id, o.rig, E.k, E.c); done = true; for (var j = 0; j < 22; j++) { var an = Math.random() * 6.283; part(q, E.k === 'feu' ? [0xff4ab8, 0xff9a2a][j % 2] : [0xbaf0ff, 0xffffff][j % 2], 0.8, 0.7, { x: Math.cos(an) * 5, y: 2 + Math.random() * 4, z: Math.sin(an) * 5 }); } spawnRing(q, E.k === 'feu' ? 0xff4ab8 : 0x9ae8ff); } });
+      cand.forEach(function (o) { if (done || o.id === E.from || E.hit[o.id] || !o.rig || !o.rig.chestPosition) return; if (o.id === Net.id && R.finished) return; var q = o.rig.chestPosition(), py = E.k === 'glace' ? Math.max(E.gy + 0.5, Math.min(q.y, E.gy + 1 + E.c * 2.6)) : p.y; if (Math.hypot(q.x - p.x, q.y - py, q.z - p.z) < E.r + 0.75 + (E.k === 'glace' ? 0.4 : 0)) { E.hit[o.id] = 1; elemAfflict(R, o.id, o.rig, E.k, E.c); done = true; for (var j = 0; j < 22; j++) { var an = Math.random() * 6.283; part(q, E.k === 'feu' ? [0xff4ab8, 0xff9a2a][j % 2] : [0xbaf0ff, 0xffffff][j % 2], 0.8, 0.7, { x: Math.cos(an) * 5, y: 2 + Math.random() * 4, z: Math.sin(an) * 5 }); } spawnRing(q, E.k === 'feu' ? 0xff4ab8 : 0x9ae8ff); } });
       if (done) { R.ctx.scene.remove(E.g); R.elems.splice(i, 1); } }
+    for (var si = (R.spikes || []).length - 1; si >= 0; si--) { var SP = R.spikes[si]; SP.t += dt; SP.m.scale.y = SP.t < 0.15 ? Math.max(0.01, SP.t / 0.15) : SP.t < 1.3 ? 1 : Math.max(0.01, 1 - (SP.t - 1.3) / 0.4);
+      if (SP.t > 1.7) { R.ctx.scene.remove(SP.m); SP.m.geometry.dispose(); SP.m.material.dispose(); R.spikes.splice(si, 1); } }
     for (var a = (R.afflict || []).length - 1; a >= 0; a--) { var A = R.afflict[a], rg2 = A.rig, c2 = rg2.chestPosition();
       if (t > A.until || !c2) { if (A.m) { R.ctx.scene.remove(A.m); for (var j2 = 0; j2 < 14; j2++) part(c2, 0xeaffff, 0.6, 0.6, { x: (Math.random() - 0.5) * 6, y: 3, z: (Math.random() - 0.5) * 6 }); } R.afflict.splice(a, 1); continue; }
       if (A.k === 'glace') { A.m.position.set(c2.x, c2.y - 0.3, c2.z); if (A.auth && rg2.freezeT != null) rg2.freezeT = Math.max(rg2.freezeT, 0.1); }

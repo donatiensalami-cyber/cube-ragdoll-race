@@ -313,7 +313,7 @@
       // --- intro: the stowaways come from the platform and climb the ladder onto the roof ---
       climbIntro(R, t, host);
       // --- intro: the conductor yells at the stowaways ---
-      if (t < 0 && t > -4.2) { ctlArm.rotation.x = -2.4 + Math.sin(performance.now() / 90) * 0.5; if (introSaid < 1 && t > -3.2) { introSaid = 1; H.flash('LE CONTRÔLEUR : HÉ ! DESCENDEZ DE CE TOIT !'); H.sfx('buzzer'); } }
+      if (t < 0 && t > -4.2) { ctlArm.rotation.x = -2.4 + Math.sin(performance.now() / 90) * 0.5; if (introSaid < 1 && t > -3.2) { introSaid = 1; H.flash('LE CONTRÔLEUR : GET OUT !'); if (window.playGetOut) playGetOut(); else H.sfx('buzzer'); } }
       else if (introSaid < 2 && t >= 0) { introSaid = 2; H.flash('TROP TARD, LE TRAIN PART !'); H.sfx('whistle'); }
       // --- scrolling world ---
       var dz = S.v * dt; [[ground, 200], [bed, 2], [road, 6]].forEach(function (q) { var m = q[0]; m.userData.z0 = m.userData.z0 == null ? m.position.z : m.userData.z0; m.position.z -= dz; while (m.position.z < m.userData.z0 - q[1]) m.position.z += q[1]; });
