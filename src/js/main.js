@@ -3653,7 +3653,7 @@
       else { // keep remotes animating behind results
         Object.keys(R.remotes).forEach(function (id) { R.remotes[id].update(Net.now() - (Net.interpDelay || 110), dt, now / 1000, camera); });
       }
-      if (!(window.Intro && Intro.camera(camera, dt)) && !godCamera(camera) && !(R.sbCam && performance.now() - lastInputT > 2500 && R.sbCam(camera))) updateCamera(dt);
+      if (!(window.Intro && Intro.camera(camera, dt)) && !godCamera(camera) && !(R.sbCam && performance.now() - lastInputT > 2500 && R.sbCam(camera)) && !(R.lvl && R.lvl.camHook && R.lvl.camHook(R, camera, dt))) updateCamera(dt);
       if (window.__camHook) window.__camHook(camera); // tests: frame a close-up
       renderer.render(R.ctx.scene, camera); renderGodWin();
     } else if (game.state !== 'custom' && menuRace()) {
