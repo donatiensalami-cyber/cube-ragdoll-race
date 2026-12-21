@@ -686,6 +686,10 @@
     return rm;
   }
 
+  (function () { var b = $('bSongs'), c = $('bSongsClr'), f = $('songFiles'); if (!b || !window.MySongs) return;
+    function lab() { var n = MySongs.count(); b.textContent = n ? 'Mes musiques (' + n + ')' : 'Mes musiques'; c.style.display = n ? '' : 'none'; }
+    MySongs.reload(lab); b.onclick = function () { f.click(); }; f.onchange = function () { if (f.files.length) MySongs.add(f.files, function () { lab(); toast(MySongs.count() + ' musique(s) : elles jouent pendant tes courses, sur ton ordi seulement'); }); f.value = ''; };
+    c.onclick = function () { MySongs.clear(lab); }; })();
   function startRace(m) {
     if (document.getElementById('wtfFx')) wtfFx(null); if (game.timeScale !== 1 && !game.spec) game.timeScale = 1;
     if (game.race && game.race.startAt === m.startAt) return;
@@ -808,6 +812,7 @@
     camYaw = myYaw + Math.PI; camPitch = ring && !isFighter(Net.id) ? 0.38 : 0.32;
     R.seed = m.seed;
     if (window.Audio2) Audio2.play(ring ? 'ring' : L.id, { goIn: (m.startAt - Net.now()) / 1000, skip: L.size === 'petite' ? 8 : 0 });
+    if (window.MySongs && !ring) { MySongs.stop(); MySongs.start(L.id); }
     if (window.Replay && !ring && !zones) {
       try {
         Replay.startRace({ levelIdx: m.level, seed: m.seed, startAt: m.startAt, mode: 'race', players: m.roster.map(function (id) { var p = Net.players.get(id) || {}; return { id: id, name: p.name, color: p.color, look: resolveLook(id, m.roster.indexOf(id)) }; }) });
@@ -3742,6 +3747,7 @@
     if (R && game.state === 'race' && raceTime() > 2) watchFps(dt);
     if (R && (game.state === 'race' || game.state === 'results')) {
       if (game.state !== 'race' && R.wtf) endWtf();
+      if (game.state !== 'race' && window.MySongs && MySongs.playing()) MySongs.stop();
       if (game.state === 'race') stepRace(dt * (game.timeScale || 1) * (performance.now() < (game.hitStop || 0) ? 0.04 : 1));
       else { // keep remotes animating behind results
         Object.keys(R.remotes).forEach(function (id) { R.remotes[id].update(Net.now() - (Net.interpDelay || 110), dt, now / 1000, camera); });
