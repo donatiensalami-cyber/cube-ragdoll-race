@@ -6770,7 +6770,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var rng = k.rng, S = { v: 0, vt: V0, started: false, end: null, endT: 0, cars: [], dyn: [], fx: [], scen: [], tilt: 0 };
 
     // ---------------- turbulence schedule (same on every client: seeded) ----------------
-    var EV = []; (function () { var t = 9; while (t < 400) { t += 7 + rng() * 8; EV.push({ t: t, dur: 1.4 + rng() * 0.8, roll: (rng() < 0.5 ? -1 : 1) * (0.1 + rng() * 0.1), bump: 0.18 + rng() * 0.22 }); } })();
+    var EV = []; (function () { var t = 9; while (t < 400) { t += 14 + rng() * 10; EV.push({ t: t, dur: 1.2 + rng() * 0.6, roll: (rng() < 0.5 ? -1 : 1) * (0.04 + rng() * 0.04), bump: 0.08 + rng() * 0.1 }); } })();
     var ZMAX = 0;
     function turb(t, zc) {
       var d = (ZMAX - zc) / 70, tt = t - d, o = { y: 0.025 * Math.sin(t * 23 + zc), r: 0.006 * Math.sin(t * 7 + zc * 0.3), x: 0, on: 0 };
@@ -7075,8 +7075,8 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       sigZ -= dz; if (sigZ > ZMAX + 30 && sigZ < ZMAX + 30 + dz * 1.01 + 0.01 && me && onRoof(me)) H.flash('PANNEAU ! SAUTE !');
       if (sigZ < ZMAX + 60 && sigZ > ZMAX + 60 - dz - 0.01) H.sfx('riser');
       // --- turbulence: knock riders off the roofs (local player; bots on the host) ---
-      var tb = S.turbAt(t); if (tb > 0.5 && !S.end) { sfxT -= dt; if (sfxT <= 0) { sfxT = 0.35; H.shake(0.25); var sg = Math.sin(t * 9) > 0 ? 1 : -1;
-        localRacers(R).forEach(function (o) { if (!(o.me || (o.bot && host))) return; var p = o.rig.position(); if (onRoof(p) && o.rig.grounded) o.rig.addVel(new C.Vec3(sg * (3 + tb * 3), 2.5, 0)); }); } }
+      var tb = S.turbAt(t); if (tb > 0.5 && !S.end) { sfxT -= dt; if (sfxT <= 0) { sfxT = 0.7; H.shake(0.2); var sg = Math.sin(t * 9) > 0 ? 1 : -1;
+        localRacers(R).forEach(function (o) { if (!(o.me || (o.bot && host))) return; var p = o.rig.position(); if (onRoof(p) && o.rig.grounded) o.rig.addVel(new C.Vec3(sg * (1.2 + tb * 1.2), 0.8, 0)); }); } }
       // --- loose wagon: its front coupling is broken: it pitches down and sways ---
       CARS.forEach(function (c) { var e = c.extra; e.x = 0; e.y = 0; e.r = 0; e.p = 0;
         if (c.loose && !S.end) { var u = (t % 7) / 7, dip = u > 0.55 && u < 0.9 ? Math.sin((u - 0.55) / 0.35 * Math.PI) : 0; e.p = 0.09 * dip; e.y = -0.5 * dip; e.r = 0.05 * Math.sin(t * 2.3); }
