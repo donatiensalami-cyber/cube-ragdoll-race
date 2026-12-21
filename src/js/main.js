@@ -1474,6 +1474,7 @@
   function spawnGod(from, m) {
     var R = game.race; if (!R) return;
     var G = GODS[m.k]; if (!G) return;
+    if (!m._c) { m._c = 1; m.at += castT(m.k) - 0.35; } startCast(from, m);
     R.gods = R.gods || []; R._godK = m.k;
     if (!m.quiet && from !== Net.id) $('center').textContent = 'POUVOIR DE DIEU : ' + G.name; setTimeout(function () { if ($('center').textContent.indexOf('POUVOIR') === 0) $('center').textContent = ''; }, 1500);
     if (!m.quiet) { sfx('airhorn'); sfx('boom'); impactFrame(false);
@@ -1509,6 +1510,63 @@
     if (m.k === 'nuee') { o.birds = []; for (var nb = 0; nb < 22; nb++) { var bg = new THREE.Group(), bc = [0xff3a3a, 0x3a8aff, 0xffd23f, 0x3ad84a][nb % 4]; var bb = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.3, 0.6), new THREE.MeshLambertMaterial({ color: bc })); bg.add(bb); [-1, 1].forEach(function (sd) { var wgg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.05, 0.3), new THREE.MeshLambertMaterial({ color: bc })); wgg.position.x = sd * 0.4; wgg.userData.s = sd; bg.add(wgg); }); bg.scale.setScalar(1.4); bg.userData.ph = Math.random() * 6.28; bg.userData.r = 3 + Math.random() * 5; o.birds.push(add(bg)); } sfx('piaf'); }
     if (m.k === 'comete') { o.glow = add(glowSprite(0xff8a1a, 6)); if (from === Net.id) { R.auras[Net.id] = { k: 'launch', until: raceTime() + 3.4 }; Net.send({ type: 'fx', pow: 'launch', dur: 3.4 }); } }
     R.gods.push(o);
+  }
+  // ---- god power wind-up: you SEE the character summon it before it fires ----
+  function castT(k) { return k === 'comete' ? 1.9 : 1.5; }
+  var CASTP = { lance: 'throw', meute: 'throw', roche: 'ground', nuee: 'wave', jungle: 'spread', vent: 'spin', comete: 'curl', poing: 'fist' };
+  function bmat(c, op) { return new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op == null ? 1 : op, depthWrite: false, blending: THREE.AdditiveBlending }); }
+  function parrot(c) { var g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: c }); var b = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.28, 0.5), m); g.add(b); var h = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.22), m); h.position.set(0, 0.15, 0.3); g.add(h); var bk = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.12), new THREE.MeshLambertMaterial({ color: 0x222222 })); bk.position.set(0, 0.1, 0.45); g.add(bk);
+    [-1, 1].forEach(function (sd) { var w = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.3), m); w.position.x = sd * 0.38; w.userData.s = sd; g.add(w); }); return g; }
+  function ghostChicken() { var g = new THREE.Group(), m = bmat(0x9ff4ff, 0.75); [[0.4, 0.34, 0.5, 0, 0, 0], [0.24, 0.26, 0.24, 0, 0.26, 0.24], [0.08, 0.08, 0.12, 0, 0.24, 0.42], [0.06, 0.14, 0.14, 0, 0.44, 0.24], [0.08, 0.3, 0.3, -0.24, 0.02, 0], [0.08, 0.3, 0.3, 0.24, 0.02, 0], [0.05, 0.25, 0.05, -0.1, -0.28, 0], [0.05, 0.25, 0.05, 0.1, -0.28, 0]].forEach(function (q) { var b = new THREE.Mesh(new THREE.BoxGeometry(q[0], q[1], q[2]), m); b.position.set(q[3], q[4], q[5]); g.add(b); }); g.add(glowSprite(0x7ae8ff, 1.4)); return g; }
+  function startCast(from, m) {
+    var R = game.race, rg = rigOf(from); if (!rg || !R) return; R.casts = R.casts || [];
+    var C = { from: from, k: m.k, rg: rg, t0: raceTime(), at: m.at, objs: [], m: m, yaw: m.yaw || 0 }; R.casts.push(C);
+    rg.castPose = { p: CASTP[m.k] || 'fist', u: 0 };
+    function add(o) { R.ctx.scene.add(o); C.objs.push(o); return o; }
+    if (m.k === 'lance') { C.bolt = add(new THREE.Group()); var bm = bmat(0xfff27a); for (var i = 0; i < 4; i++) { var seg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.42, 0.09), bm); seg.position.y = i * 0.36; seg.rotation.z = i % 2 ? 0.5 : -0.5; C.bolt.add(seg); } C.bolt.add(glowSprite(0xfff27a, 2.2)); sfx('zap'); }
+    if (m.k === 'meute') { C.chick = add(ghostChicken()); sfx('piaf'); }
+    if (m.k === 'nuee') { C.birds = []; for (var b = 0; b < 16; b++) { var pb = add(parrot([0xff3a3a, 0x3a8aff, 0xffd23f, 0x3ad84a][b % 4])); pb.userData.a = Math.random() * 6.28; pb.userData.h = Math.random() * 5.5; pb.userData.r0 = 14 + Math.random() * 8; C.birds.push(pb); } sfx('piaf'); }
+    if (m.k === 'jungle') { C.vines = []; var vm = new THREE.MeshLambertMaterial({ color: 0x2f9a2f, emissive: 0x0a3a0a }); for (var v = 0; v < 34; v++) { var vb = add(new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.13), vm)); vb.visible = false; C.vines.push(vb); } }
+    if (m.k === 'comete') { C.cracks = []; var cm = bmat(0xffb03a); ['torso', 'torso', 'torso', 'uArmL', 'uArmR', 'thighL', 'thighR', 'head', 'lArmL', 'lArmR', 'shinL', 'shinR'].forEach(function (n, i) { var mm = rg.meshes[Rig.P[n]]; if (!mm) return; var cr = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.03), cm); cr.position.set((Math.random() - 0.5) * 0.25, (Math.random() - 0.5) * 0.25, 0.17); cr.rotation.z = (Math.random() - 0.5) * 2; cr.visible = false; mm.add(cr); C.cracks.push(cr); }); sfx('riser'); }
+    if (m.k === 'poing') { C.glow = add(glowSprite(0xff4f3a, 0.5)); }
+  }
+  function updateCasts(dt) {
+    var R = game.race; if (!R || !R.casts || !R.casts.length) return; var t = raceTime(), now = performance.now() / 1000;
+    for (var i = R.casts.length - 1; i >= 0; i--) {
+      var C = R.casts[i], rg = C.rg, u = Math.max(0, Math.min(1, (t - C.t0) / Math.max(0.1, C.at - C.t0))); if (rg.castPose) rg.castPose.u = u;
+      if (rg === R.rig) { R.rig.freezeT = Math.max(R.rig.freezeT || 0, 0.08); }
+      var fs = rg.fists ? rg.fists() : [rg.chestPosition(), rg.chestPosition()], hR = fs[1], hL = fs[0], c = rg.chestPosition(), p = rg.position(), f = rg.forward ? rg.forward() : { x: Math.sin(C.yaw), z: Math.cos(C.yaw) };
+      if (C.k === 'lance' && C.bolt) { C.bolt.position.set(hR.x, hR.y, hR.z); C.bolt.scale.setScalar(0.3 + u * 1.2); C.bolt.rotation.set(Math.random() * 0.3, now * 6, Math.random() * 0.3); if (Math.random() < 0.6) part({ x: hR.x, y: hR.y + 0.5, z: hR.z }, 0xfff27a, 0.25, 0.25, { x: (Math.random() - 0.5) * 6, y: (Math.random() - 0.5) * 6, z: (Math.random() - 0.5) * 6 }, true); if (u > 0.85) C.bolt.visible = false; }
+      if (C.k === 'meute' && C.chick) { if (u < 0.85) { C.chick.position.set(hR.x, hR.y + 0.25, hR.z); C.chick.rotation.y = Math.atan2(f.x, f.z); } else { var k2 = (u - 0.85) / 0.15; C.chick.position.set(hR.x + f.x * k2 * 3, hR.y + 0.4 + k2 * 0.6, hR.z + f.z * k2 * 3); } }
+      if (C.k === 'roche') { if (Math.random() < 0.5 + u) { var a = Math.random() * 6.28, rr = 0.3 + u * 1.8; part({ x: p.x + f.x * 0.8 + Math.sin(a) * rr, y: p.y - 0.8, z: p.z + f.z * 0.8 + Math.cos(a) * rr }, Math.random() < 0.5 ? 0x8a6a4a : 0x6a5a4a, 0.3, 0.5, { x: Math.sin(a) * 2, y: 2 + u * 3, z: Math.cos(a) * 2 }); } if (rg === R.rig) R.shake = Math.max(R.shake || 0, 0.12 + u * 0.25); }
+      if (C.k === 'nuee' && C.birds) C.birds.forEach(function (b, j) { var d = b.userData, rr2 = d.r0 * (1 - u) + (1.4 + d.h * 0.25) * u, an = d.a + now * (2 + u * 5); b.position.set(p.x + Math.sin(an) * rr2, p.y - 0.5 + d.h * u + (1 - u) * 6, p.z + Math.cos(an) * rr2); b.rotation.y = an + Math.PI / 2; b.children.forEach(function (w) { if (w.userData.s) w.rotation.z = w.userData.s * Math.sin(now * 30 + j) * 0.8; }); });
+      if (C.k === 'jungle' && C.vines) { var nv = Math.floor(u * C.vines.length); C.vines.forEach(function (vb, j) { vb.visible = j < nv; var hy = -0.9 + j * 0.065, an2 = j * 0.75 + now * 1.5; vb.position.set(p.x + Math.sin(an2) * 0.42, p.y + hy, p.z + Math.cos(an2) * 0.42); }); }
+      if (C.k === 'vent') { [hL, hR].forEach(function (h) { part({ x: h.x, y: h.y, z: h.z }, 0x3aff7a, 0.3 + u * 0.3, 0.45, { x: -f.x * 2, y: 0.3, z: -f.z * 2 }, true); }); if (u > 0.8 && Math.random() < 0.5) part({ x: c.x + f.x, y: c.y, z: c.z + f.z }, 0xbaffd0, 0.6, 0.4, { x: f.x * 14, y: 0, z: f.z * 14 }, true); }
+      if (C.k === 'comete') { var pul = 0.5 + 0.5 * Math.sin(now * 20); tintRig(rg, pul > 0.5 ? 0xff6a00 : 0x9a3aff, 0.3 + u * 0.7); if (C.cracks) C.cracks.forEach(function (cr, j) { cr.visible = u > j / C.cracks.length * 0.9; cr.scale.y = 1 + u * 1.5; });
+        for (var q = 0; q < 2; q++) { var a3 = Math.random() * 6.28; part({ x: c.x + Math.sin(a3) * 1.6, y: c.y + (Math.random() - 0.5) * 1.6, z: c.z + Math.cos(a3) * 1.6 }, Math.random() < 0.5 ? 0xff6a00 : 0x9a3aff, 0.35, 0.35, { x: -Math.sin(a3) * 4, y: 0, z: -Math.cos(a3) * 4 }, true); } if (rg === R.rig) R.shake = Math.max(R.shake || 0, u * 0.3); }
+      if (C.k === 'poing' && C.glow) { C.glow.position.set(hR.x, hR.y, hR.z); C.glow.scale.setScalar(0.5 + u * 3); }
+      if (u >= 1) { finishCast(C); R.casts.splice(i, 1); }
+    }
+  }
+  function finishCast(C) {
+    var R = game.race, rg = C.rg; rg.castPose = null; sfx('boom'); if (rg === R.rig) { impactFrame(true); R.shake = 0.8; }
+    var p = rg.position(), f = rg.forward ? rg.forward() : { x: 0, z: 1 };
+    if (C.k === 'jungle' && C.vines) { C.vines.forEach(function (vb) { var a = Math.random() * 6.28; part({ x: vb.position.x, y: vb.position.y, z: vb.position.z }, 0x3ad84a, 0.4, 0.9, { x: Math.sin(a) * 12, y: 3 + Math.random() * 5, z: Math.cos(a) * 12 }); }); }
+    if (C.k === 'roche') spawnRing({ x: p.x + f.x, y: p.y - 0.85, z: p.z + f.z }, 0x8a6a4a);
+    if (C.k === 'comete') { var cr0 = C.cracks; setTimeout(function () { (cr0 || []).forEach(function (cr) { if (cr.parent) cr.parent.remove(cr); }); tintRig(rg, 0, 0); }, 3400); }
+    var keep = [];
+    if (C.k === 'meute' && C.chick) { keep.push(C.chick); var ch = C.chick, t0 = performance.now(), sp = { x: f.x * 13, y: 4, z: f.z * 13 }; (function fly() { var k = (performance.now() - t0) / 1000; if (k > 1.6 || !game.race) { R.ctx.scene.remove(ch); return; } sp.y -= 12 * 0.016; ch.position.x += sp.x * 0.016; ch.position.y = Math.max(p.y - 0.6, ch.position.y + sp.y * 0.016); ch.position.z += sp.z * 0.016; ch.rotation.x += 0.2; requestAnimationFrame(fly); })(); }
+    if (C.k === 'nuee' && C.birds) { C.birds.forEach(function (b) { keep.push(b); }); R.tornados = R.tornados || []; R.tornados.push({ x: p.x, y: p.y - 0.9, z: p.z, birds: C.birds, t0: raceTime(), used: {} }); }
+    C.objs.forEach(function (o) { if (keep.indexOf(o) < 0) R.ctx.scene.remove(o); });
+  }
+  function updateTornados(dt) { // parrot tornado: walk in, ride it up, get flung forward
+    var R = game.race; if (!R || !R.tornados || !R.tornados.length) return; var t = raceTime(), now = performance.now() / 1000;
+    R.tornados = R.tornados.filter(function (T) { var age = t - T.t0, k = age > 5 ? 1 - (age - 5) : 1;
+      T.birds.forEach(function (b, j) { var d = b.userData, an = d.a + now * 7, rr = 1.2 + d.h * 0.3; b.position.set(T.x + Math.sin(an) * rr, T.y + d.h * 1.1 + Math.sin(now * 3 + j) * 0.2, T.z + Math.cos(an) * rr); b.rotation.y = an + Math.PI / 2; b.scale.setScalar(Math.max(0.01, k)); b.children.forEach(function (w) { if (w.userData.s) w.rotation.z = w.userData.s * Math.sin(now * 30 + j) * 0.8; }); });
+      if (Math.random() < 0.4) part({ x: T.x + (Math.random() - 0.5) * 2, y: T.y + Math.random() * 6, z: T.z + (Math.random() - 0.5) * 2 }, 0xffffff, 0.25, 0.4, { x: 0, y: 3, z: 0 }, true);
+      var me = R.rig, q = me.position(), dh = Math.hypot(q.x - T.x, q.z - T.z);
+      if (age < 5 && dh < 2.2 && !T.used.me && q.y < T.y + 8) { var v = me.velocity(); me.addVel(new CANNON.Vec3((T.x - q.x) * 0.5 - v.x * 0.2, 9 - v.y * 0.5, (T.z - q.z) * 0.5 - v.z * 0.2)); if (q.y > T.y + 5.5) { T.used.me = 1; var yaw = camYaw + Math.PI; me.addVel(new CANNON.Vec3(Math.sin(yaw) * 24, 6, Math.cos(yaw) * 24)); sfx('piaf'); sfx('boing'); flashNote('PROPULSÉ PAR LES PERROQUETS !'); } }
+      if (k <= 0) { T.birds.forEach(function (b) { R.ctx.scene.remove(b); }); return false; } return true; });
   }
   function updateGods(dt, t) {
     var R = game.race; if (!R || !R.gods || !R.gods.length) return;
@@ -3023,7 +3081,7 @@
     if (edges.reset && !preStart && !R.finished && R.mode === 'race' && !R.spec) respawnAt(R, R.respawn);
     if (edges.reset && !preStart && R.mode === 'zones') Zones.superGo();
     if (R.mode === 'race') { updateWtf(t, frameDt); updatePuzzle(frameDt, t); }
-    updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updateGods(frameDt, raceTime()); updateWingsFx(frameDt, t); if (R.lvl.onFrame) { try { R.lvl.onFrame(R, frameDt, raceTime(), camera, LH); } catch (e) { console.error(e); R.lvl.onFrame = null; } }
+    updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updateCasts(frameDt); updateTornados(frameDt); updateGods(frameDt, raceTime()); updateWingsFx(frameDt, t); if (R.lvl.onFrame) { try { R.lvl.onFrame(R, frameDt, raceTime(), camera, LH); } catch (e) { console.error(e); R.lvl.onFrame = null; } }
     if (R.mode === 'race' && !preStart && (inp.jump || inp.punch)) beatAction();
     var pendJump = inp.jump, pendPunch = inp.punch;
     edges = {};

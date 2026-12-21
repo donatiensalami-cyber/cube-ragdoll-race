@@ -866,6 +866,17 @@
           drive(ul ? P.lArmL : P.lArmR, qy.mult(qX(CANNON, -2.9)), 1400, 34);
         }
         drive(ul ? P.uArmR : P.uArmL, qy.mult(qX(CANNON, -1.0)), 300, 20); drive(ul ? P.lArmR : P.lArmL, qy.mult(qX(CANNON, -2.5)), 260, 18);
+      } else if (rig.castPose) { // god power wind-up poses (driven from main.js)
+        var cpz = rig.castPose, cu = cpz.u, ct = (t || 0);
+        if (cpz.p === 'throw') { var fwd = cu > 0.82 ? Math.min(1, (cu - 0.82) / 0.12) : 0; drive(P.torso, qy.mult(qX(CANNON, -0.25 + fwd * 0.6)).mult(qY(CANNON, 0.4 - fwd * 0.8)), 400, 24);
+          drive(P.uArmR, qy.mult(qX(CANNON, -2.9 + fwd * 3.6)).mult(qZ(CANNON, -0.2)), 1500, 36); drive(P.lArmR, qy.mult(qX(CANNON, -2.7 + fwd * 2.6)), 1200, 32); drive(P.uArmL, qy.mult(qX(CANNON, -1.3)).mult(qZ(CANNON, -0.3)), 700, 26); drive(P.lArmL, qy.mult(qX(CANNON, -1.4)), 600, 24); }
+        else if (cpz.p === 'ground') { var dn = Math.min(1, cu / 0.3); drive(P.torso, qy.mult(qX(CANNON, 1.15 * dn)), 600, 28); drive(P.head, qy.mult(qX(CANNON, -0.4)), 80, 6);
+          drive(P.uArmL, qy.mult(qX(CANNON, -0.35 * dn)).mult(qZ(CANNON, -0.2)), 900, 30); drive(P.uArmR, qy.mult(qX(CANNON, -0.35 * dn)).mult(qZ(CANNON, 0.2)), 900, 30); drive(P.lArmL, qy.mult(qX(CANNON, -0.2)), 700, 26); drive(P.lArmR, qy.mult(qX(CANNON, -0.2)), 700, 26); }
+        else if (cpz.p === 'wave') { var wv2 = Math.sin(ct * 14) * 0.45; drive(P.uArmR, qy.mult(qZ(CANNON, -2.7 + wv2)), 1300, 34); drive(P.lArmR, qy.mult(qZ(CANNON, -2.9 + wv2 * 1.5)), 1000, 30); drive(P.uArmL, qy.mult(qZ(CANNON, 0.3)), 500, 22); drive(P.lArmL, qy.mult(qZ(CANNON, 0.2)), 400, 20); drive(P.head, qy.mult(qX(CANNON, -0.3)), 60, 5); }
+        else if (cpz.p === 'spin') { var sa = ct * (10 + cu * 14); drive(P.torso, qy.mult(qX(CANNON, 0.2)), 400, 24); drive(P.uArmL, qy.mult(qX(CANNON, sa)).mult(qZ(CANNON, -0.25)), 1600, 30); drive(P.uArmR, qy.mult(qX(CANNON, sa + Math.PI)).mult(qZ(CANNON, 0.25)), 1600, 30); drive(P.lArmL, qy.mult(qX(CANNON, sa)), 1200, 28); drive(P.lArmR, qy.mult(qX(CANNON, sa + Math.PI)), 1200, 28); }
+        else if (cpz.p === 'spread') { var op = cu > 0.8 ? 1 : 0.35 + cu * 0.5; drive(P.torso, qy.mult(qX(CANNON, -0.25 * op)), 400, 24); drive(P.uArmL, qy.mult(qZ(CANNON, 1.6 * op)), 1100, 30); drive(P.uArmR, qy.mult(qZ(CANNON, -1.6 * op)), 1100, 30); drive(P.lArmL, qy.mult(qZ(CANNON, 1.5 * op)), 900, 28); drive(P.lArmR, qy.mult(qZ(CANNON, -1.5 * op)), 900, 28); drive(P.head, qy.mult(qX(CANNON, -0.5 * op)), 60, 5); }
+        else if (cpz.p === 'curl') { var sh = Math.sin(ct * 60) * 0.06 * cu; drive(P.torso, qy.mult(qX(CANNON, 0.75 + sh)), 700, 30); drive(P.head, qy.mult(qX(CANNON, 0.5)), 80, 6); drive(P.uArmL, qy.mult(qX(CANNON, -1.5)).mult(qZ(CANNON, -0.9 + sh)), 1100, 30); drive(P.uArmR, qy.mult(qX(CANNON, -1.5)).mult(qZ(CANNON, 0.9 - sh)), 1100, 30); drive(P.lArmL, qy.mult(qX(CANNON, -2.4)), 900, 28); drive(P.lArmR, qy.mult(qX(CANNON, -2.4)), 900, 28); }
+        else { var pf = cu > 0.85 ? 1 : 0; drive(P.torso, qy.mult(qY(CANNON, 0.5 - pf)), 400, 24); drive(P.uArmR, qy.mult(qX(CANNON, pf ? -1.6 : 0.7)), 1400, 34); drive(P.lArmR, qy.mult(qX(CANNON, pf ? -1.5 : -2.4)), 1100, 30); drive(P.uArmL, qy.mult(qX(CANNON, -1.2)), 600, 24); drive(P.lArmL, qy.mult(qX(CANNON, -1.8)), 500, 22); }
       } else if (rig.blockPose) {
         // guard: both forearms up in front of the face, chin tucked, leaning back
         drive(P.torso, qy.mult(qX(CANNON, -0.12)), 260, 18);
@@ -1027,7 +1038,7 @@
       // ---- arms while running on the ground: procedural sprint pump (readable, in phase with the legs) ----
       var tb = bodies[P.torso];
       var stl = rig.style;
-      if (stl && stl.carry && rig.punchT <= -0.08 && !(rig.windT > 0) && !rig.grab && !rig.grabbedBy && !rig.climb && !(rig.upperT > 0) && !(rig.flinchT > 0) && !rig.holdArm && !(rig.knocked > 0)) {
+      if (stl && stl.carry && !rig.castPose && rig.punchT <= -0.08 && !(rig.windT > 0) && !rig.grab && !rig.grabbedBy && !rig.climb && !(rig.upperT > 0) && !(rig.flinchT > 0) && !rig.holdArm && !(rig.knocked > 0)) {
         // two-handed carry (scythe, hammer, greatsword, flamethrower…): both hands meet in front of the chest
         var qy2 = new T3.Quaternion().setFromAxisAngle(new T3.Vector3(0, 1, 0), rig.yaw), bob2 = Math.sin(rig.cyc * Math.PI * 2) * 0.1 * Math.min(1, gait.hs / 4);
         [[P.uArmL, P.lArmL, 1], [P.uArmR, P.lArmR, -1]].forEach(function (a) {
@@ -1037,7 +1048,7 @@
           var E = S.clone().addScaledVector(up, 0.32);
           setBone(a[0], S, up, fwd, 0.16); setBone(a[1], E, lo, fwd, 0.155);
         });
-      } else if (rig.grounded && !rig.sliding && gait.hs > 1.2 && rig.punchT <= -0.08 && !(rig.windT > 0) && !rig.grab && !rig.grabbedBy && !rig.climb && !rig.blockPose && !(rig.upperT > 0) && !(rig.flinchT > 0) && !rig.holdArm) {
+      } else if (rig.grounded && !rig.sliding && gait.hs > 1.2 && rig.punchT <= -0.08 && !(rig.windT > 0) && !rig.grab && !rig.grabbedBy && !rig.climb && !rig.blockPose && !rig.castPose && !(rig.upperT > 0) && !(rig.flinchT > 0) && !rig.holdArm) {
         var ph2 = rig.cyc * Math.PI * 2, spr = gait.sprint, amp = (0.5 + 0.7 * spr) * (stl && stl.amp || 1), lead2 = Math.sin(ph2 + 0.35) * amp;
         var elb = 1.05 + 0.55 * spr, qyaw = new T3.Quaternion().setFromAxisAngle(new T3.Vector3(0, 1, 0), rig.yaw), ax = new T3.Vector3(1, 0, 0);
         [[P.uArmL, P.lArmL, 1, -lead2], [P.uArmR, P.lArmR, -1, lead2]].forEach(function (a) {
