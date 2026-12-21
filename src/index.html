@@ -136,7 +136,7 @@ kbd{font-family:inherit;font-weight:800;font-size:12px;background:#fff;color:var
 @media (prefers-reduced-motion:reduce){#power .slot.full{animation:none}}
 #active{position:absolute;bottom:92px;left:50%;transform:translateX(-50%);font-family:Inter,sans-serif;font-weight:700;font-size:16px}
 #center{position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);font-size:clamp(48px,10vw,110px);text-align:center;white-space:nowrap}
-#toast{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-size:28px;white-space:nowrap}
+#toast{position:absolute;top:22%;left:50%;transform:translateX(-50%);font-size:20px;white-space:nowrap}
 #ping{position:absolute;bottom:8px;right:12px;font-family:Inter,sans-serif;font-size:12px;opacity:.8}
 #helpbar{position:absolute;bottom:8px;left:12px;font-family:Inter,sans-serif;font-weight:600;font-size:12px;opacity:.85}
 #cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.6);display:none}
@@ -331,7 +331,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:5;bac
   <div id="qte"></div>
   <div id="draft"><span>ASPIRATION</span><div><i></i></div></div>
   <canvas id="speedfx"></canvas>
-  <div id="spd"><b>0</b><i>km/h</i><div class="sbar"><span></span></div></div>
+  <div id="spd" style="display:none"><b>0</b><i>km/h</i><div class="sbar"><span></span></div></div>
   <div id="beat"><i></i><i></i><b></b></div>
   <div id="beatTxt"></div>
   <div id="timer">0:00.0</div>

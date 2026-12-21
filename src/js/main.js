@@ -32,7 +32,8 @@
     pluie: { name: 'Pluie de météores', icon: '*', dur: 0 },
     loup: { name: 'Loup-garou', icon: 'W', dur: 10 },
     oiseau: { name: 'Oiseau', icon: 'v', dur: 8 },
-    liane: { name: 'Liane', icon: '~', dur: 10 }
+    liane: { name: 'Liane', icon: '~', dur: 10 },
+    mdma: { name: 'MDMA', icon: '+', dur: 0 }
   };
   var POWER_KEYS = Object.keys(POWERS);
   var PICK_RESPAWN = 8; // s
@@ -56,7 +57,7 @@
     fpsAcc += dt; fpsN++;
     if (fpsAcc < 2) return;
     var fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
-    if (fps < 42 && QUAL > 0) { QUAL--; localStorage.setItem('crr_q', QUAL); applyQuality(); if (typeof toast === 'function') toast('Qualité graphique réduite pour la fluidité (' + Math.round(fps) + ' FPS)'); }
+    if (fps < 42 && QUAL > 0) { QUAL--; localStorage.setItem('crr_q', QUAL); applyQuality();  }
   }
   renderer.setPixelRatio(QUAL >= 2 ? Math.min(window.devicePixelRatio || 1, 2) : QUAL === 1 ? 1 : 0.75);
   if (QUAL < 2) canvas.style.filter = 'none';
@@ -174,7 +175,7 @@
 
   // ---------------- title screen ----------------
   $('name').value = me.name;
-  $('tutoKeys').innerHTML = KEYS.slice(0, 8).map(function (k) { return '<kbd>' + esc(k[0]) + '</kbd><span>' + esc(k[1]) + '</span>'; }).join('');
+  $('tutoKeys').innerHTML = KEYS.slice(0, 5).map(function (k) { return '<kbd>' + esc(k[0]) + '</kbd><span>' + esc(k[1]) + '</span>'; }).join('');
   $('keysList').innerHTML = KEYS.map(function (k) { return '<kbd>' + esc(k[0]) + '</kbd><span>' + esc(k[1]) + '</span>'; }).join('');
   function drawColors() {
     $('colors').innerHTML = COLORS.map(function (c) {
@@ -493,6 +494,7 @@
       case 'rvote': case 'rgo': if (window.Finale) Finale.onNet(from, m); break;
       case 'puz': if (from !== Net.id) applyPuz(m); break;
       case 'meteor': if (R && R.mode === 'race') spawnMeteor(from, m); break;
+      case 'pill': if (R && R.mode === 'race') spawnPill(from, m); break;
       case 'god': if (R && R.mode === 'race') spawnGod(from, m); break;
       case 'newpartie': game.totals = {}; game.partieOver = null; break;
       case 'lvl': if (from !== Net.id) { game.levelIdx = m.i | 0; renderLobby(); } break;
@@ -823,7 +825,7 @@
     if (!ring && !zones && !game.test && window.Intro && m.startAt - Net.now() > 6000) Intro.start(R, m.rhythm ? 'serum' : 'drop', ZH);
     if (zones) { Zones.begin(R, m, ZH); $('helpbar').textContent = 'Reste dans les cercles · Clic/F attaquer · R super · E échanger avec ton pote · Espace sauter'; }
     // controls reminder during everyone's first race
-    if (!ring && !zones && !game.spec && !game.tutoShown) { game.tutoShown = true; R.tutoUntil = performance.now() + 18000; $('tuto').classList.add('on'); }
+    if (!ring && !zones && !game.spec && !game.tutoShown) { game.tutoShown = true; R.tutoUntil = performance.now() + 8000; $('tuto').classList.add('on'); }
     else $('tuto').classList.remove('on');
   }
   function isFighter(id) { var R = game.race; return !!(R && R.duel && (R.duel.a === id || R.duel.b === id)); }
@@ -1304,7 +1306,7 @@
 
   // ---------------- HUD helpers ----------------
   var toastTimer = 0, noteTimer = 0;
-  function toast(html) { $('toast').innerHTML = html; toastTimer = 2.2; if (game.state === 'race' && Math.random() < 0.4) adPop(); }
+  function toast(html) { $('toast').innerHTML = html; toastTimer = 1.4; }
   var AD_SLOGANS = ['YOU LOOK COOL!', 'FOR SALE!', '100% FRESH', 'CALL NOW!', 'TOTALLY RAD!', 'NEW!', 'DEEP HOUSE!', 'SATISFAIT OU REMBOURSÉ', 'PRIX CHOC!', 'TROP FRAIS', 'APPELEZ LE 3615', 'EXTRA LARGE!'], adLast = 0;
   function adPop(txt) {
     var now = performance.now(); if (now - adLast < 2500) return; adLast = now;
@@ -1314,7 +1316,7 @@
     document.body.appendChild(e); setTimeout(function () { e.remove(); }, 1600);
   }
   window.adPop = adPop;
-  function flashNote(txt) { $('active').textContent = txt; noteTimer = 1.2; }
+  function flashNote(txt) { $('active').textContent = txt; noteTimer = 0.9; }
   function keyHud(R, t, on) {
     var h = '', p = R.power, p2 = R.power2, g = godOf(p, p2), ab = abilityKind();
     if (p) h += '<div><span class="kc">E</span>' + esc(POWERS[p].name) + (p2 ? ' <small>puis ' + esc(POWERS[p2].name) + '</small>' : '') + '</div>';
@@ -1545,7 +1547,7 @@
     var G = GODS[m.k]; if (!G) return;
     if (!m._c) { m._c = 1; m.at += castT(m.k) - 0.35; } startCast(from, m);
     R.gods = R.gods || []; R._godK = m.k;
-    if (!m.quiet && from !== Net.id) $('center').textContent = 'POUVOIR DE DIEU : ' + G.name; setTimeout(function () { if ($('center').textContent.indexOf('POUVOIR') === 0) $('center').textContent = ''; }, 1500);
+     setTimeout(function () { if ($('center').textContent.indexOf('POUVOIR') === 0) $('center').textContent = ''; }, 1500);
     if (!m.quiet) { sfx('airhorn'); sfx('boom'); impactFrame(false);
       var gf = $('godFx'); gf.style.setProperty('--gc', '#' + ('00000' + G.c.toString(16)).slice(-6)); gf.className = 'other'; void gf.offsetWidth; gf.classList.add('on'); clearTimeout(gf._t); gf._t = setTimeout(function () { gf.classList.remove('on'); }, 2000);
       if (from === Net.id) { R.godFov = performance.now(); }
@@ -1819,6 +1821,16 @@
       if (p === 'pluie') for (var pi = 0; pi < 6; pi++) evs.push({ type: 'meteor', to: ahead[0], at: t + 2.2 + pi * 0.4, style: 'rock', off: [(Math.random() - 0.5) * 12, (Math.random() - 0.3) * 14] });
       evs.forEach(function (mm) { Net.send(mm); spawnMeteor(Net.id, mm); });
       flashNote(POWERS[p].name + ' !'); return;
+    }
+    if (p === 'mdma') {
+      var me0 = R.rig.chestPosition(), cand = racersAhead(), pt = null, pd = 1e9;
+      if (!cand.length) cand = others(R).map(function (o) { return o.id; });
+      cand.forEach(function (id) { var rg = rigOf(id); if (!rg) return; var q = rg.position(), d = Math.hypot(q.x - me0.x, q.z - me0.z); if (d < pd) { pd = d; pt = id; } });
+      if (!pt) { flashNote('Personne à défoncer…'); return; }
+      R.rig.punch(0.05); R.shake = 0.12;
+      var pm = { type: 'pill', to: pt, at: t + Math.min(1.4, 0.5 + pd / 40) };
+      Net.send(pm); spawnPill(Net.id, pm);
+      flashNote('MDMA sur ' + (R.names[pt] || '?') + ' !'); return;
     }
     if (p === 'meteore') {
       var tgt = leaderId(true);
@@ -2659,6 +2671,41 @@
   }
   window.__meteorSelf = function () { spawnMeteor(Net.id, { to: Net.id, at: raceTime() + 2.6 }); };
   var LH = { flash: function (t) { flashNote(t); }, center: function (t) { $('center').textContent = t; }, toast: function (h) { toast(h); }, sfx: function (k) { sfx(k); }, shake: function (v) { var R = game.race; if (R) R.shake = Math.max(R.shake || 0, v); }, part: function (p, c, s, l, v) { part(p, c, s, l, v); } };
+  // ---- MDMA: a pill thrown in an arc from the thrower's hand to the target; whoever it hits gets a very warped view for 5 s ----
+  function spawnPill(from, m) {
+    var R = game.race; if (!R) return; var src = rigOf(from); if (!src) return;
+    var g = new THREE.Group(), a = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff5ad8 })), b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: 0x8af0ff }));
+    a.scale.set(1, 1, 1.6); b.scale.set(1, 1, 1.6); a.position.z = 0.12; b.position.z = -0.12; g.add(a); g.add(b); g.add(glowSprite(0xff7ae8, 1.6));
+    var f = src.fistPosition ? src.fistPosition() : src.chestPosition(); g.position.set(f.x, f.y, f.z); R.ctx.scene.add(g);
+    (R.pills || (R.pills = [])).push({ from: from, to: m.to, t0: raceTime(), at: m.at, g: g, p0: { x: f.x, y: f.y, z: f.z } });
+    sfx('swing'); if (m.to === Net.id) toast(esc(R.names[from] || '?') + ' te lance une pilule de MDMA !');
+  }
+  window.__high = function () { var R = game.race; if (R) R.highT = raceTime() + 5; };
+  function updatePills(dt, t) {
+    var R = game.race; if (!R.pills) return;
+    for (var i = R.pills.length - 1; i >= 0; i--) {
+      var P = R.pills[i], rg = rigOf(P.to), k = Math.min(1, (t - P.t0) / Math.max(0.1, P.at - P.t0));
+      if (!rg) { R.ctx.scene.remove(P.g); R.pills.splice(i, 1); continue; }
+      var q = rg.chestPosition(), x = P.p0.x + (q.x - P.p0.x) * k, z = P.p0.z + (q.z - P.p0.z) * k, y = P.p0.y + (q.y - P.p0.y) * k + Math.sin(k * Math.PI) * (2 + Math.hypot(q.x - P.p0.x, q.z - P.p0.z) * 0.12);
+      P.g.position.set(x, y, z); P.g.rotation.x += dt * 14; P.g.rotation.y += dt * 9;
+      if (Math.random() < 0.6) part({ x: x, y: y, z: z }, Math.random() < 0.5 ? 0xff5ad8 : 0x8af0ff, 0.8, 0.5, { x: 0, y: 1, z: 0 });
+      if (k >= 1) {
+        R.ctx.scene.remove(P.g); R.pills.splice(i, 1);
+        for (var j = 0; j < 24; j++) { var an = Math.random() * 6.283, sp = 2 + Math.random() * 5; part(q, [0xff5ad8, 0x8af0ff, 0xfff27a, 0x7aff8a][j % 4], 0.9, 0.9, { x: Math.cos(an) * sp, y: 2 + Math.random() * 5, z: Math.sin(an) * sp }); }
+        spawnRing(q, 0xff5ad8); sfx('pick');
+        if (P.to === Net.id) { R.highT = t + 5; flashNote('T\'ES DÉFONCÉ !'); R.shake = 0.3; }
+        else { var bb = Bots.list().filter(function (b) { return b.id === P.to; })[0]; if (bb && (Net.isHost || game.solo)) { bb.rig.applyHit(new CANNON.Vec3((Math.random() - 0.5) * 6, 5, (Math.random() - 0.5) * 6), 2.2); } }
+      }
+    }
+  }
+  function updateHigh(t) {
+    var R = game.race, c = renderer.domElement, on = R && R.highT && t < R.highT;
+    if (!on) { if (R && R._highOn) { R._highOn = false; c.style.filter = ''; c.style.transform = ''; camera.rotation.z = camera.rotation.z; } return; }
+    R._highOn = true; var left = R.highT - t, e = Math.min(1, left / 0.8, (5 - left) / 0.4), ts = performance.now() / 1000;
+    c.style.filter = 'hue-rotate(' + ((ts * 260) % 360).toFixed(0) + 'deg) saturate(' + (1 + 2.5 * e).toFixed(2) + ') blur(' + (1.6 * e * (0.5 + 0.5 * Math.sin(ts * 3))).toFixed(2) + 'px) contrast(' + (1 + 0.3 * e).toFixed(2) + ')';
+    c.style.transform = 'scale(' + (1.08 + 0.06 * Math.sin(ts * 2.3) * e).toFixed(3) + ',' + (1.08 + 0.06 * Math.cos(ts * 1.7) * e).toFixed(3) + ') skew(' + (9 * e * Math.sin(ts * 1.9)).toFixed(2) + 'deg,' + (5 * e * Math.cos(ts * 1.3)).toFixed(2) + 'deg) rotate(' + (6 * e * Math.sin(ts * 0.9)).toFixed(2) + 'deg)';
+    camera.fov += 18 * e * Math.sin(ts * 2.7); camera.updateProjectionMatrix();
+  }
   function updateMeteors(dt, t) {
     var R = game.race;
     for (var i = R.meteors.length - 1; i >= 0; i--) {
@@ -2935,7 +2982,7 @@
     // HUD speed gauge (local)
     var ltr = R.trails[Net.id], kmh = ltr ? ltr.spd * 3.6 : 0, sg = $('spd');
     if (sg) {
-      sg.style.display = R.mode === 'race' ? 'block' : 'none';
+      sg.style.display = 'none';
       sg.firstChild.textContent = Math.round(kmh);
       var fill = Math.min(1, kmh / 50); sg.lastChild.firstChild.style.width = (fill * 100) + '%';
       sg.lastChild.firstChild.style.background = kmh > 34 ? 'linear-gradient(90deg,#3fe0ff,#fff)' : kmh > 26 ? '#3fe0ff' : '#ff6a13';
@@ -3182,7 +3229,7 @@
     if (edges.reset && !preStart && !R.finished && R.mode === 'race' && !R.spec) respawnAt(R, R.respawn);
     if (edges.reset && !preStart && R.mode === 'zones') Zones.superGo();
     if (R.mode === 'race') { updateWtf(t, frameDt); updatePuzzle(frameDt, t); }
-    updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updateCasts(frameDt); updateTornados(frameDt); updateCollapse(frameDt); if (window.Destruct) Destruct.step(frameDt); updateGods(frameDt, raceTime()); updateWingsFx(frameDt, t); if (R.lvl.onFrame) { try { R.lvl.onFrame(R, frameDt, raceTime(), camera, LH); } catch (e) { console.error(e); R.lvl.onFrame = null; } }
+    updateRhythmFx(frameDt, t); updatePowerFx(frameDt, t); updateMeteors(frameDt, t); updatePills(frameDt, raceTime()); updateHigh(raceTime()); updateCasts(frameDt); updateTornados(frameDt); updateCollapse(frameDt); if (window.Destruct) Destruct.step(frameDt); updateGods(frameDt, raceTime()); updateWingsFx(frameDt, t); if (R.lvl.onFrame) { try { R.lvl.onFrame(R, frameDt, raceTime(), camera, LH); } catch (e) { console.error(e); R.lvl.onFrame = null; } }
     if (R.mode === 'race' && !preStart && (inp.jump || inp.punch)) beatAction();
     var pendJump = inp.jump, pendPunch = inp.punch;
     edges = {};
@@ -3264,7 +3311,7 @@
     if (R.mode === 'zones' && window.Zones) Zones.frame(frameDt, t);
     if (R.tutoUntil) {
       var left = R.tutoUntil - performance.now();
-      $('tutoBar').style.width = Math.max(0, left / 180) + '%';
+      $('tutoBar').style.width = Math.max(0, left / 80) + '%';
       if (left <= 0) { R.tutoUntil = 0; $('tuto').classList.remove('on'); }
     }
 
@@ -3329,14 +3376,15 @@
         if (dx * dx + dy * dy + dz * dz < 1.3 * 1.3 || ex * ex + ey * ey + ez * ez < 1.3 * 1.3) {
           pk.availableAt = t + (R.lvl.pickRespawn || PICK_RESPAWN);
           Net.send({ type: 'pick', i: pk.i, t: t });
+          if (R.power && Math.random() > 0.3) { pk.mesh.visible = false; spawnPop(pk, 0x888888); toast('Caisse vide... (pouvoir de dieu : 30 % de chance)'); return; }
           // weighted: fewer shockwaves in solo (nobody to hit)
-          var pool = game.solo ? ['turbo', 'turbo', 'saut', 'bouclier', 'muscle', 'muscle', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane'] : ['turbo', 'turbo', 'saut', 'muscle', 'muscle', 'bouclier', 'onde', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane'];
+          var pool = game.solo ? ['turbo', 'turbo', 'saut', 'bouclier', 'muscle', 'muscle', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane', 'mdma', 'mdma'] : ['turbo', 'turbo', 'saut', 'muscle', 'muscle', 'bouclier', 'onde', 'orbes', 'eclair', 'pluie', 'loup', 'loup', 'oiseau', 'oiseau', 'liane', 'liane', 'mdma', 'mdma'];
           var got = pool[(Math.random() * pool.length) | 0];
           if (!game.solo && Math.random() < 0.12 && leaderId(false) !== Net.id) got = 'meteore';
           if (R.power && got === R.power) got = pool[(pool.indexOf(got) + 1 + ((Math.random() * (pool.length - 1)) | 0)) % pool.length]; // a 2nd one is always different
           if (!R.power) R.power = got; else R.power2 = got;
           updatePowerHud(); sfx('pick'); spawnPop(pk, 0xffd23f);
-          toast(POWERS[got].name + ' !' + (R.power2 ? ' POUVOIR DE DIEU prêt (G) — si tu utilises E avant, c\'est perdu' : ' (E)'));
+          if (R.power2) flashNote('POUVOIR DE DIEU prêt (G)');
         }
       }
     });

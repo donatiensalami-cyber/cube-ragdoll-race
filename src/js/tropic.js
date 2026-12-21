@@ -304,7 +304,7 @@
       function floorAt(x, y, z) { ray.reset(); world.raycastClosest(new C.Vec3(x, y + 2.5, z), new C.Vec3(x, y - 1.2, z), { collisionFilterMask: 1, skipBackfaces: true }, ray); return ray.hasHit && ray.body && ray.body.type === C.Body.STATIC && !ray.body._terrain ? ray.hitPointWorld.y : null; }
       for (var i = 0; i < pts.length; i++) { var p = pts[i]; if (p.zone) continue;
         if (prev) { var st = Math.hypot(p.x - prev.x, p.z - prev.z); if (st < 6) run += st; else run = next; } var pv = prev; prev = p;
-        if (p.m !== 'g' || run < next || !pv) continue; run = 0; next = 22 + rr() * 10; if (rr() < 0.1) continue;
+        if (p.m !== 'g' || run < next || !pv) continue; run = 0; next = 26;
         var dx = p.x - pv.x, dz = p.z - pv.z, dl = Math.hypot(dx, dz) || 1, sx = dz / dl, sz = -dx / dl, w = Math.min(p.w || 6, 16);
         (w >= 9 ? [-3, 0, 3] : w >= 4.5 ? [-1.4, 1.4] : [0]).forEach(function (o) { var x = p.x + sx * o, z = p.z + sz * o, fy = floorAt(x, p.y, z); if (fy != null) k.powerups.push({ x: x, y: fy + 1.0, z: z }); });
       }
@@ -319,7 +319,7 @@
     inst.killAt = function (x, z) { if (inR(tubeRects, x, z)) return -16; if (inR(waterKill, x, z)) return -1.6;
       // no shortcuts: wander more than 8 m past the edge of the course and you go back to your checkpoint
       var off = 1e9; for (var i = 0; i < pts.length; i++) { var q = pts[i], d = Math.hypot(q.x - x, q.z - z) - q.w / 2; if (d < off) { off = d; if (off < 8) break; } }
-      if (off > 8) return 1e4; return -4; };
+      if (off > 8) return 1e4; return SEA_Y - 0.6; };
     var fogSave = null;
     inst.onFrame = function (R, dt, t, cam, H) { frameFx(R, dt, t, cam, H); LIFE(dt, t, R); };
 
@@ -404,7 +404,7 @@
     // the sand around the course is solid ground (a heightfield) wherever it is dry beach next to a sand stretch
     try { var C0 = k.C, data = [];
       for (var hi = 0; hi < nx; hi++) { var col0 = []; for (var hj = nz - 1; hj >= 0; hj--) { var wx = x0 + hi * cell, wz = z0 + hj * cell, nn = nearest(wx, wz), ee = nn.d - (nn.p.w / 2 + 0.6), hy = pos[(hj * nx + hi) * 3 + 1];
-        col0.push(nn.p.m === 'g' && ee < 16 && hy > -1.2 ? hy : -40); } data.push(col0); }
+        col0.push(nn.p.m === 'g' && ee < 16 && hy > -0.7 ? hy : -6); } data.push(col0); }
       var hf = new C0.Heightfield(data, { elementSize: cell }), hb = new C0.Body({ mass: 0 }); hb.addShape(hf);
       hb.quaternion.setFromEuler(-Math.PI / 2, 0, 0); hb.position.set(x0, 0, z0 + (nz - 1) * cell); hb._terrain = true; hb.collisionFilterGroup = 1; hb.collisionFilterMask = -1;
       k.ctx.world.addBody(hb); k.bodies.push(hb); } catch (e) { console.error(e); }
