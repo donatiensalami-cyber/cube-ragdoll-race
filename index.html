@@ -6878,7 +6878,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     var ground = new T.Mesh(new T.PlaneGeometry(1600, 1600), new T.MeshLambertMaterial({ map: gTex })); ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, ZMAX / 2); ground.receiveShadow = true; ground.userData.noCamBlock = true; k.root0.add(ground);
     var bTex = cvTex(64, 64, function (g, w, h) { g.fillStyle = '#7a7068'; g.fillRect(0, 0, w, h); for (var i = 0; i < 300; i++) { g.fillStyle = Math.random() < 0.5 ? '#5a5048' : '#9a9088'; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } g.fillStyle = '#5a3a22'; g.fillRect(0, 22, w, 20); }, 1, 900);
     var bed = new T.Mesh(new T.PlaneGeometry(4.4, 1800), new T.MeshLambertMaterial({ map: bTex })); bed.rotation.x = -Math.PI / 2; bed.position.set(0, 0.01, ZMAX / 2); bed.userData.noCamBlock = true; k.root0.add(bed);
-    [-0.75, 0.75].forEach(function (x) { var r = new T.Mesh(new T.BoxGeometry(0.12, 0.14, 1800), new T.MeshLambertMaterial({ color: 0x9a9aa2 })); r.position.set(x, 0.08, ZMAX / 2); k.root0.add(r); });
+    S.rails = []; [-0.75, 0.75].forEach(function (x) { var r = new T.Mesh(new T.BoxGeometry(0.12, 0.14, 1800), new T.MeshLambertMaterial({ color: 0x9a9aa2 })); r.position.set(x, 0.08, ZMAX / 2); k.root0.add(r); S.rails.push(r); });
     var gb = new C.Body({ mass: 0, material: k.mat() }); gb.addShape(new C.Box(new C.Vec3(400, 0.5, 900))); gb.position.set(0, -0.5, ZMAX / 2); k._body(gb);
     var SPAN = 900, SZ0 = -300;
     function scen(obj, z0, x) { obj.position.x = x; obj.userData.z = z0; k.root0.add(obj); S.scen.push(obj); return obj; }
@@ -7003,7 +7003,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
     scen(ufo, 340, -55); S.chaos = [chase, heist, pile, blaze, spill, ufo];
     S.lifeStep = function (t, dt) {
       S.scen.forEach(function (o) { var a = o.userData.anim; if (a && near(o)) a(t); if (o.userData.vz) o.userData.z += o.userData.vz * dt; });
-      if (rTex) rTex.offset.y -= S.v * dt / 6;
+      
       birds.forEach(function (b2) { var o = b2.userData.off; b2.position.set(o.x + Math.sin(t * 0.3 + o.ph) * 2, o.y + Math.sin(t * 1.4 + o.ph) * 0.6, o.z + Math.sin(t * 0.2) * 20); var fa = Math.sin(t * 10 + o.ph) * 0.6; b2.userData.w[0].rotation.z = fa; b2.userData.w[1].rotation.z = -fa; });
       bal.position.z -= (S.v - 3) * dt; if (bal.position.z < -300) bal.position.z += 900; bal.position.y = 38 + Math.sin(t * 0.3) * 2; };
     // canyon: high cliffs on both sides for a part of the loop
@@ -7066,7 +7066,8 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       if (t < 0 && t > -4.2) { ctlArm.rotation.x = -2.4 + Math.sin(performance.now() / 90) * 0.5; if (introSaid < 1 && t > -3.2) { introSaid = 1; H.flash('LE CONTRÔLEUR : HÉ ! DESCENDEZ DE CE TOIT !'); H.sfx('buzzer'); } }
       else if (introSaid < 2 && t >= 0) { introSaid = 2; H.flash('TROP TARD, LE TRAIN PART !'); H.sfx('whistle'); }
       // --- scrolling world ---
-      var dz = S.v * dt; gTex.offset.y -= dz / (1600 / 8); bTex.offset.y -= dz / 2;
+      var dz = S.v * dt; [[ground, 200], [bed, 2], [road, 6]].forEach(function (q) { var m = q[0]; m.userData.z0 = m.userData.z0 == null ? m.position.z : m.userData.z0; m.position.z -= dz; while (m.position.z < m.userData.z0 - q[1]) m.position.z += q[1]; });
+      S.rails.forEach(function (rl) { rl.position.z = ZMAX / 2; });
       S.scen.forEach(function (o) { o.userData.z -= dz; if (o.userData.once) { o.position.z = o.userData.z; if (o.userData.z < -400) o.visible = false; return; } var zz = o.userData.z; if (zz < SZ0) o.userData.z += SPAN; else if (zz > SZ0 + SPAN) o.userData.z -= SPAN; o.position.z = o.userData.z; });
       S.lifeStep(Math.max(0, t) + 20, dt); S.mounts.forEach(function (m3) { m3.position.z -= dz * 0.12; if (m3.position.z < -500) m3.position.z += 1760; });
       // signal gantry: every SIG.per s it comes from far ahead and sweeps the whole train
