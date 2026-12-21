@@ -6316,7 +6316,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       var A = axes(), g = new T.Group(); g.position.set(A.o[0], 0, A.o[1]); g.rotation.y = P.yaw; k.root0.add(g);
       var wm = new T.Mesh(new T.BoxGeometry(2.6, 6, L), new T.MeshLambertMaterial({ color: 0x3ad8e8, transparent: true, opacity: 0.75, emissive: 0x0a5a6a })); wm.userData.noCamBlock = true; g.add(wm);
       var foam = new T.Mesh(new T.BoxGeometry(1.2, 0.5, L), new T.MeshLambertMaterial({ color: 0xffffff, emissive: 0x808080 })); foam.position.set(-0.9, 3.1, 0); wm.add(foam);
-      FX.waves.push({ A: A, y: y, L: L, WW: WW, rocks: rocks, mesh: wm, per: 3.6 });
+      FX.waves.push({ A: A, y: y, L: L, WW: WW, rocks: rocks, mesh: wm, per: 6.5 });
       wp(y, WW, 0, 18); wp(y, WW, 0, 36);
       adv(L);
     })();
@@ -6531,7 +6531,7 @@ T>=2*U&&(x._wakeUpAfterNarrowphase=!0)}if(R.allowSleep&&R.type===c.DYNAMIC&&R.sl
       FX.crabs.forEach(function (cr, i) { var b = cr.m.body.position, ch = cr.m.mesh.children, sn = Math.sin(t * 10 + i) * 0.4; if (ch[2]) { ch[2].rotation.y = sn; ch[3].rotation.y = -sn; }
         list.forEach(function (o) { var q = o.rig.position(), dx = q.x - b.x, dz = q.z - b.z, d = Math.hypot(dx, dz); if (d < 1.6 && Math.abs(q.y - b.y) < 1.8) { var iv = 1 / Math.max(d, 0.3); hit(o, { x: dx * iv * 15, y: 9, z: dz * iv * 15 }, 1.1, t, 'PINCÉ PAR UN CRABE !', H, 'crab'); } }); });
       // waves: sweep across from the sea side, rocks shelter you
-      FX.waves.forEach(function (W2) { var u = (t % W2.per) / W2.per, x = W2.WW / 2 + 12 - u * 2.2 * (W2.WW + 12), on = u < 0.45; W2.mesh.position.set(x, W2.y + 3.0, W2.L / 2); W2.mesh.visible = on; W2.mesh.scale.y = on ? 1 : 0.01;
+      FX.waves.forEach(function (W2) { var u = (t % W2.per) / 3.6, x = W2.WW / 2 + 12 - u * 2.2 * (W2.WW + 12), on = u < 0.45; W2.mesh.position.set(x, W2.y + 3.0, W2.L / 2); W2.mesh.visible = on; W2.mesh.scale.y = on ? 1 : 0.01;
         if (!on) return;
         list.forEach(function (o) { var q = o.rig.position(), l = toL(W2.A, q.x, q.z); if (l[1] < 0 || l[1] > W2.L || Math.abs(l[0] - x) > 1.7 || q.y > W2.y + 6.5) return;
           for (var r = 0; r < W2.rocks.length; r++) { var rk = W2.rocks[r]; if (Math.abs(l[1] - rk[1]) < 1.3 && l[0] < rk[0] + 0.5) return; }
