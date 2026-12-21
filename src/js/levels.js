@@ -2688,6 +2688,7 @@
     o = o || {};
     var k = this.k, W = o.penW || 18, top = this.top, x = this.x, z0 = -15, z1 = -2, H = 4.6, gw = 6;
     var wt = o.wallTex || 'brick', wc = o.wallTint || 0xffffff;
+    if (o.open) { this.slab(x, z0, z1 + 0.4, W, top, { tex: o.tex, tint: o.tint }); k.gantry(x, z1 + 2.5, top, 8, false, this.st.truss); var sp0 = k.tp(x, z0 + 6); this.spawn = { x: sp0[0], y: top + 0.05, z: sp0[1], yaw: k.xf.yaw }; this.z = z1 + 0.4; return; }
     this.slab(x, z0, z1 + 0.4, W, top, { tex: o.tex, tint: o.tint });
     k.solid([W + 0.8, H, 0.4], [x, top + H / 2, z0 - 0.2], wc, { tex: wt });
     k.solid([0.4, H, z1 - z0 + 0.4], [x - W / 2 - 0.2, top + H / 2, (z0 + z1) / 2], wc, { tex: wt });

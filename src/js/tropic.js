@@ -19,7 +19,7 @@
         layers: [{ type: 'hills', color: 0x3a9a6a, haze: 0.55, base: -4, h: 90 }, { type: 'hills', color: 0x2a7a5a, haze: 0.3, base: -2, h: 50 }] },
       hemiSky: 0xeaf6ff, hemiGround: 0xf2d8a0, hemiI: 0.5, sun: 0xfff2dc, sunI: 0.85, sunDir: [-0.4, 0.8, -0.45] });
     var c = new Course(k, { floor: { tex: 'planks', tint: PLANK }, base: { tex: 'sand', tint: 0xffffff, bottom: -3 }, fence: 'wood', truss: 0x8a5a2a, killY: -3 });
-    c.x = 0; c.top = 0; c.startPen({ tex: 'planks', tint: PLANK, wallTex: 'planks', wallTint: 0xb07a40 });
+    c.x = 0; c.top = 0; c.startPen({ open: true, tex: 'sand', tint: 0xffffff });
     var P = { x: 0, z: c.z, yaw: 0, y: 0, d: 0 }, pts = [], waterKill = [], tubeRects = [], tubeIn = [], holes = [], FX = { zones: [], crabs: [], waves: [], geysers: [], planks: [], clams: [], currents: [], fish: [], tsu: null, spin: [] };
     for (var pz = -16; pz < c.z; pz += 2) pts.push({ x: 0, z: pz, y: 0, m: 'g', w: 16 });
 
@@ -155,20 +155,42 @@
     })();
     straight(6, { bare: true, planks: true });
     // ======================= 7. LE PONTON QUI S'EFFONDRE =======================
-    cp(); sign('LE PONTON POURRI', '#8a5a2a'); plankFloor(0, 3, P.y); sample(3, 'g', P.y, P.y); adv(3); frame();
+    cp(); sign('LE PONTON AUX REQUINS', '#8a2a2a'); plankFloor(0, 3, P.y); sample(3, 'g', P.y, P.y); adv(3); frame();
     (function () {
-      var y = P.y, rows = 10, pd = 1.9, A = axes();
+      var y = P.y, rows = 16, pd = 1.9, A = axes();
       for (var r = 0; r < rows; r++) for (var cc = 0; cc < 3; cc++) {
         var lx = (cc - 1) * 3.2, lz = r * pd + pd / 2, st = { fall: 0 };
         var m = k.kin([{ size: [3.05, 0.35, pd - 0.08], color: (r + cc) % 3 ? 0xb8864a : 0xa0703a, tex: 'planks' }], [lx, y - 0.18, lz]); m.body._ride = true;
         m.fn = (function (lx, lz, st) { return LK.fPath(C, function (t) { if (st.fall && t > st.fall + 4.5) st.fall = 0; var dy = 0, rx = 0;
           if (st.fall) { if (t < st.fall) { rx = Math.sin(t * 60) * 0.04; } else { var e = t - st.fall; dy = -Math.min(14, 9 * e * e); rx = e * 0.6; } }
-          return [lx, y - 0.18 + dy, lz, rx, 0, 0]; }); })(lx, lz, st);
+          var ph = lx * 1.7 + lz * 0.9, wob = 0.07 + 0.05 * Math.sin(t * 0.7 + ph); // never stable: every plank rocks on the swell
+          return [lx, y - 0.18 + dy + Math.sin(t * 2.1 + ph) * 0.12, lz, rx + Math.sin(t * 1.6 + ph) * wob, 0, Math.sin(t * 1.3 + ph * 1.3) * wob * 1.3]; }); })(lx, lz, st);
         var w = k.tp(lx, lz); FX.planks.push({ x: w[0], z: w[1], y: y, st: st, r: 1.55 });
         if (cc === 1 && r % 3 === 1) wp(y, 3, lx, lz);
       }
       for (var p2 = 0; p2 <= rows; p2 += 2) [-1, 1].forEach(function (s) { k.deco([0.35, 4, 0.35], [s * 4.9, y - 2, p2 * pd], 0x6a4a2a, { tex: 'planks', kind: 'far' }); });
-      var L = rows * pd; waterKill.push(rect(-9, 9, 0, L)); sample(L, 'void', y, y, 12); adv(L);
+      var L = rows * pd; waterKill.push(rect(-9, 9, 0, L)); sample(L, 'void', y, y, 12);
+      // sharks circling under the pontoon: fins cut the water, and whoever falls in gets a lunge
+      var SH = [], gm = new T.MeshStandardMaterial({ color: 0x5a6a78, roughness: 0.6 }), bm = new T.MeshStandardMaterial({ color: 0xe8ecef, roughness: 0.7 }), em = new T.MeshBasicMaterial({ color: 0x0a0a0a });
+      function shark() { var g = new T.Group(), b = new T.Mesh(new T.ConeGeometry(0.55, 3.2, 7), gm); b.rotation.x = Math.PI / 2; g.add(b);
+        var belly = new T.Mesh(new T.ConeGeometry(0.42, 2.6, 7), bm); belly.rotation.x = Math.PI / 2; belly.position.set(0, -0.2, 0.1); g.add(belly);
+        var fin = new T.Mesh(new T.ConeGeometry(0.32, 1.0, 4), gm); fin.position.set(0, 0.75, -0.1); fin.scale.z = 0.35; fin.rotation.x = -0.35; g.add(fin);
+        var tail = new T.Mesh(new T.ConeGeometry(0.4, 1.0, 4), gm); tail.position.set(0, 0.25, -1.85); tail.scale.z = 0.25; tail.rotation.x = -0.6; g.add(tail);
+        [-1, 1].forEach(function (sd) { var e = new T.Mesh(new T.BoxGeometry(0.08, 0.08, 0.08), em); e.position.set(sd * 0.3, 0.12, 1.05); g.add(e); var pf = new T.Mesh(new T.BoxGeometry(0.9, 0.06, 0.4), gm); pf.position.set(sd * 0.6, -0.25, 0.4); pf.rotation.z = sd * -0.3; g.add(pf); });
+        k.root0.add(g); return g; }
+      for (var si = 0; si < 4; si++) SH.push({ g: shark(), ph: si * 1.57, rx: 6 + (si % 2) * 1.5, rz: L / 2 - 1, dir: si % 2 ? 1 : -1, lunge: null });
+      var Az = A, mid = L / 2;
+      FX.sharkList = SH; FX.pontY = y;
+      FX.sharks = function (R, dt, t, H) {
+        var me = R.rig.position(), ml = toL(Az, me.x, me.z), inZone = ml[0] > -9 && ml[0] < 9 && ml[1] > 0 && ml[1] < L;
+        if (inZone && me.y < SEA_Y + 0.6 && !FX.sharkCd) { FX.sharkCd = 2.5; var best = SH[0]; SH.forEach(function (sk) { if (!sk.lunge) best = sk; }); best.lunge = { t: 0, x: me.x, z: me.z }; H.sfx('bat'); H.flash('CROQUÉ PAR UN REQUIN'); H.shake(0.4); }
+        if (FX.sharkCd) FX.sharkCd = Math.max(0, FX.sharkCd - dt);
+        SH.forEach(function (sk) { var a = t * 0.45 * sk.dir + sk.ph, lx = Math.cos(a) * sk.rx, lz = mid + Math.sin(a) * sk.rz, w = toWv(Az, lx, lz), x = Az.o[0] + w[0], z = Az.o[1] + w[1], y = SEA_Y - 0.62 + Math.sin(t * 2 + sk.ph) * 0.05;
+          var tx = -Math.sin(a) * sk.dir * sk.rx, tz = Math.cos(a) * sk.dir * sk.rz, tw = toWv(Az, tx, tz), yaw = Math.atan2(tw[0], tw[1]), pitch = 0;
+          if (sk.lunge) { var u = sk.lunge.t += dt; if (u > 1.4) sk.lunge = null; else { var e = Math.min(1, u / 0.35); x = x + (sk.lunge.x - x) * e; z = z + (sk.lunge.z - z) * e; y = SEA_Y - 0.6 + Math.sin(Math.min(1, u / 1.1) * Math.PI) * 2.6; pitch = -Math.cos(Math.min(1, u / 1.1) * Math.PI) * 0.9; } }
+          sk.g.position.set(x, y, z); sk.g.rotation.set(pitch, yaw, 0, 'YXZ'); });
+      };
+      adv(L);
     })();
     straight(10, { planks: true, bare: true });
     // ======================= 8. LE PASSAGE SOUS-MARIN =======================
@@ -322,25 +344,26 @@
       if (off > 8) return 1e4; return SEA_Y + 0.2; };
     var fogSave = null;
     // intro: the racers walk out of the sea, then hop into the start pen
-    inst.ownIntro = true; var EM = null;
+    inst.ownIntro = true; inst.noPuzzle = true; inst._fx = FX; var EM = null;
     function seaPoint(i) { var sp = c.spawn, base = Math.PI + (i % 2 ? 1 : -1) * (0.15 + Math.floor(i / 2) * 0.16);
       for (var a = 0; a < 12; a++) { var ang = base + (a % 2 ? 1 : -1) * Math.ceil(a / 2) * 0.35, dx = Math.sin(ang), dz = Math.cos(ang), last = null;
         for (var d = 10; d < 90; d += 2) { var x = sp.x + dx * d, z = sp.z + dz * d; if (TR.h(x, z) < SEA_Y - 1.4) return { x: x + dx * 3, z: z + dz * 3, sx: last ? last.x : x, sz: last ? last.z : z }; last = { x: x, z: z }; } }
       return { x: sp.x - 30, z: sp.z - 30, sx: sp.x - 14, sz: sp.z - 14 }; }
     function emergeIntro(R, t, H) {
-      if (t >= -3.0) { if (EM && !EM.done) { EM.done = true; EM.list.forEach(function (o) { o.r.respawn(o.p, 0); }); } return; }
+      if (t >= 0) return;
+      if (t >= -0.8) { if (EM) EM.list.forEach(function (o) { var q = o.r.position(); if (Math.hypot(q.x - o.p.x, q.z - o.p.z) > 0.6) o.r.respawn(o.p, 0); }); return; } // hold on the line until GO
       if (t < -8.6) return;
       if (!EM) { EM = { list: [], t0: t }; H.flash('ILS SORTENT DE L\'EAU'); var i = 0, host = hostish(), L = [{ rig: R.rig, me: true }]; if (R.botsInit && window.Bots) Bots.list().forEach(function (b) { L.push({ rig: b.rig, bot: true }); });
         L.forEach(function (o) { if (!o.rig || !o.rig.position || (o.bot && !host)) return;
           var p = o.rig.position(), sp = seaPoint(i++); EM.list.push({ r: o.rig, p: { x: p.x, y: p.y, z: p.z }, s: sp, d0: (i - 1) * 0.06 }); }); }
-      EM.list.forEach(function (o) { var u = (t - EM.t0 - o.d0) / Math.max(1.5, -3.0 - EM.t0 - 0.4), x, y, z, yaw, S0 = o.s, gy = function (x, z) { return Math.max(SEA_Y, TR.h(x, z)) + 0.9; };
+      EM.list.forEach(function (o) { var u = (t - EM.t0 - o.d0) / Math.max(1.5, -0.8 - EM.t0 - 0.3), x, y, z, yaw, S0 = o.s, gy = function (x, z) { return Math.max(SEA_Y, TR.h(x, z)) + 0.9; };
         if (u < 0) u = 0;
         if (u < 0.45) { var a = u / 0.45; x = S0.x + (S0.sx - S0.x) * a; z = S0.z + (S0.sz - S0.z) * a; y = SEA_Y - 1.6 + (gy(S0.sx, S0.sz) - SEA_Y + 1.6) * Math.min(1, a * 1.15) + Math.abs(Math.sin(a * 14)) * 0.08; yaw = Math.atan2(S0.sx - S0.x, S0.sz - S0.z); }
         else if (u < 0.8) { var b = (u - 0.45) / 0.35, ex = o.p.x - (o.p.x - S0.sx) * 0.0, bx = S0.sx + (o.p.x - S0.sx) * b * 0.82, bz = S0.sz + (o.p.z - S0.sz) * b * 0.82; x = bx; z = bz; y = gy(bx, bz) + Math.abs(Math.sin(b * 16)) * 0.1; yaw = Math.atan2(o.p.x - S0.sx, o.p.z - S0.sz); }
-        else { var e = Math.min(1, (u - 0.8) / 0.2), fx = S0.sx + (o.p.x - S0.sx) * 0.82, fz = S0.sz + (o.p.z - S0.sz) * 0.82; x = fx + (o.p.x - fx) * e; z = fz + (o.p.z - fz) * e; y = gy(fx, fz) + (o.p.y + 0.2 - gy(fx, fz)) * e + Math.sin(e * Math.PI) * 3.6; yaw = 0; }
+        else { var e = Math.min(1, (u - 0.8) / 0.2), fx = S0.sx + (o.p.x - S0.sx) * 0.82, fz = S0.sz + (o.p.z - S0.sz) * 0.82; x = fx + (o.p.x - fx) * e; z = fz + (o.p.z - fz) * e; y = gy(fx, fz) + (o.p.y + 0.2 - gy(fx, fz)) * e + Math.sin(e * Math.PI) * 0.5; yaw = 0; }
         o.r.respawn({ x: x, y: y, z: z }, yaw); });
     }
-    inst.onFrame = function (R, dt, t, cam, H) { emergeIntro(R, t, H); frameFx(R, dt, t, cam, H); LIFE(dt, t, R); };
+    inst.onFrame = function (R, dt, t, cam, H) { emergeIntro(R, t, H); if (FX.sharks && dt > 0) FX.sharks(R, dt, t, H); frameFx(R, dt, t, cam, H); LIFE(dt, t, R); };
 
     // ---------------- per-frame gameplay + visuals ----------------
     var hitCd = {};

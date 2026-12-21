@@ -759,7 +759,7 @@
       mode: ring ? 'ring' : zones ? 'zones' : 'race', duel: ring ? { a: m.a, b: m.b } : null, hp: {}, rage: {}, fs: { atk: null, cd: 0, combo: 0, comboT: 0, rage: 0, stunT: 0, blocking: false }, race: m.race || null,
       grabId: null, grabT: 0, grabbedBy: null, koDone: false, koSent: false, spawnYaw: myYaw, puz: null, respawnYaw: myYaw, bpm: levelBpm(L), beatCombo: 0, beatBoostT: 0, lastBeatHit: -9, wingsT: 0, rings: [], dropPerfect: false, dropHits: 0, auras: {}, meteors: [], parts: [], trails: {}, ondeT: 0, ondeY: 0, beatPenT: 0, beatMiss: 0, dirtyBeat: -9, zoneWas: '', boostCd: 0, speedFlash: 0
     };
-    if (m.puzzle && !ring) { try { buildPuzzle(R, m.puzzle); } catch (e) { console.error(e); R.puz = null; } }
+    if (m.puzzle && !ring && !(R.lvl && R.lvl.noPuzzle)) { try { buildPuzzle(R, m.puzzle); } catch (e) { console.error(e); R.puz = null; } }
     if (ring) {
       R.hp[m.a] = HP_MAX; R.hp[m.b] = HP_MAX;
       if (isFighter(Net.id)) { rig.fightMood = true; rig.hpFrac = 1; }
