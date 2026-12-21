@@ -304,7 +304,7 @@
       function floorAt(x, y, z) { ray.reset(); world.raycastClosest(new C.Vec3(x, y + 2.5, z), new C.Vec3(x, y - 1.2, z), { collisionFilterMask: 1, skipBackfaces: true }, ray); return ray.hasHit && ray.body && ray.body.type === C.Body.STATIC && !ray.body._terrain ? ray.hitPointWorld.y : null; }
       for (var i = 0; i < pts.length; i++) { var p = pts[i]; if (p.zone) continue;
         if (prev) { var st = Math.hypot(p.x - prev.x, p.z - prev.z); if (st < 6) run += st; else run = next; } var pv = prev; prev = p;
-        if (p.m !== 'g' || run < next || !pv) continue; run = 0; next = 26;
+        if (p.m !== 'g' || run < next || !pv) continue; run = 0; next = 38;
         var dx = p.x - pv.x, dz = p.z - pv.z, dl = Math.hypot(dx, dz) || 1, sx = dz / dl, sz = -dx / dl, w = Math.min(p.w || 6, 16);
         (w >= 9 ? [-3, 0, 3] : w >= 4.5 ? [-1.4, 1.4] : [0]).forEach(function (o) { var x = p.x + sx * o, z = p.z + sz * o, fy = floorAt(x, p.y, z); if (fy != null) k.powerups.push({ x: x, y: fy + 1.0, z: z }); });
       }
@@ -321,7 +321,26 @@
       var off = 1e9; for (var i = 0; i < pts.length; i++) { var q = pts[i], d = Math.hypot(q.x - x, q.z - z) - q.w / 2; if (d < off) { off = d; if (off < 8) break; } }
       if (off > 8) return 1e4; return SEA_Y + 0.2; };
     var fogSave = null;
-    inst.onFrame = function (R, dt, t, cam, H) { frameFx(R, dt, t, cam, H); LIFE(dt, t, R); };
+    // intro: the racers walk out of the sea, then hop into the start pen
+    inst.ownIntro = true; var EM = null;
+    function seaPoint(i) { var sp = c.spawn, base = Math.PI + (i % 2 ? 1 : -1) * (0.15 + Math.floor(i / 2) * 0.16);
+      for (var a = 0; a < 12; a++) { var ang = base + (a % 2 ? 1 : -1) * Math.ceil(a / 2) * 0.35, dx = Math.sin(ang), dz = Math.cos(ang), last = null;
+        for (var d = 10; d < 90; d += 2) { var x = sp.x + dx * d, z = sp.z + dz * d; if (TR.h(x, z) < SEA_Y - 1.4) return { x: x + dx * 3, z: z + dz * 3, sx: last ? last.x : x, sz: last ? last.z : z }; last = { x: x, z: z }; } }
+      return { x: sp.x - 30, z: sp.z - 30, sx: sp.x - 14, sz: sp.z - 14 }; }
+    function emergeIntro(R, t, H) {
+      if (t >= -3.0) { if (EM && !EM.done) { EM.done = true; EM.list.forEach(function (o) { o.r.respawn(o.p, 0); }); } return; }
+      if (t < -8.6) return;
+      if (!EM) { EM = { list: [], t0: t }; H.flash('ILS SORTENT DE L\'EAU'); var i = 0, host = hostish(), L = [{ rig: R.rig, me: true }]; if (R.botsInit && window.Bots) Bots.list().forEach(function (b) { L.push({ rig: b.rig, bot: true }); });
+        L.forEach(function (o) { if (!o.rig || !o.rig.position || (o.bot && !host)) return;
+          var p = o.rig.position(), sp = seaPoint(i++); EM.list.push({ r: o.rig, p: { x: p.x, y: p.y, z: p.z }, s: sp, d0: (i - 1) * 0.06 }); }); }
+      EM.list.forEach(function (o) { var u = (t - EM.t0 - o.d0) / Math.max(1.5, -3.0 - EM.t0 - 0.4), x, y, z, yaw, S0 = o.s, gy = function (x, z) { return Math.max(SEA_Y, TR.h(x, z)) + 0.9; };
+        if (u < 0) u = 0;
+        if (u < 0.45) { var a = u / 0.45; x = S0.x + (S0.sx - S0.x) * a; z = S0.z + (S0.sz - S0.z) * a; y = SEA_Y - 1.6 + (gy(S0.sx, S0.sz) - SEA_Y + 1.6) * Math.min(1, a * 1.15) + Math.abs(Math.sin(a * 14)) * 0.08; yaw = Math.atan2(S0.sx - S0.x, S0.sz - S0.z); }
+        else if (u < 0.8) { var b = (u - 0.45) / 0.35, ex = o.p.x - (o.p.x - S0.sx) * 0.0, bx = S0.sx + (o.p.x - S0.sx) * b * 0.82, bz = S0.sz + (o.p.z - S0.sz) * b * 0.82; x = bx; z = bz; y = gy(bx, bz) + Math.abs(Math.sin(b * 16)) * 0.1; yaw = Math.atan2(o.p.x - S0.sx, o.p.z - S0.sz); }
+        else { var e = Math.min(1, (u - 0.8) / 0.2), fx = S0.sx + (o.p.x - S0.sx) * 0.82, fz = S0.sz + (o.p.z - S0.sz) * 0.82; x = fx + (o.p.x - fx) * e; z = fz + (o.p.z - fz) * e; y = gy(fx, fz) + (o.p.y + 0.2 - gy(fx, fz)) * e + Math.sin(e * Math.PI) * 3.6; yaw = 0; }
+        o.r.respawn({ x: x, y: y, z: z }, yaw); });
+    }
+    inst.onFrame = function (R, dt, t, cam, H) { emergeIntro(R, t, H); frameFx(R, dt, t, cam, H); LIFE(dt, t, R); };
 
     // ---------------- per-frame gameplay + visuals ----------------
     var hitCd = {};

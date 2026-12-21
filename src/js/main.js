@@ -65,7 +65,7 @@
   if (QUAL < 2) canvas.style.filter = 'none';
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12;
   document.addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('button')) sfx('ui'); }, true);
   var camera = new THREE.PerspectiveCamera(65, 1, 0.1, 600);
   function resize() {
@@ -1325,7 +1325,7 @@
   function toast(html) { $('toast').innerHTML = html; toastTimer = 1.4; }
   var AD_SLOGANS = ['YOU LOOK COOL!', 'FOR SALE!', '100% FRESH', 'CALL NOW!', 'TOTALLY RAD!', 'NEW!', 'DEEP HOUSE!', 'SATISFAIT OU REMBOURSÉ', 'PRIX CHOC!', 'TROP FRAIS', 'APPELEZ LE 3615', 'EXTRA LARGE!'], adLast = 0;
   function adPop(txt) {
-    var now = performance.now(); if (now - adLast < 2500) return; adLast = now;
+    var now = performance.now(); if (!txt || now - adLast < 6000) return; adLast = now;
     var e = document.createElement('div'); e.className = 'adpop'; e.textContent = txt || AD_SLOGANS[Math.floor(Math.random() * AD_SLOGANS.length)];
     e.style.left = (8 + Math.random() * 50) + 'vw'; e.style.top = (14 + Math.random() * 40) + 'vh'; e.style.setProperty('--r', (Math.random() * 16 - 8).toFixed(1) + 'deg');
     var hues = ['#ff2bd6', '#3fe0ff', '#ffd23f', '#7dff6a']; e.style.textShadow = '4px 4px 0 ' + hues[Math.floor(Math.random() * 4)] + ',8px 8px 0 #15171a';
@@ -1360,8 +1360,8 @@
     var R = game.race; if (!R || mag < 5) return; R.shake = Math.max(R.shake || 0, Math.min(1.2, mag / 22)); game.hitStop = Math.max(game.hitStop || 0, performance.now() + Math.min(110, 30 + mag * 3));
     if (mag > 16) { var c = renderer.domElement; c.style.filter = 'brightness(1.6) contrast(1.25)'; setTimeout(function () { c.style.filter = ''; }, 70); } }
   function impactFrame(strong) { // anime impact frame: inverted, crushed contrast, then a white flash
-    var c = renderer.domElement; c.style.filter = 'invert(1) grayscale(1) contrast(6)'; game.hitStop = performance.now() + (strong ? 190 : 120);
-    setTimeout(function () { c.style.filter = 'brightness(2.2) contrast(1.4)'; }, strong ? 70 : 50); setTimeout(function () { c.style.filter = ''; }, strong ? 150 : 100);
+    var c = renderer.domElement; c.style.filter = 'brightness(1.5) saturate(0.6)'; game.hitStop = performance.now() + (strong ? 110 : 60);
+    setTimeout(function () { c.style.filter = ''; }, strong ? 90 : 60);
   }
   window.__godAs = function (id, k) { var R = game.race, rg = rigOf(id), p = rg.position(); spawnGod(id, { type: 'god', k: k, x: p.x, y: p.y, z: p.z, yaw: 0, at: raceTime() + 0.35, pr: routeProgress(p) }); };
   window.__givePow = function (a) { var R = game.race; R.power = a; R.power2 = null; updatePowerHud(); };
@@ -1960,7 +1960,7 @@
           var mega = R.megaHits > 0, pow = mega ? 2.3 : bat ? 1.9 : 1;
           if (zon) { var zp = Zones.punchOf(Net.id); Zones.hitAny(b.id, { x: f.x * 9 * zp.pow, y: 3.5 * Math.min(zp.pow, 1.4), z: f.z * 9 * zp.pow }, 1.1, zp.st, Net.id); break; }
           b.rig.applyHit(new CANNON.Vec3(f.x * 9 * pow, (3.5 + (i === 1 ? 1.5 : 0)) * pow, f.z * 9 * pow), mega ? 2.0 : 1.1);
-          sfx('hit'); spawnPop(o, mega ? 0xff4f8b : 0xffffff); spawnText(o, 'PAF !', '#ffffff'); R.shake = 0.15;
+          sfx('hit'); spawnPop(o, mega ? 0xff4f8b : 0xffffff); R.shake = 0.12;
           break;
         }
       }
@@ -2456,8 +2456,9 @@
   function updateWtf(t, dt) {
     var R = game.race;
     if ((Net.isHost || game.solo) && !R.finished && t > R.nextWtf && !R.wtf && !(R.lvl && R.lvl.noWtf)) {
+      if (R.lvl && R.lvl.busyAt && R.lvl.busyAt(t)) { R.nextWtf = t + 6; return; } // one big disruption at a time
       var keysW = Object.keys(WTF), kind = keysW[(Math.random() * keysW.length) | 0];
-      R.nextWtf = t + 35 + Math.random() * 20;
+      R.nextWtf = t + 50 + Math.random() * 25;
       var at = t + 2.5;
       if (!game.solo) Net.send({ type: 'wtf', kind: kind, at: at });
       startWtf(kind, at);
@@ -3573,8 +3574,8 @@
       setTimeout(function () { if (game.race === R && R.running) $('center').textContent = ''; }, 2500);
       if (Net.isHost || game.solo) hostCheckEnd();
     }
-    if (!R.engulfed && !R._fallSnd && (pos.y < (R.lvl.killAt ? R.lvl.killAt(pos.x, pos.z) : R.lvl.killY != null ? R.lvl.killY : -20)) && Math.random() < 0.45 && window.playSnd) { playSnd('wilhelm', 0.8, 6); }
-    if (!R.engulfed && (pos.y < (R.lvl.killAt ? R.lvl.killAt(pos.x, pos.z) : R.lvl.killY != null ? R.lvl.killY : -20) || !isFinite(pos.y))) {
+    if (!R.engulfed && !R._fallSnd && !(R.lvl.ownIntro && raceTime() < -2.8) && (pos.y < (R.lvl.killAt ? R.lvl.killAt(pos.x, pos.z) : R.lvl.killY != null ? R.lvl.killY : -20)) && Math.random() < 0.45 && window.playSnd) { playSnd('wilhelm', 0.8, 6); }
+    if (!R.engulfed && !(R.lvl.ownIntro && raceTime() < -2.8) && (pos.y < (R.lvl.killAt ? R.lvl.killAt(pos.x, pos.z) : R.lvl.killY != null ? R.lvl.killY : -20) || !isFinite(pos.y))) {
       rev('fall', { id: Net.id });
       respawnAt(R, R.respawn); toast('Plouf !'); sfx('knock');
     }
@@ -3729,7 +3730,7 @@
     camLook.lerp(target, 1 - Math.exp(-dt * 18));
     camera.position.copy(camPos);
     if (R.spdShake) { camera.position.x += (Math.random() - 0.5) * R.spdShake; camera.position.y += (Math.random() - 0.5) * R.spdShake; }
-    if (R.shake > 0) { R.shake -= dt; var s = R.shake * 0.6; camera.position.x += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s; }
+    if (R.shake > 0) { R.shake -= dt; var s = R.shake * 0.38; camera.position.x += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s; }
     camera.lookAt(camLook);
   }
 

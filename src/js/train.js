@@ -411,7 +411,7 @@
       return true;
     }
     var inst = k.instance(spawn, fin, -50, {});
-    inst.kit = k; inst.ownIntro = true; inst.hideCp = true; inst.funName = 'Le Train'; inst.noCollapse = true; inst.noMecha = true; inst.pickRespawn = 9; inst.trainState = S;
+    inst.kit = k; inst.ownIntro = true; inst.hideCp = true; inst.busyAt = function (t) { for (var d = -1; d <= 14; d += 1) if (S.turbAt(t + d) > 0.2) return true; return false; }; inst.funName = 'Le Train'; inst.noCollapse = true; inst.noMecha = true; inst.pickRespawn = 9; inst.trainState = S;
     inst.walkPts = CARS.map(function (c) { return { x: 0, z: c.zc, y: top(c), w: c.L, m: 'g' }; });
     // falling off: off the sides -> back to the checkpoint at once; in a gap -> as soon as you hit the ballast
     inst.killAt = function (x, zz) { if (S.end || !S.started) return -60; if (Math.abs(x) > (zz < CARS[0].z1 ? 5 : CW / 2 + 1.6)) return 1e4; return 0.8; };
