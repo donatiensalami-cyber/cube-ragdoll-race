@@ -627,7 +627,7 @@
   }
   function startCity(R, list) {
     S.city = { t0: S.now, laws: [], voteT: S.now + 25, fest: null, festT: S.now + 60, stops: stopsInit(), mon: { x: 0, z: 55, n: 0, done: false } };
-    S.city.mon.pieces = monumentPieces(0, 55); S.city.bus = makeBus(); S.lawK = {}; S.city.treasury = 30; S.city.graves = []; S.city.waveT = S.now + 150; S.city.dist = distInit(); jobsInit(list); resInit();
+    S.city.mon.pieces = monumentPieces(0, 55); S.city.bus = makeBus(); S.lawK = {}; S.city.treasury = 30; S.city.graves = []; S.city.waveT = S.now + 150; S.city.dist = distInit(); jobsInit(list); resInit(); S.city.happy = 60;
     if (H().center) H().center('LE VILLAGE DEVIENT UNE VILLE !'); if (H().sfx) { H().sfx('airhorn'); H().sfx('wow'); }
     if (H().note) H().note('Monument, code civil, fêtes et bus : la ville est née'); drawBoard([]);
     list.forEach(function (o) { if (!o.driving && Math.random() < 0.6) bubble(o, rnd(['On est une vraie ville !', 'Il nous faut un maire', 'Construisons un monument !', 'Faut des lois ici'])); });
@@ -635,7 +635,7 @@
   function monumentDone(list) { if (H().center) H().center('MONUMENT TERMINÉ !'); if (H().sfx) H().sfx('airhorn'); S.city.festT = S.now; list.forEach(function (o) { o.L.mood = Math.min(1, (o.L.mood || 0) + 0.4); }); }
   function cityStep(R, list, dt, t) {
     if (!S.city) { if (S.forceCity || t > 900) { S.forceCity = false; startCity(R, list); } return; }
-    var CY = S.city, B = CY.bus; districtStep(list, dt, t, R.rig && !R.spec ? R.rig : null); resStep(list, dt, t, R.rig && !R.spec ? R.rig : null);
+    var CY = S.city, B = CY.bus; districtStep(list, dt, t, R.rig && !R.spec ? R.rig : null); resStep(list, dt, t, R.rig && !R.spec ? R.rig : null); moraleStep(list, dt, t, R.rig && !R.spec ? R.rig : null);
     // bus: drives the loop, waits 3 s at each stop
     if (B) {
       if (B.wait > 0) { B.wait -= dt; if (B.wait <= 0) { B.at = null; B.s += 0.5; } }
@@ -646,11 +646,11 @@
     // civil code: a citizen proposes a law, the others vote
     if (!CY.vote && t > CY.voteT) { var cands = LAWS.filter(function (l) { return CY.laws.indexOf(l) < 0; }), who = rnd(list.filter(function (o) { return !o.driving; })); if (cands.length && who) { var law = rnd(cands); CY.vote = { law: law, who: who, end: t + 7 }; bubble(who, 'Je propose une loi : ' + law.t, 5); if (H().note) H().note('VOTE : ' + law.t); } else CY.voteT = t + 60; }
     if (CY.vote && t > CY.vote.end) { var V = CY.vote, yes = 0, no = 0; list.forEach(function (o) { if (o.driving) return; var y = Math.random() < 0.45 + (o.L.mood || 0) * 0.3 + aff(o, V.who) * 0.4; if (y) yes++; else no++; bubble(o, y ? 'POUR !' : 'CONTRE !', 2); });
-      if (yes > no) { CY.laws.push(V.law); if (CY.laws.length > 6) CY.laws.shift(); S.lawK = {}; CY.laws.forEach(function (l) { for (var kk in l.e) S.lawK[kk] = (S.lawK[kk] || 1) * l.e[kk]; }); drawBoard(CY.laws); if (H().center) H().center('LOI ADOPTÉE (' + yes + ' contre ' + no + ')'); if (H().sfx) H().sfx('finish'); }
-      else if (H().note) H().note('Loi rejetée : ' + V.law.t + ' (' + yes + ' pour, ' + no + ' contre)');
+      if (yes > no) { CY.laws.push(V.law); if (CY.laws.length > 6) CY.laws.shift(); S.lawK = {}; CY.laws.forEach(function (l) { for (var kk in l.e) S.lawK[kk] = (S.lawK[kk] || 1) * l.e[kk]; }); drawBoard(CY.laws); vibe(3, 'loi adoptée'); if (H().center) H().center('LOI ADOPTÉE (' + yes + ' contre ' + no + ')'); if (H().sfx) H().sfx('finish'); }
+      else if ((vibe(-2, 'loi rejetée'), H().note)) H().note('Loi rejetée : ' + V.law.t + ' (' + yes + ' pour, ' + no + ' contre)');
       CY.vote = null; CY.voteT = t + 55 + Math.random() * 30; }
     // festivals
-    if (!CY.fest && t > CY.festT) { CY.fest = { end: t + 30 }; if (H().center) H().center('FÊTE DE LA VILLE !'); if (H().sfx) H().sfx('airhorn'); list.forEach(function (o) { if (!o.driving && ['war', 'bus', 'meet'].indexOf(o.L.act) < 0 && Math.random() < 0.85) start(o, 'party', R, list); }); }
+    if (!CY.fest && t > CY.festT) { CY.fest = { end: t + 30 }; vibe(12, 'fête'); list.forEach(function (o) { o.L.anger = 0; if (o.L.ven) o.L.ven *= 0.5; }); if (H().center) H().center('FÊTE DE LA VILLE !'); if (H().sfx) H().sfx('airhorn'); list.forEach(function (o) { if (!o.driving && ['war', 'bus', 'meet'].indexOf(o.L.act) < 0 && Math.random() < 0.85) start(o, 'party', R, list); }); }
     if (CY.fest) { if (H().pop && Math.random() < dt * 5) { var fa = Math.random() * TAU; H().pop({ x: 18 + Math.sin(fa) * 8, y: 7 + Math.random() * 6, z: 20 + Math.cos(fa) * 8 }, [0xff2bd6, 0x3fe0ff, 0xffd23f, 0x7dff6a][(Math.random() * 4) | 0]); }
       if (H().sfx && Math.random() < dt * 0.6) H().sfx('boom');
       if (t > CY.fest.end) { CY.fest = null; CY.festT = t + 140 + Math.random() * 60; list.forEach(function (o) { if (o.L.act === 'party') end(o); }); } }
@@ -691,7 +691,7 @@
   function cityHud() {
     var el = document.getElementById('cityHud'); if (!el) { el = document.createElement('div'); el.id = 'cityHud'; el.style.cssText = 'position:fixed;left:18px;bottom:18px;z-index:30;pointer-events:none;font:700 13px/1.45 Arial,sans-serif;color:#fff;background:rgba(21,23,26,.72);padding:8px 12px;border-left:4px solid #ffd23f;border-radius:4px;max-width:250px'; document.body.appendChild(el); }
     var CY = S.city, D = CY.dist, built = D.list.filter(function (b) { return b.done; }).length, site = D.list.filter(function (b) { return b.started && !b.done; })[0];
-    var h = '<b style="font:900 15px Anton,Impact,sans-serif;letter-spacing:1px">LA VILLE</b><br>Caisse : <b style="color:#ffd23f">' + Math.round(CY.treasury) + ' pièces</b><br>Bâtiments : ' + built + ' / ' + D.list.length + (site ? '<br>Chantier : ' + BNAME[site.k] + ' ' + Math.round(site.n / site.pieces.length * 100) + ' %' : D.next ? '<br>Prochain : ' + BNAME[D.next.k] + ' (' + D.next.cost + ' pièces)' : '') + (CY.res ? '<br>Nourriture : <b>' + Math.round(CY.res.food) + '</b> · Matériaux : <b>' + Math.round(CY.res.mat) + '</b> · Cristaux : <b style="color:#d08aff">' + Math.round(CY.res.crys) + '</b>' + (CY.focus ? '<br>Priorité : ' + RES_NAME[CY.focus] : '') + (CY.orbs && CY.orbs.length ? '<br>Power-ups forgés : ' + CY.orbs.length : '') : '') + '<br>Maire : ' + (CY.mayor ? CY.mayor.name.split(' ')[0] : 'aucun') + (CY.wave ? '<br><b style="color:#ff5a5a">ATTAQUE DE MONSTRES !</b> (' + CY.wave.mobs.filter(function (m) { return m.hp > 0; }).length + ')' : '') + (CY.graves.length ? '<br>Cimetière : ' + CY.graves.length : '');
+    var h = '<b style="font:900 15px Anton,Impact,sans-serif;letter-spacing:1px">LA VILLE</b><br>Caisse : <b style="color:#ffd23f">' + Math.round(CY.treasury) + ' pièces</b><br>Bâtiments : ' + built + ' / ' + D.list.length + (site ? '<br>Chantier : ' + BNAME[site.k] + ' ' + Math.round(site.n / site.pieces.length * 100) + ' %' : D.next ? '<br>Prochain : ' + BNAME[D.next.k] + ' (' + D.next.cost + ' pièces)' : '') + (CY.res ? '<br>Nourriture : <b>' + Math.round(CY.res.food) + '</b> · Matériaux : <b>' + Math.round(CY.res.mat) + '</b> · Cristaux : <b style="color:#d08aff">' + Math.round(CY.res.crys) + '</b>' + (CY.focus ? '<br>Priorité : ' + RES_NAME[CY.focus] : '') + (CY.orbs && CY.orbs.length ? '<br>Power-ups forgés : ' + CY.orbs.length : '') : '') + '<br>Moral : <b style="color:' + (CY.happy >= 75 ? '#7dff6a' : CY.happy >= 50 ? '#fff' : CY.happy >= 25 ? '#ffb13f' : '#ff5a5a') + '">' + Math.round(CY.happy) + ' / 100 ' + (CY.happy >= 75 ? 'EUPHORIE (récolte x1.5, cadeaux)' : CY.happy >= 50 ? 'content' : CY.happy >= 25 ? 'mécontent (récolte x0.75)' : 'CRISE (grève, vols, départs)') + '</b>' + (CY.whyT > S.now ? ' <span style="opacity:.7">' + CY.lastWhy + '</span>' : '') + '<br>Maire : ' + (CY.mayor ? CY.mayor.name.split(' ')[0] : 'aucun') + (CY.wave ? '<br><b style="color:#ff5a5a">ATTAQUE DE MONSTRES !</b> (' + CY.wave.mobs.filter(function (m) { return m.hp > 0; }).length + ')' : '') + (CY.graves.length ? '<br>Cimetière : ' + CY.graves.length : '');
     if (h !== el._h) { el._h = h; el.innerHTML = h; }
   }
   function distInit() {
@@ -704,9 +704,34 @@
   function giveJob(b, list) { var j = JOBOF[b.k]; if (!j) return; var free = list.filter(function (o) { return !o.L.job && !o.L.monster; }); if (!free.length) return; var o = rnd(free);
     o.L.job = { k: j, b: b, x: b.x - b.side * 5.6, z: b.z + (Math.random() - 0.5) * 2 }; bubble(o, 'Je suis ' + j + ' maintenant !', 3); news(o.name.split(' ')[0] + ' devient ' + j); if (j === 'maire') { S.city.mayor = o; crown(o); } }
   function crown(o) { if (o.crown) return; var T = S.T, g = new T.Group(); [[0, 0], [0.12, 0.1], [-0.12, 0.1]].forEach(function (q) { var m = new T.Mesh(new T.BoxGeometry(0.1, 0.18 + q[1], 0.1), new T.MeshBasicMaterial({ color: 0xffd23f })); m.position.set(q[0], 0.1, 0); g.add(m); }); var bnd = new T.Mesh(new T.BoxGeometry(0.4, 0.08, 0.4), new T.MeshBasicMaterial({ color: 0xffb000 })); g.add(bnd); S.scene.add(g); o.crown = g; }
+  // ---------------- MORALE: every bad thing costs, every good thing pays ----------------
+  function vibe(d, why) { var CY = S.city; if (!CY) return; var h0 = CY.happy; CY.happy = Math.max(0, Math.min(100, CY.happy + d)); CY.lastWhy = (d > 0 ? '+' : '') + Math.round(d) + ' ' + why; CY.whyT = S.now + 6;
+    var tier = function (h) { return h >= 75 ? 3 : h >= 50 ? 2 : h >= 25 ? 1 : 0; }; if (tier(CY.happy) !== tier(h0)) { var msg = ['LA VILLE EST EN CRISE', 'LA VILLE EST MÉCONTENTE', 'LA VILLE VA BIEN', 'LA VILLE EST EN EUPHORIE'][tier(CY.happy)]; if (H().center) H().center(msg); news(['grève, vols et départs : les habitants n\'en peuvent plus', 'les habitants râlent et travaillent moins', 'le calme revient', 'tout le monde est heureux, la production explose'][tier(CY.happy)]); } }
+  function hasB(k) { var D = S.city && S.city.dist; return !!(D && D.list.some(function (b) { return b.done && b.k === k; })); }
+  function yieldK() { var h = S.city.happy; return (h >= 75 ? 1.5 : h >= 50 ? 1 : h >= 25 ? 0.75 : 0.5) * (hasB('ecole') ? 1.2 : 1); }
+  function moraleStep(list, dt, t, me) {
+    var CY = S.city; CY.mT = (CY.mT || 0) + dt; if (CY.mT < 1) return; CY.mT = 0; var h = CY.happy;
+    var alive = list.filter(function (o) { return !o.L.dead && !o.L.away; }), ang = alive.reduce(function (a, o) { return a + o.L.anger; }, 0) / Math.max(1, alive.length);
+    CY.happy = Math.max(0, Math.min(100, h + (55 - h) * (hasB('parc') ? 0.012 : 0.006) - ang * 0.4 + (CY.fest ? 0.5 : 0)));
+    if (hasB('boulangerie') && t > (CY.bakeT || 0)) { CY.bakeT = t + 20; CY.res.food += 1; }
+    if (hasB('cafe')) alive.forEach(function (o) { o.L.anger = Math.max(0, o.L.anger - 0.004); });
+    if (hasB('hopital')) alive.forEach(function (o) { if ((o.L.hp || 3) < 3 && Math.random() < 0.05) o.L.hp = 3; });
+    // euphoria: gifts, early festivals, fewer monster waves
+    if (h >= 75) { if (t > (CY.giftT || 0)) { CY.giftT = t + 70; var gv = rnd(alive); if (gv) { if (CY.orbs.length < 3) { var T = S.T, ob = new T.Mesh(new T.IcosahedronGeometry(0.4, 0), new T.MeshLambertMaterial({ color: 0x7dff6a, emissive: 0x2a8a1a })); ob.position.set(13.5 + CY.orbs.length * 1.1, 1.2, 27); S.scene.add(ob); CY.orbs.push(ob); bubble(gv, 'Un cadeau pour le héros, à l\'entrepôt !', 3.5); news(gv.name.split(' ')[0] + ' offre un power-up (entrepôt)'); }
+          CY.treasury += 8; } }
+      if (!CY.fest && CY.festT - t > 40) CY.festT -= 2; if (!CY.wave && CY.waveT - t < 200) CY.waveT += 0.5;
+      if (Math.random() < 0.3 && H().pop) { var po = rnd(alive); if (po) { var pp = po.rig.headPosition ? po.rig.headPosition() : po.rig.chestPosition(); H().pop({ x: pp.x, y: pp.y + 0.6, z: pp.z }, 0x7dff6a); } } }
+    // crisis: strikes, thefts, people leaving town, riots
+    if (h < 25) {
+      if (t > (CY.theftT || 0)) { CY.theftT = t + 40; if (hasB('police')) { news('un voleur tente de piller la caisse, la police l\'arrête'); vibe(2, 'police'); } else { var lost = Math.round(CY.treasury * 0.2 + 2); CY.treasury = Math.max(0, CY.treasury - lost); var sl = ['food', 'mat'][(Math.random() * 2) | 0]; CY.res[sl] = Math.max(0, CY.res[sl] - 4); news('PILLAGE : ' + lost + ' pièces et des ' + RES_NAME[sl] + ' volés'); if (H().sfx) H().sfx('buzzer'); } }
+      if (t > (CY.exoT || 0)) { CY.exoT = t + 55; var lv = rnd(alive.filter(function (o) { return !o.driving && !o.L.monster && o !== CY.mayor && ['war', 'defend', 'funeral'].indexOf(o.L.act) < 0; })); if (lv && alive.length > 4) { end(lv); bubble(lv, 'J\'en ai marre, je quitte cette ville !', 3); news(lv.name.split(' ')[0] + ' quitte la ville'); setTimeout(function () { if (!S || lv.L.dead) return; lv.L.away = true; lv.driving = true; lv.rig.setVisible(false); }, 2500); } }
+      if (Math.random() < 0.08) { var ri = rnd(alive.filter(function (o) { return !o.driving && !o.L.monster; })); if (ri) { ri.L.anger = Math.min(1, ri.L.anger + 0.3); bubble(ri, rnd(['GRÈVE !', 'On veut à manger !', 'Démission du maire !', 'Ras le bol !']), 2.5); } }
+    } else if (h >= 40) list.forEach(function (o) { if (o.L.away && Math.random() < 0.03) { o.L.away = false; o.driving = false; o.rig.respawn({ x: 0, y: 0.3, z: 4 }, 0); o.rig.setVisible(true); bubble(o, 'Il paraît que ça va mieux ici, je reviens !', 3); news(o.name.split(' ')[0] + ' revient en ville'); vibe(3, 'retour'); } });
+    if (h < 50 && h >= 25 && Math.random() < 0.05) { var gr = rnd(alive.filter(function (o) { return !o.driving; })); if (gr) bubble(gr, rnd(['On bosse trop pour rien', 'C\'est nul ici en ce moment', 'Le maire fait rien', 'Grrr']), 2.5); }
+  }
   function news(t) { if (H().note) H().note('LE JOURNAL : ' + t); }
   function pay(o, n, to) { n = Math.min(n, o.L.money); if (n <= 0) return false; o.L.money -= n; if (to === 'city') S.city.treasury += n; else if (to && to.L) to.L.money += n; var p = o.rig.chestPosition(); if (H().pop) H().pop({ x: p.x, y: p.y + 1, z: p.z }, 0xffd23f); return true; }
-  function earn(o, n) { var tax = n * 0.25; o.L.money += n - tax; S.city.treasury += tax; }
+  function earn(o, n) { var tax = n * 0.25 * (hasB('marche') ? 1.5 : 1) * (S.city && S.city.happy >= 75 ? 1.3 : 1); o.L.money += n - tax; S.city.treasury += tax; }
   function monsterMesh(scale) { var T = S.T, g = new T.Group(), mb = new T.MeshLambertMaterial({ color: 0x5a2a7a, emissive: 0x2a0a3a }), mh = new T.MeshLambertMaterial({ color: 0x2a1a2a });
     var bd = new T.Mesh(new T.BoxGeometry(1.4, 1.6, 1), mb); bd.position.y = 1.6; g.add(bd); var hd = new T.Mesh(new T.BoxGeometry(1.1, 0.9, 0.9), mb); hd.position.y = 2.85; g.add(hd);
     [-1, 1].forEach(function (sd) { var hr = new T.Mesh(new T.ConeGeometry(0.15, 0.5, 4), mh); hr.position.set(sd * 0.4, 3.45, 0); g.add(hr); var ey = new T.Mesh(new T.BoxGeometry(0.2, 0.12, 0.05), new T.MeshBasicMaterial({ color: 0xff2a2a })); ey.position.set(sd * 0.25, 2.95, 0.46); g.add(ey);
@@ -727,17 +752,17 @@
       if (tg) { var q = tg.rig.position(), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1; mb.m.rotation.y = Math.atan2(dx, dz); if (d > 1.5) { p.x += dx / d * 2.6 * dt; p.z += dz / d * 2.6 * dt; mb.m.userData.l1.rotation.x = Math.sin(mb.ph) * 0.6; mb.m.userData['l-1'].rotation.x = -Math.sin(mb.ph) * 0.6; }
         else if (mb.cd <= 0) { mb.cd = 1.3; mb.m.userData.a1.rotation.x = -1.5; setTimeout(function () { mb.m.userData.a1.rotation.x = 0; }, 250); var v = new CANNON.Vec3(dx / d * 9, 7, dz / d * 9);
           if (tg.me) { if (window.__botHitMe) window.__botHitMe({ name: 'Un monstre', rig: null }, v); }
-          else if (tg.rig.applyHit(v, 1.4)) { tg.L.hp = (tg.L.hp || 3) - 1; if (H().sfx) H().sfx('hit'); if (tg.L.hp <= 0) { if (W.deaths < 1 && Math.random() < 0.6) die(tg, list); else { tg.L.hp = 1; bubble(tg, 'Je suis blessé !', 2); } } } } } });
+          else if (tg.rig.applyHit(v, 1.4)) { tg.L.hp = (tg.L.hp || 3) - 1; if (H().sfx) H().sfx('hit'); vibe(-1, 'habitant blessé'); if (tg.L.hp <= 0) { if (W.deaths < 1 && Math.random() < (hasB('hopital') ? 0.25 : 0.6)) die(tg, list); else { tg.L.hp = 1; bubble(tg, 'Je suis blessé !', 2); } } } } } });
     // the player can punch monsters too
-    if (me && me.punchT > 0.15 && !(S.mePunchCd > t)) { var cp = me.chestPosition(); W.mobs.forEach(function (mb) { if (mb.hp > 0 && Math.hypot(mb.m.position.x - cp.x, mb.m.position.z - cp.z) < 2.2) { hurtMob(mb, me.forward(), 1.5); S.mePunchCd = t + 0.3; } }); }
+    if (me && me.punchT > 0.15 && !(S.mePunchCd > t)) { var cp = me.chestPosition(); W.mobs.forEach(function (mb) { if (mb.hp > 0 && Math.hypot(mb.m.position.x - cp.x, mb.m.position.z - cp.z) < 2.2) { hurtMob(mb, me.forward(), 1.5); S.mePunchCd = t + 0.3; if (mb.hp <= 0) { vibe(2, 'le héros tue un monstre'); S.city.treasury += 2; } } }); }
     if (!W.mobs.some(function (m) { return m.hp > 0; })) { S.city.wave = null; S.city.waveT = t + 200 + Math.random() * 120; if (H().center) H().center('VICTOIRE ! LA VILLE EST SAUVÉE'); if (H().sfx) H().sfx('finish'); news('la ville repousse les monstres');
       list.forEach(function (o) { if (o.L.act === 'defend') { end(o); o.L.mood = Math.min(1, (o.L.mood || 0) + 0.4); bubble(o, rnd(['On a gagné !', 'Ensemble on est plus forts', 'Bien joué l\'équipe !']), 2.5); } list.forEach(function (p2) { if (p2 !== o) aff(o, p2, 0.05); }); });
-      S.city.treasury += 15; if (S.city.funeral0) { startFuneral(list); } }
+      S.city.treasury += 15; vibe(10, 'victoire'); S.city.res.crys += 2; S.city.res.mat += 6; news('butin des monstres : 2 cristaux, 6 matériaux'); if (S.city.funeral0) { startFuneral(list); } }
   }
   function hurtMob(mb, f, dmg) { mb.hp -= dmg; mb.kb.x = f.x * 7; mb.kb.z = f.z * 7; var p = mb.m.position; if (H().pop) H().pop({ x: p.x, y: 2, z: p.z }, 0xb84aff); if (H().sfx) H().sfx('punch');
     if (mb.hp <= 0) { if (H().sfx) H().sfx('boom'); for (var i = 0; i < 6; i++) if (H().pop) H().pop({ x: p.x + (Math.random() - 0.5) * 2, y: 1 + Math.random() * 2, z: p.z + (Math.random() - 0.5) * 2 }, 0x5a2a7a); S.scene.remove(mb.m); } }
   function die(o, list) {
-    var W = S.city.wave; if (W) W.deaths++; o.L.dead = true; bubble(o, 'Argh... dites à ma mère que...', 3); if (H().sfx) H().sfx('buzzer');
+    var W = S.city.wave; if (W) W.deaths++; o.L.dead = true; vibe(-12, 'mort'); bubble(o, 'Argh... dites à ma mère que...', 3); if (H().sfx) H().sfx('buzzer');
     var p = o.rig.position(); setTimeout(function () { if (!S || !o.L.dead) return; o.driving = true; o.rig.setVisible(false); o.rig.respawn({ x: -76 + S.bots.indexOf(o) * 2, y: -39, z: -62 }, 0); }, 1800);
     S.city.funeral0 = { who: o }; news(o.name.split(' ')[0] + ' est mort en héros');
     var fr = list.filter(function (q) { return q !== o && !q.L.dead; }).sort(function (a, b) { return aff(o, b) - aff(o, a); })[0]; if (fr && Math.random() < 0.7) { fr.L.ven = 0.35; fr.L.venFor = o.name.split(' ')[0]; bubble(fr, 'NOOON ! ' + fr.L.venFor + ' !!', 3); }
@@ -752,12 +777,13 @@
   function funeralEnd(list) { var F = S.city.funeral; S.city.funeral = null; var o = F.who; list.forEach(function (q) { if (q.L.act === 'funeral') end(q); });
     setTimeout(function () { if (!S) return; o.L.dead = false; o.L.hp = 3; o.driving = false; o.rig.respawn({ x: 0, y: 0.3, z: 4 }, 0); o.rig.setVisible(true); bubble(o, rnd(['Je suis revenu de l\'au-delà !', 'Le paradis était fermé', 'Coucou, c\'est moi !']), 3); news(o.name.split(' ')[0] + ' revient d\'entre les morts !?'); }, 30000); }
   function becomeMonster(o, list) { o.L.monster = true; o.L.ven = 0; o.L.monT = S.now; o.L.monHits = 0; if (H().tint) H().tint(o.id, 0x8a1aff, 0.9); if (H().bulk) H().bulk(o.id, 1.5); o.rig.mods.speed = 1.25;
-    bubble(o, 'LA VENGEANCE M\'A CHANGÉ... GRRRAAAH', 3.5); if (H().center) H().center(o.name.split(' ')[0].toUpperCase() + ' EST DEVENU UN MONSTRE'); if (H().sfx) { H().sfx('growl'); H().sfx('howl'); } news(o.name.split(' ')[0] + ' terrorise la ville'); start(o, 'rampage', null, list); }
-  function calmMonster(o) { o.L.monster = false; if (H().tint) H().tint(o.id, 0x000000, 0); if (H().bulk) H().bulk(o.id, 0); o.rig.mods.speed = o.baseSpeed || 0.85; bubble(o, 'Pardon... je ne sais pas ce qui m\'a pris', 3.5); news(o.name.split(' ')[0] + ' redevient normal'); end(o); }
+    bubble(o, 'LA VENGEANCE M\'A CHANGÉ... GRRRAAAH', 3.5); if (H().center) H().center(o.name.split(' ')[0].toUpperCase() + ' EST DEVENU UN MONSTRE'); if (H().sfx) { H().sfx('growl'); H().sfx('howl'); } news(o.name.split(' ')[0] + ' terrorise la ville'); vibe(-10, 'monstre en ville'); start(o, 'rampage', null, list); }
+  function calmMonster(o) { o.L.monster = false; if (H().tint) H().tint(o.id, 0x000000, 0); if (H().bulk) H().bulk(o.id, 0); o.rig.mods.speed = o.baseSpeed || 0.85; bubble(o, 'Pardon... je ne sais pas ce qui m\'a pris', 3.5); news(o.name.split(' ')[0] + ' redevient normal'); vibe(5, 'monstre calmé'); end(o); }
+  var BBONUS = { mairie: 'les décrets remontent le moral', boulangerie: 'pain gratuit, +1 nourriture toutes les 20 s', cafe: 'les habitants se calment plus vite', police: 'les vols sont empêchés', ecole: 'récolte +20 %', marche: 'impôts +50 %', hopital: 'moins de morts, les blessés guérissent', parc: 'le moral remonte plus vite', immeuble: 'plus de place pour tout le monde' };
   function districtStep(list, dt, t, me) {
     var CY = S.city, D = CY.dist; if (!D) return;
     if (!D.cur) { D.next = D.list.filter(function (b) { return !b.started; })[0]; if (D.next && CY.treasury >= D.next.cost && CY.res && CY.res.mat >= Math.round(D.next.cost * 0.6)) { CY.treasury -= D.next.cost; CY.res.mat -= Math.round(D.next.cost * 0.6); D.next.started = true; D.cur = D.next; D.next = null; news('début du chantier : ' + BNAME[D.cur.k]); } }
-    else if (D.cur.n >= D.cur.pieces.length) { var b = D.cur; b.done = true; D.cur = null; label(BLABEL[b.k], b.x - b.side * 4.75, b.k === 'parc' ? 1.6 : 3.4, b.z, b.side > 0 ? -Math.PI / 2 : Math.PI / 2, b.k === 'police' ? '#1a3a8a' : b.k === 'hopital' ? '#c8231e' : '#15171a'); if (H().center) H().center(BNAME[b.k].toUpperCase() + ' EST CONSTRUIT' + (b.k === 'cafe' || b.k === 'ecole' || b.k === 'boulangerie' || b.k === 'marche' ? '' : '')); if (H().sfx) H().sfx('wow'); giveJob(b, list); }
+    else if (D.cur.n >= D.cur.pieces.length) { var b = D.cur; b.done = true; D.cur = null; label(BLABEL[b.k], b.x - b.side * 4.75, b.k === 'parc' ? 1.6 : 3.4, b.z, b.side > 0 ? -Math.PI / 2 : Math.PI / 2, b.k === 'police' ? '#1a3a8a' : b.k === 'hopital' ? '#c8231e' : '#15171a'); if (H().center) H().center(BNAME[b.k].toUpperCase() + ' EST CONSTRUIT' + (b.k === 'cafe' || b.k === 'ecole' || b.k === 'boulangerie' || b.k === 'marche' ? '' : '')); if (H().sfx) H().sfx('wow'); giveJob(b, list); vibe(8, 'nouveau bâtiment'); if (BBONUS[b.k]) news(BNAME[b.k] + ' : ' + BBONUS[b.k]); }
     // salaries flow into the city treasury via taxes even when nobody looks
     CY.payT = (CY.payT || 0) + dt; if (CY.payT > 3) { CY.payT = 0; list.forEach(function (o) { if (o.L.job && (o.L.act === 'work' || o.L.act === 'chantier')) earn(o, 2); }); CY.treasury += 0.6; }
     list.forEach(function (o) { if (o.crown) { var hp = o.rig.headPosition ? o.rig.headPosition() : o.rig.chestPosition(); o.crown.position.set(hp.x, hp.y + 0.42, hp.z); o.crown.visible = !o.driving; } });
@@ -795,11 +821,11 @@
     CY.nodes.forEach(function (n) { if (n.hp <= 0 && t > n.regrow) { n.hp = n.kind === 'mat' ? 4 : 3; n.m.visible = true; n.m.scale.setScalar(1); } if (n.kind === 'crys' && n.m.visible) n.m.rotation.y += dt * 0.2; });
     list.forEach(function (o) { if (o.carry) { var hp = o.rig.headPosition ? o.rig.headPosition() : o.rig.chestPosition(); o.carry.position.set(hp.x, hp.y + 0.55, hp.z); o.carry.visible = !o.driving; } });
     // the population eats; famine makes everyone grumpy
-    if (t > CY.eatT) { CY.eatT = t + 18; var need = Math.ceil(list.length / 3); if (R0.food >= need) R0.food -= need; else { R0.food = 0; list.forEach(function (o) { o.L.hunger = Math.min(1, o.L.hunger + 0.2); o.L.anger = Math.min(1, o.L.anger + 0.08); }); if (!CY.famineSaid) { CY.famineSaid = true; news('FAMINE : les greniers sont vides'); } } if (R0.food > need) CY.famineSaid = false; }
+    if (t > CY.eatT) { CY.eatT = t + 18; var need = Math.ceil(list.length / 3); if (R0.food >= need) { R0.food -= need; vibe(R0.food > need * 3 ? 2 : 0.5, 'repas'); } else { R0.food = 0; vibe(-6, 'famine'); list.forEach(function (o) { o.L.hunger = Math.min(1, o.L.hunger + 0.2); o.L.anger = Math.min(1, o.L.anger + 0.08); }); if (!CY.famineSaid) { CY.famineSaid = true; news('FAMINE : les greniers sont vides'); } } if (R0.food > need) CY.famineSaid = false; }
     // the mayor (or the council) decides what the town needs
     if (t > CY.decT) { CY.decT = t + 45; var nxt = CY.dist && (CY.dist.cur || CY.dist.list.filter(function (b) { return !b.started; })[0]); var r = { food: R0.food / (list.length * 2), mat: R0.mat / ((nxt ? nxt.cost : 20) * 0.8), crys: R0.crys / 6 }, low = 'food'; for (var kk in r) if (r[kk] < r[low]) low = kk; CY.focus = low;
       var who = CY.mayor && !CY.mayor.driving ? CY.mayor : null, txt = { food: 'tout le monde à la chasse !', mat: 'tout le monde à la carrière !', crys: 'tous aux cristaux, il nous faut des armes !' }[low];
-      if (who) bubble(who, 'Décret du maire : ' + txt, 4); news((who ? 'le maire ' + who.name.split(' ')[0] : 'le conseil') + ' décide : ' + txt); }
+      if (who) { bubble(who, 'Décret du maire : ' + txt, 4); if (hasB('mairie')) vibe(1, 'décret'); } news((who ? 'le maire ' + who.name.split(' ')[0] : 'le conseil') + ' décide : ' + txt); }
     // the forge turns crystals into power-up orbs (and crystal weapons for the waves)
     if (R0.crys >= 4 && CY.orbs.length < 3) { R0.crys -= 4; var T = S.T, ob = new T.Mesh(new T.IcosahedronGeometry(0.4, 0), new T.MeshLambertMaterial({ color: 0xff2bd6, emissive: 0x8a0a6a })); ob.position.set(13.5 + CY.orbs.length * 1.1, 1.2, 27); S.scene.add(ob); CY.orbs.push(ob); news('la forge a fabriqué un power-up (à l\'entrepôt)'); if (H().sfx) H().sfx('kaching'); }
     CY.orbs = CY.orbs.filter(function (ob) { ob.rotation.y += dt * 2; ob.position.y = 1.2 + Math.sin(now * 3) * 0.15;
@@ -825,12 +851,12 @@
   function release(o) { var L = o.L; if (L.act === 'gather' && o.carry) dropCarry(o); if (L.act === 'bus' && o.driving && S.city) { var st9 = L.stop || S.city.stops[0]; o.driving = false; o.rig.respawn({ x: st9.x, y: 0.2, z: st9.z }, 0); o.rig.setVisible(true); if (S.city.bus) S.city.bus.riders = S.city.bus.riders.filter(function (q) { return q !== o; }); } if (L.plot && !L.plot.done) { L.plot.who = null; L.plot = null; } if (L.room) { if (L.room.who === o) L.room.who = null; L.room = null; } if (L.spot) { if (L.spot.who === o) L.spot.who = null; L.spot = null; } if (L.car && L.car.driver === o) { /* handled in drive */ } L.partner = null; o.rig.faceYaw = null; }
 
   function choose(o, R, list) {
-    var L = o.L; if (L.dead) return; if (L.monster) return start(o, 'rampage', R, list); var w = {
+    var L = o.L; if (L.dead || L.away) return; if (L.monster) return start(o, 'rampage', R, list); var w = {
       eat: 0.3 + L.hunger * 2.5, tv: 0.4 + L.fun, dance: 0.4 + L.fun, talk: 0.5 + L.social * 2, build: L.home && !L.home.done ? 1.1 : 0,
       drive: S.cars.some(function (c) { return !c.driver && !c.claim && !c.free; }) ? 0.45 : 0, test: 0.7, fight: 0.08 + L.anger * 2,
       combo: S.rooms && S.rooms.some(function (r) { return !r.who; }) && (S.now || 0) > (S.comboCd || 15) ? 0.6 : 0,
       create: L.home && L.home.done && freePlot() ? 0.45 + L.fun * 0.4 : 0,
-      monument: S.city && S.city.mon && !S.city.mon.done ? 0.9 : 0, chantier: S.city && S.city.dist && S.city.dist.cur ? (L.job && L.job.k === 'constructeur' ? 8 : 0.5) : 0,
+      monument: S.city && S.city.mon && !S.city.mon.done ? 0.9 : 0, chantier: S.city && S.city.dist && S.city.dist.cur ? (L.job && L.job.k === 'constructeur' ? 8 : 0.5) * (S.city.happy < 25 ? 0.1 : 1) : 0,
       gather: S.city && S.city.res ? (L.job && L.job.g ? 3 : 0.5) * (S.city.focus ? 1.6 : 1) : 0,
       work: L.job && L.job.k !== 'constructeur' && !L.job.g ? 1.2 + (L.money < 5 ? 2 : 0) : 0, shop: S.city && L.money > 6 && S.city.dist && S.city.dist.list.some(function (b) { return b.done && (b.k === 'boulangerie' || b.k === 'cafe' || b.k === 'marche'); }) ? 0.6 : 0, bus: S.city && !o.L.noBus ? 0.35 : 0,
       invite: L.home && L.home.done ? 0.3 + L.social : 0, baby: L.home && L.home.done && !L.baby && S.babies.length < 4 ? 0.25 : 0, dispute: 0.06 + L.anger * 1.0
@@ -881,7 +907,7 @@
       if (!cand) return start(o, 'test', R, list);
       L.partner = cand; L.dur = 9 + Math.random() * 6;
       if (!(extra && extra.with) && cand.L.act !== 'eat') { start(cand, 'talk', R, list, { with: o }); cand.L.ph = 0; }
-    } else if (act === 'fight') {
+    } else if (act === 'fight') { if (S.city) vibe(-2, 'bagarre');
       var foe = extra && extra.foe;
       if (!foe) { var fs = list.filter(function (p) { return p !== o && !p.driving; }); fs.sort(function (a, b) { return aff(o, a) - aff(o, b); }); foe = fs[0]; }
       if (!foe) return start(o, 'test', R, list);
@@ -1020,7 +1046,7 @@
         var SB = L.site; if (!SB || SB.done || !S.city.dist.cur) end(o);
         else if (L.ph === 0) { s = steer(o, L.tgt.x, L.tgt.z); inp.moveX = s.moveX; inp.moveZ = s.moveZ; if (s.d < 1) { L.ph = 1; L.tm = 0; } if (L.tm > 45) end(o); }
         else { rig.faceYaw = Math.atan2(SB.x - rig.position().x, SB.z - rig.position().z); if (((L.tm * 3) | 0) !== L.hm) { L.hm = (L.tm * 3) | 0; inp.punch = true; } if (L.say < 0) { L.say = 4 + Math.random() * 4; bubble(o, rnd(JOBLINES.constructeur)); }
-          if (L.tm > 1.8) { L.tm = 0; placePiece(SB.pieces[SB.n++]); earn(o, 1); if (Math.random() < 0.08) end(o); } }
+          if (L.tm > 1.8 / yieldK()) { L.tm = 0; placePiece(SB.pieces[SB.n++]); earn(o, 1); if (Math.random() < 0.08) end(o); } }
       } else if (act === 'work') {
         var J = L.job;
         if (J.k === 'policier') { var fz = list.filter(function (q) { return q.L.act === 'fight' || q.L.monster; })[0];
@@ -1040,7 +1066,7 @@
             if (!nd) { if (L.tm > 10) end(o); } else { s = steer(o, nd.x, nd.z - 1.4); inp.moveX = s.moveX; inp.moveZ = s.moveZ; rig.faceYaw = Math.atan2(nd.x - mp3.x, nd.z - mp3.z);
               if (s.d < 1) { L.pcd = (L.pcd || 0) - dt; if (L.pcd <= 0) { L.pcd = 0.8; inp.punch = true; if (H().pop) H().pop({ x: nd.x, y: 1, z: nd.z }, L.gk === 'mat' ? 0x9a948a : 0xb84aff); L.hits = (L.hits || 0) + 1; if (L.hits >= 3) { L.hits = 0; nd.hp--; if (nd.hp <= 0) { nd.m.visible = false; nd.regrow = t + 45; } carryMesh(o, L.gk); L.ph = 2; } } } } }
           if (L.tm > 50) end(o); }
-        else { s = steer(o, DEPOT.x, DEPOT.z, 1); inp.moveX = s.moveX; inp.moveZ = s.moveZ; if (s.d < 1.6) { var amt = L.gk === 'food' ? 4 : L.gk === 'mat' ? 5 : 1; CYr.res[L.gk] += amt; earn(o, 3); dropCarry(o); if (H().pop) H().pop({ x: DEPOT.x, y: 1.5, z: DEPOT.z }, 0xffd23f); bubble(o, '+' + amt + ' ' + RES_NAME[L.gk], 2); end(o); } if (L.tm > 90) { dropCarry(o); end(o); } }
+        else { s = steer(o, DEPOT.x, DEPOT.z, 1); inp.moveX = s.moveX; inp.moveZ = s.moveZ; if (s.d < 1.6) { var amt = Math.max(1, Math.round((L.gk === 'food' ? 4 : L.gk === 'mat' ? 5 : 1) * yieldK())); vibe(0.3, 'récolte'); CYr.res[L.gk] += amt; earn(o, 3); dropCarry(o); if (H().pop) H().pop({ x: DEPOT.x, y: 1.5, z: DEPOT.z }, 0xffd23f); bubble(o, '+' + amt + ' ' + RES_NAME[L.gk], 2); end(o); } if (L.tm > 90) { dropCarry(o); end(o); } }
       } else if (act === 'shop') {
         if (L.ph === 0) { s = steer(o, L.tgt.x, L.tgt.z); inp.moveX = s.moveX; inp.moveZ = s.moveZ; if (s.d < 1) { L.ph = 1; L.tm = 0; var own = list.filter(function (q) { return q.L.job && q.L.job.b === L.shopB; })[0]; if (pay(o, 4, own || 'city')) { bubble(o, rnd(['Une baguette svp', 'Un café bien serré', 'C\'est combien ?', 'Je prends tout !']), 2.5); L.hunger = Math.max(0, L.hunger - 0.5); L.mood = Math.min(1, (L.mood || 0) + 0.2); if (own) bubble(own, 'Merci, bonne journée !', 2); } } if (L.tm > 40) end(o); }
         else if (L.tm > 4) end(o);
@@ -1135,7 +1161,7 @@
         var q = pe.r.chestPosition(), dx = q.x - cp.x, dz = q.z - cp.z, along = dx * fx + dz * fz, side = -dx * fz + dz * fx;
         if (along > 0.8 && along < 2.8 && Math.abs(side) < 1.3 && q.y < 2.5 && !(pe.r.knocked > 0)) {
           var v = new CANNON.Vec3(fx * csp * 1.2 + (side > 0 ? -1 : 1) * fz * 3, 6, fz * csp * 1.2 - (side > 0 ? -1 : 1) * fx * 3);
-          if (pe.o) { if (pe.r.applyHit(v, 1.2)) { bubble(pe.o, rnd(LINES.runover), 2); if (c.driver === 'me') { pe.o.L.anger = Math.min(1, pe.o.L.anger + 0.5); if (H().note) H().note('Tu as renversé ' + pe.o.name.split(' ')[0] + ' !'); } else if (c.driver) { aff(pe.o, c.driver, -0.25); pe.o.L.anger = Math.min(1, pe.o.L.anger + 0.4); } if (H().sfx) H().sfx('hit'); } }
+          if (pe.o) { if (pe.r.applyHit(v, 1.2)) { bubble(pe.o, rnd(LINES.runover), 2); if (c.driver === 'me') { pe.o.L.anger = Math.min(1, pe.o.L.anger + 0.5); if (S.city) vibe(-3, 'le héros écrase un habitant'); if (H().note) H().note('Tu as renversé ' + pe.o.name.split(' ')[0] + ' !'); } else if (c.driver) { aff(pe.o, c.driver, -0.25); pe.o.L.anger = Math.min(1, pe.o.L.anger + 0.4); } if (H().sfx) H().sfx('hit'); } }
           else if (window.__botHitMe) window.__botHitMe(c.driver && c.driver !== 'me' ? c.driver : { name: 'Une voiture' }, v);
         }
       });
