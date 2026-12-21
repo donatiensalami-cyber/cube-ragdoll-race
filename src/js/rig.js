@@ -378,7 +378,7 @@
     return { meshes: meshes, tag: tag, shield: shield, dispose: dispose, syncDecor: syncDecor, setMood: setMood, setHp: setHp, look: look, setBulk: setBulk };
   }
 
-  var _YAX = new THREE.Vector3(0, 1, 0);
+  var _YAX = new THREE.Vector3(0, 1, 0), _lq = new THREE.Quaternion(), _lq2 = new THREE.Quaternion();
   function qYaw(CANNON, yaw) { var q = new CANNON.Quaternion(); q.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), yaw); return q; }
   function qX(CANNON, a) { var q = new CANNON.Quaternion(); q.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), a); return q; }
   function qZ(CANNON, a) { var q = new CANNON.Quaternion(); q.setFromAxisAngle(new CANNON.Vec3(0, 0, 1), a); return q; }
@@ -818,9 +818,9 @@
       // serious athlete form, slightly unhinged: strong lean, counter-rotating shoulders, head bobble
       var lean = rig.grounded ? 0.08 + 0.24 * sprint : 0.05;
       var twist = rig.grounded ? 0.32 * sinp * sprint : 0;
-      drive(P.torso, qy.mult(qY(CANNON, twist)).mult(qX(CANNON, lean)).mult(qZ(CANNON, 0.06 * cosp * sprint)), 170, 14);
+      var tq = qy.mult(qY(CANNON, twist * 0.5)).mult(qX(CANNON, lean)); rig._torsoQ = tq; drive(P.torso, tq, 260, 22); var tw0 = bodies[P.torso].angularVelocity; tw0.x *= 0.6; tw0.z *= 0.6;
       drive(P.pelvis, qy, 1400, 60); var pw0 = bodies[P.pelvis].angularVelocity; pw0.x *= 0.15; pw0.z *= 0.15;
-      if (!rig.climb && rig.knocked <= 0) { var pq = bodies[P.pelvis].quaternion; pq.x *= 0.5; pq.z *= 0.5; pq.normalize(); } // pelvis stays level, even when sprinting
+
       var bob = rig.grounded ? 0.12 * Math.sin(ph * 2) * sprint : 0;
       drive(P.head, qy.mult(qX(CANNON, -lean * 0.6 + bob)).mult(qZ(CANNON, 0.12 * Math.sin(ph) * sprint)), 40, 3.6);
 
@@ -1065,7 +1065,10 @@
         var pv = bodies[P.pelvis].position, piv = new THREE.Vector3(pv.x, pv.y + 0.15, pv.z), tmp = new THREE.Vector3();
         for (var j = 0; j < vis.meshes.length; j++) { var mm = vis.meshes[j]; tmp.copy(mm.position).sub(piv).multiplyScalar(0.8).applyQuaternion(rq).add(piv); mm.position.copy(tmp); mm.quaternion.premultiply(rq); }
       }
-      if (rig.knocked <= 0 && !(rig.rollT > 0) && !rig.climb) vis.meshes[P.pelvis].quaternion.setFromAxisAngle(_YAX, rig.yaw); // visually locked upright
+      if (rig.knocked <= 0 && !(rig.rollT > 0) && !rig.climb) { // moving: pelvis + chest locked on their pose (no wobble); idle: free ragdoll sway
+        var hv0 = bodies[P.pelvis].velocity, mk = Math.min(1, Math.hypot(hv0.x, hv0.z) / 1.5);
+        _lq.setFromAxisAngle(_YAX, rig.yaw); vis.meshes[P.pelvis].quaternion.slerp(_lq, Math.max(0.6, mk));
+        if (rig._torsoQ && mk > 0) { _lq2.set(rig._torsoQ.x, rig._torsoQ.y, rig._torsoQ.z, rig._torsoQ.w); vis.meshes[P.torso].quaternion.slerp(_lq2, mk); } }
       vis.shield.visible = false;
       vis.setHp(rig.hpFrac);
       vis.syncDecor(t || 0, cam);

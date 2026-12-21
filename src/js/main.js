@@ -2902,7 +2902,7 @@
   }
   var TEST_ACTIONS = {
     turbo: function () { giveSelf('turbo'); }, saut: function () { giveSelf('saut'); }, muscle: function () { giveSelf('muscle'); }, bouclier: function () { giveSelf('bouclier'); },
-    onde: function () { var R = game.race; R.power = 'onde'; usePower(); }, guerre: function () { if (window.Sandbox) Sandbox.war(); }, ville: function () { if (window.Sandbox) Sandbox.city(); }, loup: function () { giveSelf('loup'); }, oiseau: function () { giveSelf('oiseau'); }, liane: function () { giveSelf('liane'); }, ailes: function () { grantWings(12); },
+    onde: function () { var R = game.race; R.power = 'onde'; usePower(); }, guerre: function () { if (window.Sandbox) Sandbox.war(); }, ville: function () { if (window.Sandbox) Sandbox.city(); }, monstres: function () { if (window.Sandbox) { Sandbox.city(); setTimeout(function () { Sandbox.wave(); }, 600); } }, loup: function () { giveSelf('loup'); }, oiseau: function () { giveSelf('oiseau'); }, liane: function () { giveSelf('liane'); }, ailes: function () { grantWings(12); },
     meteorite: function () { window.__meteorSelf(); }, meteormode: function () { window.__clashLose(); },
     lune: function () { forceWtf('lune'); }, tetes: function () { forceWtf('tetes'); }, poulets: function () { forceWtf('poulets'); }, vent: function () { forceWtf('vent'); }, cafe: function () { forceWtf('cafe'); },
     ralenti: function () { game.timeScale = game.timeScale === 0.35 ? 1 : 0.35; flashNote(game.timeScale < 1 ? 'Ralenti ON' : 'Ralenti OFF'); },
@@ -2918,6 +2918,7 @@
     aura: function (id, k, d) { var R = game.race; if (R) R.auras[id] = { k: k, until: raceTime() + d }; },
     center: function (t) { $('center').textContent = t; setTimeout(function () { if ($('center').textContent === t) $('center').textContent = ''; }, 2500); },
     cam: function (fn) { var R = game.race; if (R) R.sbCam = fn; },
+    tint: function (id, col, k) { var rg = rigOf(id); if (rg) tintRig(rg, col, k); }, bulk: function (id, k) { var rg = rigOf(id); if (rg && rg.setBulk) rg.setBulk(k); },
     note: function (t) { flashNote(t); }, pop: function (p, c) { spawnPop(p, c); }, sfx: function (k) { sfx(k); } };
   function giveSelf(p) { var R = game.race; R.power = p; usePower(); }
   function forceWtf(kind) { var R = game.race; if (R.wtf) endWtf(); startWtf(kind, raceTime() + 0.5); }
