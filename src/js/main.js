@@ -12,7 +12,7 @@
     ['Souris', 'Caméra (clique sur le jeu pour la verrouiller)'],
     ['Espace', 'Sauter (maintiens pour sauter plus haut)'],
     ['E', 'Activer le power-up'],
-    ['Shift', 'Capacité du power-up actif'],
+    ['Power-up actif', 'Le coup devient morsure / charge / dash, attraper lance la liane, Espace bat des ailes'],
     ['R', 'Retour au dernier checkpoint'],
     ['G', 'POUVOIR DE DIEU (2 power-ups différents)'],
     ['Clic gauche / F', 'Coup de poing'],
@@ -93,7 +93,7 @@
       if (e.code === 'KeyE') pressEdge('power');
       if (e.code === 'KeyC') pressEdge('god');
       if (e.code === 'KeyR') pressEdge('reset');
-      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') pressEdge('ability');
+      if (e.code === 'KeyV') pressEdge('grabE');
       if (e.code === 'KeyA' || e.code === 'ArrowLeft') sideTap = { s: 1, t: performance.now() };
       if (e.code === 'KeyD' || e.code === 'ArrowRight') sideTap = { s: -1, t: performance.now() };
     }
@@ -109,7 +109,7 @@
       if (!locked && canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (er) { } }
       if (locked) pressEdge('punch');
     }
-    if (e.button === 2) { if (locked) { mouseGrab = true; pressEdge('heavy'); } else { dragging = true; lastMX = e.clientX; lastMY = e.clientY; } }
+    if (e.button === 2) { if (locked) { mouseGrab = true; pressEdge('heavy'); pressEdge('grabE'); } else { dragging = true; lastMX = e.clientX; lastMY = e.clientY; } }
   });
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   window.addEventListener('mouseup', function (e) { dragging = false; if (e.button === 2) mouseGrab = false; });
@@ -1251,7 +1251,7 @@
     var h = '', p = R.power, p2 = R.power2, g = godOf(p, p2), ab = abilityKind();
     if (p) h += '<div><span class="kc">E</span>' + esc(POWERS[p].name) + (p2 ? ' <small>puis ' + esc(POWERS[p2].name) + '</small>' : '') + '</div>';
     if (g) h += '<div class="kg"><span class="kc">G</span>POUVOIR DE DIEU : ' + GODS[g].name + '</div>';
-    if (ab) h += '<div class="ka"><span class="kc">' + (ab === 'oiseau' ? 'ESPACE' : 'SHIFT') + '</span>' + ABIL[ab] + ' <small>' + Math.ceil(R.active[ab] - t) + ' s</small></div>';
+    if (ab) h += '<div class="ka"><span class="kc">' + (ab === 'oiseau' ? 'ESPACE' : ab === 'liane' ? 'CLIC DROIT' : 'CLIC') + '</span>' + ABIL[ab] + ' <small>' + Math.ceil(R.active[ab] - t) + ' s</small></div>';
     if (h !== R._kh) { R._kh = h; $('keyHud').innerHTML = h; }
   }
   function updatePowerHud() {
@@ -2872,6 +2872,11 @@
       if (edges.punch && R.clash && R.clash.t < CLASH_T) { R.clash.n++; sfx('punch'); R.shake = 0.1; $('center').textContent = 'SPAM F ! ' + R.clash.n; var cm = R.rig.fistPosition(); part(cm, 0xffd23f, 0.4, 0.3, { x: (Math.random() - 0.5) * 6, y: 3, z: (Math.random() - 0.5) * 6 }, true); }
       edges.punch = false; edges.jump = false; mx = 0; mz = 0;
     }
+    if (R.mode === 'race' && !preStart && !R.finished && !R.spec && !R.grabbedBy) { // power-ups upgrade the moves you already know
+      var abk = abilityKind();
+      if (edges.punch && !R.weapon && (abk === 'loup' || abk === 'muscle' || abk === 'turbo')) { useAbility(); edges.punch = false; }
+      if (edges.grabE && abk === 'liane') useAbility();
+    }
     if (edges.punch && R.mode === 'race' && !preStart && !R.grabbedBy) { R.lastSwing = performance.now(); Net.send({ type: 'swing' }); }
     if (edges.punch && R.weapon && !preStart && R.mode === 'race' && !R.grabbedBy) { useWeapon(); edges.punch = false; }
     var fightMe = R.mode === 'ring' && isFighter(Net.id) && !preStart && !R.koDone;
@@ -2909,7 +2914,6 @@
     if (edges.power && !preStart) { if (R.mode === 'zones') Zones.relais(); else usePower(); }
     if (edges.god) { edges.god = false; if (!preStart) useGod(); }
     if (edges.punch && R.mode === 'zones' && !preStart && !R.grabbedBy) Zones.onLocalPunch();
-    if (edges.ability && !preStart && !R.finished && R.mode === 'race' && !R.spec) useAbility();
     if (edges.reset && !preStart && !R.finished && R.mode === 'race' && !R.spec) respawnAt(R, R.respawn);
     if (edges.reset && !preStart && R.mode === 'zones') Zones.superGo();
     if (R.mode === 'race') { updateWtf(t, frameDt); updatePuzzle(frameDt, t); }
