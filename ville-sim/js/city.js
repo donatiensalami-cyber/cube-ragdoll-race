@@ -47,12 +47,17 @@
   C.sale = function (p) { tax(p, 4); C.gold += 1; VS.sfx('coin', p); };
 
   // ---------- chantiers ----------
-  function site(o) { o.n = 0; o.prog = 0; o.blocks = []; o.done = false; C.sites.push(o); return o; }
+  function site(o) {
+    o.n = 0; o.prog = 0; o.blocks = []; o.done = false; C.sites.push(o); if (!o.repair) W.clear(o.x, o.z, o.w, o.d);
+    var end = o.onDone; o.onDone = function (s) { if (s.wall) { W.removeObstacle(s.wall); s.wall = null; } end(s); }; return o;
+  }
+  // dès que les murs montent, on ne traverse plus le chantier
+  function rise(s) { if (!s.wall && s.n > s.plan.length * 0.12 && !W.obstacles.some(function (q) { return s.x > q.x0 && s.x < q.x1 && s.z > q.z0 && s.z < q.z1; })) s.wall = W.addObstacle(s.x, s.z, s.w, s.d, 4); }
   C.site = site;
   C.buildHit = function (p, s, power) {
     if (s.done) return;
     s.prog += power * C.yieldK() * (C.lawK.work || 1) * (p.job === 'constructeur' ? 1.5 : 1);
-    while (s.prog >= 1 && s.n < s.plan.length) { s.prog -= 1; var b = s.plan[s.n++]; s.blocks.push(VS.block(b, true)); if (s.n % 5 === 0) VS.puff(b.p[0], b.p[1], b.p[2], b.c, 2, 2); }
+    while (s.prog >= 1 && s.n < s.plan.length) { s.prog -= 1; var b = s.plan[s.n++]; s.blocks.push(VS.block(b, true)); if (s.n % 8 === 0) rise(s); if (s.n % 5 === 0) VS.puff(b.p[0], b.p[1], b.p[2], b.c, 2, 2); }
     tax(p, 0.25); VS.xp(p, 0.08);
     if (s.n >= s.plan.length) { s.done = true; C.sites.splice(C.sites.indexOf(s), 1); W.showStock(C.wood, C.stone); s.onDone(s); if (!s.repair && !s.quiet) VS.stage('bati', s); }
   };
@@ -80,7 +85,7 @@
   function publicSite(key) {
     var B = W.PUBLIC[key]; C.built[key] = 'site';
     VS.news('début du chantier : ' + B.n.toLowerCase());
-    site({ name: B.n.toLowerCase(), x: B.x, z: B.z, w: B.w, d: B.d, plan: W.publicPlan(key), onDone: function (s) { C.built[key] = true; C.addStruct({ name: B.n.toLowerCase(), x: B.x, z: B.z, w: B.w, d: B.d, blocks: s.blocks, hp: B.own ? 150 : 120, obs: W.addObstacle(B.x, B.z, B.w, B.d, 5), set: function (v) { C.built[key] = v ? true : 'ruine'; } }); if (B.own) { var sg = VS.textSprite(B.n.toUpperCase(), null, 5.5); sg.position.set(B.x + (B.door === 'w' ? -1 : B.door === 'e' ? 1 : 0) * (B.w / 2 + 1.6), 3.7, B.z + (B.door === 's' ? B.d / 2 + 2.4 : 0)); VS.scene.add(sg); } else VS.sign(B.x, B.z, B.n.toUpperCase(), key === 'mairie' || key === 'ecole' || key === 'hopital' ? 10 : 7, 5.5); if (key === 'merveille') { C.vibe(25, 'la Grande Flèche'); C.festT = S.t * 0 + 3; } firstDone(); C.vibe(8, 'nouveau bâtiment'); VS.news(B.n + ' : ' + B.bonus, 'good'); } });
+    site({ name: B.n.toLowerCase(), x: B.x, z: B.z, w: B.w, d: B.d, plan: W.publicPlan(key), onDone: function (s) { C.built[key] = true; C.addStruct({ name: B.n.toLowerCase(), x: B.x, z: B.z, w: B.w, d: B.d, blocks: s.blocks, hp: B.own ? 150 : 120, obs: W.addObstacle(B.x, B.z, B.w, B.d, 5), set: function (v) { C.built[key] = v ? true : 'ruine'; } }); if (key === 'merveille') { C.vibe(25, 'la Grande Flèche'); C.festT = S.t * 0 + 3; } firstDone(); C.vibe(8, 'nouveau bâtiment'); VS.news(B.n + ' : ' + B.bonus, 'good'); } });
   }
   C.publicSite = publicSite;
   function towerSite() {
@@ -184,6 +189,15 @@
     C.deadQueue.push(p);
   };
   C.afterWave = function () { if (C.deadQueue.length) startFuneral(); };
+  // le cimetière se reconnaît à sa clôture basse, son portail et son if
+  function fence(G) {
+    var x0 = G.x - 2.4, x1 = G.x + 10.4, z0 = G.z - 11, z1 = G.z + 3.4, x, z, I = 0x34332f; W.clear(G.x + 4, G.z - 4, 15, 16);
+    function post(x, z) { VS.block({ s: [0.12, 0.95, 0.12], p: [x, 0.48, z], c: I, t: 'metal' }, true); }
+    for (x = x0; x <= x1 + 0.1; x += 1.6) { post(x, z0); if (Math.abs(x - G.x - 4) > 1.5) post(x, z1); } for (z = z0 + 1.6; z < z1; z += 1.6) { post(x0, z); post(x1, z); }
+    [[4, z0, 12.8], [-0.1, z1, 4.6], [8.1, z1, 4.6]].forEach(function (q) { VS.block({ s: [q[2], 0.08, 0.06], p: [G.x + q[0], 0.72, q[1]], c: I, t: 'metal' }, true); }); [x0, x1].forEach(function (q) { VS.block({ s: [0.06, 0.08, z1 - z0], p: [q, 0.72, (z0 + z1) / 2], c: I, t: 'metal' }, true); });
+    [-1.3, 1.3].forEach(function (u) { VS.block({ s: [0.5, 2.3, 0.5], p: [G.x + 4 + u, 1.15, z1], c: 0x8a857a, t: 'brick' }, true); VS.block({ s: [0.66, 0.16, 0.66], p: [G.x + 4 + u, 2.38, z1], c: 0xa39d90 }, true); });
+    VS.block({ s: [0.35, 1.2, 0.35], p: [x1 - 1.2, 0.6, z0 + 1.4], c: 0x4a3626, t: 'plank' }, true); [1.5, 1.25, 0.9, 0.5].forEach(function (w, i) { VS.block({ s: [w, 1.05, w], p: [x1 - 1.2, 1.5 + i * 0.95, z0 + 1.4], c: i % 2 ? 0x2c4430 : 0x263c2b, ry: i * 0.5 }, true); });
+  }
   function startFuneral() {
     var dead = C.deadQueue.splice(0), G = W.GRAVES;
     if (!dead.length) return;
@@ -191,10 +205,9 @@
     dead.forEach(function (p) {
       var i = C.graves.length; gx = G.x + (i % 5) * 2; gz = G.z - (i / 5 | 0) * 2.6; C.graves.push(p.name);
       VS.block({ s: [0.9, 1.2, 0.25], p: [gx, 0.6, gz - 1], c: 0x9a968e }, true); VS.block({ s: [1, 0.16, 1.8], p: [gx, 0.08, gz + 0.2], c: 0x5a4232 }, true);
-      var tag = VS.textSprite(p.name, null, 2.4); tag.position.set(gx, 1.7, gz - 1); VS.scene.add(tag);
       VS.removePerson(p);
     });
-    if (!C.cemetery) { C.cemetery = true; VS.sign(G.x + 4, G.z + 5, 'CIMETIÈRE', 3, 5); }
+    if (!C.cemetery) { C.cemetery = true; fence(G); }
     C.alive().forEach(function (p, i) { if (p.monster) return; var a = i * 0.55 - 1.5; VS.setTask(p, 'funeral', 'assiste aux funérailles', { x: gx + Math.sin(a) * 3.4, z: gz + 2 + Math.cos(a) * 2, fx: gx, fz: gz - 1, dur: 22 }); });
     VS.stage('deuil', dead, { x: gx, z: gz }); VS.news('adieu à ' + dead.map(function (p) { return p.name; }).join(', ')); VS.sfx('bell'); C.newT = 25;
   }

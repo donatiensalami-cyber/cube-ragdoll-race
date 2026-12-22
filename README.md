@@ -21,3 +21,7 @@ Simulation de ville de survie, dans `ville-sim/` (ouvrir `ville-sim/index.html`,
 - Horde (`horde.js`) : la civilisation des monstres, à l'est. Tyran, terreur, bâtiments, duels, chute et renaissance ; un monstre peut se mettre à croire en l'humain et demander asile.
 - Tactique et apprentissage (`tactique.js`, `esprit.js`) : formations, contres, et ce que chaque camp retient de ses combats, gardé d'une partie à l'autre dans le navigateur.
 - Légendes (`legendes.js`) : les anciens racontent à la veillée des événements inventés, déformés à chaque récit, qui finissent parfois par arriver.
+- Nature (`nature.js`) : gisements semés au hasard dans toute la vallée (bosquets, vergers, roches, cristaux), plus riches vers l'est ; un chantier défriche son terrain. Aucune pancarte : le nom d'un bâtiment s'affiche sous le curseur.
+- Collisions (`world.js`, `growth.js`, `city.js`) : bâtiments, chantiers, constructions de la Horde, troncs et rochers arrêtent tout le monde ; les créatures volantes passent au-dessus des toits.
+- Intérieurs (`interieurs.js`) : mobilier tiré au sort par maison ; cliquer une maison (ou zoomer dessus) l'ouvre.
+- Voix (`voix.js`, répliques dans `voix_data.js`) : dialogues, cris de guerre, légendes, efforts et grondements, placés dans l'espace. Voix de synthèse [Piper](https://github.com/OHF-Voice/piper1-gpl), modifiées (hauteur, débit, effets) : corpus [SIWIS](https://datashare.is.ed.ac.uk/handle/10283/2353) (CC BY 4.0), [UPMC Pierre et Jessica](https://github.com/marytts/upmc-pierre-data) (CC BY-SA 4.0).

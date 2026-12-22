@@ -116,12 +116,6 @@
     var sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), transparent: true }));
     w = w || 7; sp.scale.set(w, w * 96 / 512, 1); return sp;
   };
-  VS.sign = function (x, z, text, y, w) {
-    var s = VS.textSprite(text, null, w || 9); s.position.set(x, y || 4.2, z); scene.add(s);
-    VS.block({ s: [0.2, (y || 4.2) - 0.6, 0.2], p: [x, ((y || 4.2) - 0.6) / 2, z], c: 0x4a3826, t: 'plank' });
-    return s;
-  };
-
   // ---------- particules et effets ----------
   var fx = [];
   VS.puff = function (x, y, z, color, n, spd, size) {
@@ -166,6 +160,7 @@
       noiseBuf = ac.createBuffer(1, ac.sampleRate * 1.5, ac.sampleRate); var d = noiseBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     } catch (e) { ac = null; }
   };
+  VS.audio = function () { return ac && { ac: ac, master: master }; };
   function env(g, t, a, peak, dur) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
   function noise(freq, type, q, peak, dur, a, sweep) {
     var t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; f.type = type; f.frequency.setValueAtTime(freq, t); f.Q.value = q;

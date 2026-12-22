@@ -49,7 +49,7 @@
     tk += dt; if (tk > 1) { age(tk); tk = 0; if (!C.wave && !C.alert) C.legends.forEach(function (l) { if (l.due && S.t > l.due) comeTrue(l); }); }
     if (night) {
       var n = night; if (C.wave || C.alert || n.p.dead || n.p.gone || !n.p.task || n.p.task.k !== 'conte') { if (n.i > 0 && (C.wave || C.alert)) VS.news(n.p.name + ' s\'interrompt : la suite attendra', ''); return stop(); }
-      n.go += dt; if (n.i < 0 && dist(n.p, n.p.task) > 1.2 && n.go < 22) return; n.t -= dt; if (n.t > 0 && n.i >= 0) return; n.i++; if (n.i >= n.say.length) return done(); var s = n.say[n.i]; n.t = 2.4 + s[1].length * 0.045; if (!s[0].dead && !s[0].gone) { VS.say(s[0], s[1], n.t - 0.3); if (s[0] === n.p) n.p.rig.attack('cast', 1.3, 0.5); } return;
+      n.go += dt; if (n.i < 0 && dist(n.p, n.p.task) > 1.2 && n.go < 22) return; n.t -= dt; if (n.t > 0 && n.i >= 0) return; n.i++; if (n.i >= n.say.length) return done(); var s = n.say[n.i]; n.t = 2.4 + s[1].length * 0.045; if (!s[0].dead && !s[0].gone) { n.t = Math.max(n.t, (VS.say(s[0], s[1], n.t - 0.3) + 0.7) * (VS.speed || 1)); if (s[0] === n.p) n.p.rig.attack('cast', 1.3, 0.5); } return;
     }
     var a = (S.t / 300 + 0.12) % 1, d = C.day(); if (a > 0.45 && a < 0.62 && last !== d && !C.wave && !C.alert && !C.raid && !C.hunt && C.waveT - S.t > 34 && !VS.cine.on) { last = d; begin(); }
   };

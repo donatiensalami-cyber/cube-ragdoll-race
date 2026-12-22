@@ -51,6 +51,7 @@
   function click(mx, my) {
     var best = null, bd = 46;
     C.alive().concat(S.allies, S.mobs).forEach(function (p) { if (p.dead) return; var a = screenPos(p.x, 1.1, p.z); if (!a.front) return; var d = Math.hypot(a.x - mx, a.y - my); if (d < bd) { bd = d; best = p; } });
+    if (!best) { var h = VS.houseAt(mx, my); if (h) { view.follow = null; view.x = h.x; view.z = h.z; view.dist = Math.min(view.dist, 15); view.pitch = Math.max(view.pitch, 0.85); VS.openHouse(h); drawCard(); return; } }
     select(best);
   }
   function select(p) {
@@ -59,6 +60,12 @@
     drawCard();
   }
   VS.select = select;
+  // point du sol sous le curseur, puis bâtiment à cet endroit
+  var ray = new T.Raycaster(), nd = new T.Vector2(), tip = document.createElement('div'); tip.id = 'tip'; document.body.appendChild(tip);
+  function under(mx, my) { nd.set(mx / innerWidth * 2 - 1, 1 - my / innerHeight * 2); ray.setFromCamera(nd, VS.camera); var o = ray.ray.origin, d = ray.ray.direction, best = null; C.structs.forEach(function (s) { if (s.ruin) return; var hw = (s.ow || s.w) / 2, hd = (s.od || s.d) / 2, h = s.top || 5; for (var y = Math.min(h, 7); y >= 0; y -= 0.8) { var t = (y - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t; if (t > 0 && Math.abs(x - s.x) < hw && Math.abs(z - s.z) < hd) { if (!best || t < best.t) best = { t: t, s: s }; break; } } }); return best && best.s; }
+  VS.houseAt = function (mx, my) { var s = under(mx, my); return s && C.houses.filter(function (h) { return h.st === s; })[0]; };
+  // le nom d'un bâtiment n'apparaît que sous le curseur, sans rien planter dans le décor
+  var tipT = 0; cv.addEventListener('pointermove', function (e) { if (e.pointerType === 'touch' || drag || performance.now() - tipT < 60) { if (drag) tip.style.opacity = 0; return; } tipT = performance.now(); var s = !VS.cine.on && view.dist < 90 && under(e.clientX, e.clientY); tip.style.opacity = s ? 1 : 0; if (s) { var n = s.name.replace(/^(une?|le|la|les) /, ''); tip.textContent = n.charAt(0).toUpperCase() + n.slice(1); tip.style.transform = 'translate(' + (e.clientX + 14) + 'px,' + (e.clientY + 16) + 'px)'; } });
   function stepCamera(dt) {
     var f = view.follow;
     if (f && (f.dead || f.gone || f.away)) { view.follow = f = null; }
@@ -99,16 +106,16 @@
     for (var j = S.mobs.length - 1; j >= 0; j--) if (S.mobs[j]) VS.stepMob(S.mobs[j], dt);
     VS.separate(); VS.stepShots(dt);
     VS.world.step(1 / 60, dt, 3);
-    W.nodes.forEach(function (n) { if (n.hp <= 0 && S.t > n.regrow) { n.hp = n.hp0; n.m.visible = true; } if (n.shake > 0) { n.shake -= dt; n.m.rotation.z = Math.sin(n.shake * 60) * n.shake * 0.25; } });
+    W.stepNodes(dt);
     W.animals.forEach(function (a) {
       if (a.dead) { if (S.t > a.back) { a.dead = false; a.hp = 2; a.rig.root.visible = true; a.home = null; } else return; }
-      if (!a.home) { var R = Math.random(), Hh = W.ZONES.hunt; a.home = R < 0.6 ? Hh : R < 0.8 ? { x0: -80, x1: -64, z0: -40, z1: 30 } : { x0: 60, x1: 80, z0: 50, z1: 76 }; a.x = VS.rand(a.home.x0 + 2, a.home.x1 - 2); a.z = VS.rand(a.home.z0 + 2, a.home.z1 - 2); W.pushOut(a, 0.5); }
+      if (!a.home) { a.home = W.pasture(); a.x = VS.rand(a.home.x0 + 2, a.home.x1 - 2); a.z = VS.rand(a.home.z0 + 2, a.home.z1 - 2); }
       var sp = 0, Z = a.home, hunter = S.people.filter(function (p) { return p.task && p.task.k === 'hunt' && VS.dist(p, a) < 6; })[0];
       if (hunter) { var dx = a.x - hunter.x, dz = a.z - hunter.z, d = Math.hypot(dx, dz) || 1; a.tx = a.x + dx / d * 4; a.tz = a.z + dz / d * 4; sp = 2.6; }
       else if ((a.wait -= dt) < 0) { a.wait = VS.rand(4, 9); a.tx = VS.rand(Z.x0 + 2, Z.x1 - 2); a.tz = VS.rand(Z.z0 + 2, Z.z1 - 2); }
       var ex = a.tx - a.x, ez = a.tz - a.z, l = Math.hypot(ex, ez), mv = 0;
       if (l > 0.5) { mv = sp || 1.1; a.x = VS.clamp(a.x + ex / l * mv * dt, Z.x0 + 1, Z.x1 - 1); a.z = VS.clamp(a.z + ez / l * mv * dt, Z.z0 + 1, Z.z1 - 1); a.yaw = VS.angLerp(a.yaw, Math.atan2(ex, ez), dt * 8); }
-      a.rig.root.position.set(a.x, 0, a.z); a.rig.root.rotation.y = a.yaw; a.rig.animate(dt, { speed: mv });
+      W.pushOut(a, 0.5); a.rig.root.position.set(a.x, 0, a.z); a.rig.root.rotation.y = a.yaw; a.rig.animate(dt, { speed: mv });
     });
   };
 
@@ -211,7 +218,7 @@
     for (var i = 0; i < n; i++) VS.sim(total / n);
     if (!VS.cine.step(real)) stepCamera(real); else { var lk = VS.cine.look; VS.sun.target.position.set(lk.x, 0, lk.z); VS.sun.position.set(lk.x + sunDir.x * 80, sunDir.y * 80, lk.z + sunDir.z * 80); }
     sky(); VS.weatherSky(real, VS.scene.background); VS.stepCards(real); if (!VS.cine.on) VS.stepChoice(real * (speed ? 1 : 0)); speech(total); VS.stepLamps();
-    VS.stepFx(total); VS.stepFlash(total); VS.flushBlocks(total);
+    VS.stepFx(total); VS.stepFlash(total); VS.stepHomes(total); VS.stepVoices(total); VS.flushBlocks(total);
     overlay(total);
     hudT -= real; if (hudT <= 0) { hudT = 0.3; drawHud(); if (view.follow) drawCard(); if (VS.journalDirty) drawJournal(); }
     if (bannerT > 0) { bannerT -= real; if (bannerT <= 0) $('banner').classList.remove('on'); }

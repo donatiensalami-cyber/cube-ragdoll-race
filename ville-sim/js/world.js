@@ -11,14 +11,6 @@
   W.MONUMENT = { x: 0, z: -31 };
   W.GRAVES = { x: -52, z: -40 };
   // la vallée : à l'ouest les vivants, à l'est la terre morte ; la rivière sépare la ville de ses ressources
-  var flip = Math.random() < 0.5;
-  W.ZONES = {
-    farm: { x0: -62, x1: -38, z0: 50, z1: 79, label: 'CHAMPS - cueillette' },
-    hunt: flip ? { x0: -7, x1: 16, z0: 50, z1: 79, label: 'TERRAINS DE CHASSE' } : { x0: -35, x1: -12, z0: 50, z1: 79, label: 'TERRAINS DE CHASSE' },
-    wood: flip ? { x0: -35, x1: -10, z0: 50, z1: 79, label: 'FORÊT DES BÛCHERONS' } : { x0: -9, x1: 16, z0: 50, z1: 79, label: 'FORÊT DES BÛCHERONS' },
-    stone: { x0: 19, x1: 42, z0: 50, z1: 79, label: 'CARRIÈRE DE PIERRE' },
-    mine: { x0: 45, x1: 68, z0: 50, z1: 79, label: 'MINE DE MINERAI PRÉCIEUX' }
-  };
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = (Math.random() * (i + 1)) | 0, t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   // rivière : méandre propre à chaque partie, trois ponts dans l'axe des rues, un pont d'os à l'est
   var R0 = rand(0, 6), R1 = rand(0, 6), HW = 2.5; W.RIVER = { w: HW };
@@ -53,14 +45,13 @@
     noise(BOUNDS.x0, BOUNDS.z0, BOUNDS.x1, BOUNDS.z1, 9000, ['#6f7953', '#7f8960', '#737c52', '#828763'], 1);
     blob(0, 2, 30, 'rgba(146,122,88,0.85)'); noise(-22, -14, 22, 20, 700, ['#8f7a57', '#9d8663', '#846f4e'], 0.5);
     trail([[-74, 37.6], [-40, 37.4], [0, 37.6], [40, 37.4], [74, 37.8]], 2.6, '#96835f'); patch(-2.2, 8, 2.2, 40, '#96835f');
-    var Z = W.ZONES, k, r, i;
-    // sentiers : du pont le plus proche jusqu'au cœur de chaque zone
-    for (k in Z) { var cx = (Z[k].x0 + Z[k].x1) / 2, br = W.BRIDGES.slice(0, 3).sort(function (a, b) { return Math.abs(a - cx) - Math.abs(b - cx); })[0]; trail([[br, 46], [br + (cx - br) * 0.25, 48.4], [cx - (cx - br) * 0.2, 49.5], [cx, 58]], 2.2, '#94815e'); }
-    shape(Z.farm, '#7a6440', function () { for (r = Z.farm.z0 - 2; r < Z.farm.z1 + 2; r += 1.5) patch(Z.farm.x0 - 3, r, Z.farm.x1 + 3, r + 0.6, '#69532f'); });
-    shape(Z.hunt, '#66804a', function () { noise(Z.hunt.x0 - 3, Z.hunt.z0 - 2, Z.hunt.x1 + 3, Z.hunt.z1 + 3, 900, ['#739055', '#5a7340', '#8a9458'], 0.5); noise(Z.hunt.x0, Z.hunt.z0, Z.hunt.x1, Z.hunt.z1, 60, ['#c9b85a', '#b8a0c0', '#d8d4c0'], 0.25); });
-    shape(Z.wood, '#4f6138', function () { noise(Z.wood.x0 - 3, Z.wood.z0 - 2, Z.wood.x1 + 3, Z.wood.z1 + 3, 1000, ['#46572f', '#5b6b40', '#6a5838'], 0.55); });
-    shape(Z.stone, '#918b7e', function () { noise(Z.stone.x0 - 3, Z.stone.z0 - 2, Z.stone.x1 + 3, Z.stone.z1 + 3, 900, ['#a19b8e', '#7d776b', '#b0aa9c'], 0.6); });
-    shape(Z.mine, '#5d5258', function () { noise(Z.mine.x0 - 3, Z.mine.z0 - 2, Z.mine.x1 + 3, Z.mine.z1 + 3, 900, ['#4b4048', '#6d5f6c', '#584a66'], 0.6); });
+    var i;
+    // prairie : grandes nappes d'herbe grasse, sèche ou fleurie, sans contour net
+    for (i = 0; i < 150; i++) blob(rand(BOUNDS.x0, 76), rand(BOUNDS.z0, BOUNDS.z1), rand(5, 15), pick(['rgba(104,130,74,0.16)', 'rgba(84,104,58,0.18)', 'rgba(150,142,88,0.15)', 'rgba(128,118,78,0.13)', 'rgba(94,120,82,0.16)']));
+    noise(BOUNDS.x0, 47, 74, 86, 1500, ['#6b8250', '#5f7648', '#86885a', '#75874f'], 0.6); noise(BOUNDS.x0, 48, 72, 84, 110, ['#c9b85a', '#b8a0c0', '#d8d4c0'], 0.25);
+    // sentes : un chemin serpente au sud, chaque pont l'y rejoint
+    var way = []; for (i = 0; i <= 10; i++) way.push([-80 + i * 15.6, 62 + Math.sin(i * 1.1 + R0) * 6 + Math.sin(i * 2.3 + R1) * 2.5]); W.WAY = way; trail(way, 2.6, 'rgba(142,124,88,0.45)'); trail(way, 1.5, 'rgba(150,131,95,0.7)');
+    W.BRIDGES.slice(0, 3).forEach(function (br) { var w = way.slice().sort(function (a, b) { return Math.abs(a[0] - br) - Math.abs(b[0] - br); })[0]; trail([[br, 45.5], [br + rand(-3, 3), 52], [w[0], w[1]]], 1.9, 'rgba(148,129,94,0.75)'); });
     // montagnes : la roche affleure sur les pentes
     for (i = 0; i < 9000; i++) { var mx = rand(BOUNDS.x0, BOUNDS.x1), mz = rand(BOUNDS.z0, BOUNDS.z1), mh = W.h(mx, mz); if (mh > 0.6 && mx < 90) { g.fillStyle = pick(mh > 3 ? ['#8b867b', '#7a756b', '#99948a'] : ['#6d7352', '#7a7760', '#667050']); g.fillRect(gx(mx), gz(mz), PX * rand(0.8, 2), PX * rand(0.6, 1.6)); } }
     // biome des monstres : terre morte à l'est
@@ -72,13 +63,8 @@
     var p2 = []; for (var x2 = 78; x2 <= BOUNDS.x1 + 4; x2 += 4) p2.push([x2, W.rz(x2)]); trail(p2, 7, '#1f161c');
     tex.needsUpdate = true;
   }
-  // trait courbe et lisse ; contour irrégulier d'une zone
+  // trait courbe et lisse
   function trail(p, w, c) { g.strokeStyle = c; g.lineWidth = w * PX; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(gx(p[0][0]), gz(p[0][1])); for (var i = 1; i < p.length - 1; i++) g.quadraticCurveTo(gx(p[i][0]), gz(p[i][1]), gx((p[i][0] + p[i + 1][0]) / 2), gz((p[i][1] + p[i + 1][1]) / 2)); g.lineTo(gx(p[p.length - 1][0]), gz(p[p.length - 1][1])); g.stroke(); }
-  function shape(Z, c, fill) {
-    var cx = (Z.x0 + Z.x1) / 2, cz = (Z.z0 + Z.z1) / 2, rx = (Z.x1 - Z.x0) / 2, rzz = (Z.z1 - Z.z0) / 2, s = rand(0, 9);
-    function path(k) { g.beginPath(); for (var i = 0; i <= 60; i++) { var a = i / 60 * TAU, ca = Math.cos(a), sa = Math.sin(a), q = Math.pow(Math.pow(Math.abs(ca), 5) + Math.pow(Math.abs(sa), 5), -0.2), j = 1 + (Math.sin(a * 3 + s) * 0.05 + Math.sin(a * 7 + s * 2) * 0.035) + k; g.lineTo(gx(cx + ca * q * rx * j), gz(cz + sa * q * rzz * Math.min(j, 1.06))); } g.closePath(); }
-    g.save(); g.fillStyle = c; [0.14, 0.09, 0.045].forEach(function (k) { g.globalAlpha = 0.28; path(k); g.fill(); }); g.globalAlpha = 1; path(0); g.fill(); g.clip(); fill(); g.restore();
-  }
   W.paint = { patch: patch, noise: noise, blob: blob, trail: trail, done: function () { tex.needsUpdate = true; } };
   paintGround();
   function terrain(w, d, sx, sz, cx, cz, mat, f) { var G = new T.PlaneGeometry(w, d, sx, sz); G.rotateX(-Math.PI / 2); var P = G.attributes.position; for (var i = 0; i < P.count; i++) P.setY(i, f(P.getX(i) + cx, P.getZ(i) + cz)); G.computeVertexNormals(); var m = new T.Mesh(G, mat); m.position.set(cx, 0, cz); m.receiveShadow = true; VS.scene.add(m); return m; }
@@ -103,6 +89,8 @@
 
   // trottoirs et lampadaires : arrivent avec le premier bâtiment terminé
   W.lamps = [];
+  // hauteur à survoler au-dessus d'un point
+  W.roof = function (x, z, r) { var h = 0; for (var i = 0; i < W.obstacles.length; i++) { var o = W.obstacles[i]; if (o.h > h && x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r) h = o.h; } return h; };
   W.paveStreets = function () {
     if (W.paved) return; W.paved = true;
     [[-51, -7.5, 51, -4.5], [-51, 10.5, 51, 13.5], [-28, -40, -25, 40], [25, -40, 28, 40], [-50, -39, 50, -36], [-2.5, -36, 2.5, -7], [-2, 13.5, 2, 40]].forEach(function (s) {
@@ -122,7 +110,7 @@
 
   // ---------- obstacles ----------
   W.addObstacle = function (x, z, w, d, h) {
-    var o = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 };
+    var o = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h: h || 3 };
     var b = new C.Body({ mass: 0 }); b.addShape(new C.Box(new C.Vec3(w / 2, (h || 3) / 2, d / 2))); b.position.set(x, (h || 3) / 2, z); b.collisionFilterGroup = 1; b.collisionFilterMask = 2; VS.world.addBody(b);
     o.body = b; W.obstacles.push(o); return o;
   };
@@ -135,20 +123,21 @@
   }
   // point à viser pour contourner le premier bâtiment sur le chemin
   // d'une rive à l'autre, on passe par un pont
-  W.waypoint = function (ax, az, bx, bz) {
+  W.waypoint = function (ax, az, bx, bz, r) {
+    r = r || 0.4;
     var sa = az - W.rz(ax), sb = bz - W.rz(bx), e = HW + 2.6;
     if (sa * sb < 0 || Math.abs(sa) < HW + 1.2) {
       var best = W.BRIDGES[0], bd = 1e9; W.BRIDGES.forEach(function (b) { var d = Math.abs(b - ax) * (Math.abs(sa) < HW + 1.2 ? 9 : 1) + Math.abs(b - bx); if (d < bd) { bd = d; best = b; } });
-      var z = W.rz(best), go = sb > 0 ? 1 : -1; if (sa * sb < 0 || Math.abs(az - z) < HW + 1.2) { if (Math.abs(ax - best) < 1.3 && Math.abs(az - z) < e + 1) return { x: best, z: z + go * (e + 0.4) }; var end = { x: best, z: z - go * e }; return around(ax, az, end.x, end.z) || end; }
+      var z = W.rz(best), go = sb > 0 ? 1 : -1; if (sa * sb < 0 || Math.abs(az - z) < HW + 1.2) { if (Math.abs(ax - best) < 1.3 && Math.abs(az - z) < e + 1) return { x: best, z: z + go * (e + 0.4) }; var end = { x: best, z: z - go * e }; return around(ax, az, end.x, end.z, r) || end; }
     }
-    return around(ax, az, bx, bz);
+    return around(ax, az, bx, bz, r);
   };
-  function around(ax, az, bx, bz) {
-    var first = null, ft = 2;
-    for (var i = 0; i < W.obstacles.length; i++) { var o = W.obstacles[i], t = segHit(ax, az, bx, bz, o, 0.45); if (t >= 0 && t < ft && !(bx > o.x0 - 0.45 && bx < o.x1 + 0.45 && bz > o.z0 - 0.45 && bz < o.z1 + 0.45)) { ft = t; first = o; } }
+  function around(ax, az, bx, bz, r) {
+    var first = null, ft = 2, g = r - 0.05;
+    for (var i = 0; i < W.obstacles.length; i++) { var o = W.obstacles[i], t = segHit(ax, az, bx, bz, o, g); if (t >= 0 && t < ft && !(bx > o.x0 - g && bx < o.x1 + g && bz > o.z0 - g && bz < o.z1 + g)) { ft = t; first = o; } }
     if (!first) return null;
-    var m = 1.0, cs = [[first.x0 - m, first.z0 - m], [first.x1 + m, first.z0 - m], [first.x0 - m, first.z1 + m], [first.x1 + m, first.z1 + m]], best = null, bd = 1e9;
-    for (var j = 0; j < 4; j++) { var c = cs[j], da = Math.hypot(c[0] - ax, c[1] - az); if (da < 0.7 || segHit(ax, az, c[0], c[1], first, 0.4) >= 0) continue; var d = da + Math.hypot(bx - c[0], bz - c[1]); if (d < bd) { bd = d; best = c; } }
+    var m = r + 0.5, cs = [[first.x0 - m, first.z0 - m], [first.x1 + m, first.z0 - m], [first.x0 - m, first.z1 + m], [first.x1 + m, first.z1 + m]], best = null, bd = 1e9;
+    for (var j = 0; j < 4; j++) { var c = cs[j], da = Math.hypot(c[0] - ax, c[1] - az); if (da < 0.5 || segHit(ax, az, c[0], c[1], first, g) >= 0) continue; var d = da + Math.hypot(bx - c[0], bz - c[1]); if (d < bd) { bd = d; best = c; } }
     return best ? { x: best[0], z: best[1] } : null;
   }
   W.pushOut = function (a, r) {
@@ -159,6 +148,7 @@
         if (m === l) a.x = o.x0 - r; else if (m === rr) a.x = o.x1 + r; else if (m === u) a.z = o.z0 - r; else a.z = o.z1 + r;
       }
     }
+    if (W.pushNodes) W.pushNodes(a, r);
     var rv = W.rz(a.x), dv = a.z - rv, lim = HW + 0.35; if (Math.abs(dv) < lim) { var on = null; for (i = 0; i < W.BRIDGES.length; i++) if (Math.abs(a.x - W.BRIDGES[i]) < 2.3) on = W.BRIDGES[i]; if (on != null) a.x = VS.clamp(a.x, on - 1.35, on + 1.35); else a.z = rv + (dv < 0 ? -lim : lim); }
     a.x = VS.clamp(a.x, BOUNDS.x0 + 2, BOUNDS.x1 - 2); a.z = VS.clamp(a.z, BOUNDS.z0 + 2, BOUNDS.z1 - 2);
   };
@@ -306,7 +296,6 @@
     [[11.3, 0.4, -1.2], [12.2, 0.4, -1.3], [11.7, 1.15, -1.25], [15, 0.4, -1]].forEach(function (c) { block({ s: [0.78, 0.78, 0.78], p: c, c: 0x8a6a40, t: 'plank', ry: rand(-0.2, 0.2) }); });
     W.addObstacle(13.2, -0.9, 5.4, 2.2, 2);
     block({ s: [1.4, 0.7, 0.9], p: [W.FORGE.x + 1.5, 0.35, W.FORGE.z], c: 0x57504a, t: 'brick' }); block({ s: [0.8, 0.3, 0.4], p: [W.FORGE.x + 1.5, 0.85, W.FORGE.z], c: 0x3a3c40, t: 'metal' });
-    VS.sign(13.2, -2.6, 'ENTREPÔT', 3.8, 5);
     W.woodStack = [];
     W.stoneStack = [];
   })();
@@ -341,36 +330,7 @@
       { k: 'souche', n: 'la Souche-Mère', de: 'de la Souche-Mère', f: function () { for (i = 0; i < 12; i++) { a = i / 12 * TAU; b([1.9, rand(2, 3.4), 1], [Math.sin(a) * 3.2, 1.3, Math.cos(a) * 3.2], pick([0x5a4430, 0x65503a, 0x4e3c2a]), 'plank', { ry: a }); b([0.9, 0.7, 3.4], [Math.sin(a) * 5, 0.2, Math.cos(a) * 5], 0x54402c, 'plank', { ry: a, rx: 0.12 }); } b([5.4, 0.2, 5.4], [0, 2, 0], 0xb0905e, 'plank', { ry: 0.4 }); b([3.4, 0.05, 3.4], [0, 2.12, 0], 0x957648, 'plank', { ry: 0.9 }); b([0.3, 1.6, 0.3], [0.4, 2.9, 0.3], 0x5f7a38); b([1.2, 0.8, 1.2], [0.4, 3.9, 0.3], 0x7f9a4a); } },
       { k: 'visage', n: 'le Visage enfoui', de: 'du Visage enfoui', f: function () { b([5, 4.4, 4], [0, 1.8, 0], 0x8f897c, 'plain', { rx: -0.35 }); b([5.6, 1, 4.4], [0, 4, -0.8], 0x857f72, 'plain', { rx: -0.35 }); b([1, 2, 1.2], [0, 2.1, 2.4], 0x9a9486, 'plain', { rx: -0.35 }); [-1.4, 1.4].forEach(function (u) { b([1.1, 0.6, 0.5], [u, 2.9, 1.9], 0x2a2622, 'plain', { rx: -0.35 }); b([1.6, 0.4, 0.8], [u, 3.5, 1.9], 0x857f72, 'plain', { rx: -0.35 }); }); b([2.2, 0.4, 0.6], [0, 0.7, 2.8], 0x4a4640, 'plain', { rx: -0.35 }); for (i = 0; i < 8; i++) b([1, 0.3, 1], [rand(-3, 3), rand(3.4, 4.6), rand(-2, 1)], 0x5f7a40, 'plain', { ry: i }); } },
       { k: 'moulin', n: 'le Moulin des Absents', de: 'du Moulin des Absents', f: function () { for (i = 0; i < 6; i++) for (k = 0; k < 8; k++) { a = k / 8 * TAU; if (i > 3 && k < 3) continue; b([1.9 - i * 0.12, 1.2, 0.4], [Math.sin(a) * (2.5 - i * 0.16), 0.6 + i * 1.2, Math.cos(a) * (2.5 - i * 0.16)], 0xa89c86, 'brick', { ry: a }); } b([0.5, 0.5, 1.6], [0, 6.4, 2.3], 0x4a3826, 'plank'); for (i = 0; i < 4; i++) { a = i / 4 * TAU + 0.4; var l = i === 2 ? 1.6 : 4.4; b([0.2, l, 0.2], [Math.sin(a) * l / 2, 6.4 + Math.cos(a) * l / 2, 3], 0x5a4430, 'plank', { rz: -a }); b([1, l * 0.75, 0.06], [Math.sin(a) * l * 0.6 + 0.4 * Math.cos(a), 6.4 + Math.cos(a) * l * 0.6 - 0.4 * Math.sin(a), 3], 0xb4a888, 'plain', { rz: -a }); } } }]);
-    L.f(); W.LANDMARK = { k: L.k, n: L.n, de: L.de, x: x, z: z }; W.addObstacle(x, z, 6, 6, 3); W.paint.blob(x, z, 11, 'rgba(110,104,78,0.8)'); W.paint.trail([[x + 6, z], [(x - 60) / 2, z * 0.6], [-60, z > 40 ? 37.6 : z < -30 ? -30 : 12]], 1.4, '#8f8060'); W.paint.done(); VS.sign(x + 5, z + 5, L.n.toUpperCase(), 2.6, 6);
-  })();
-
-  // ---------- zone des ressources ----------
-  function node(kind, x, z, hp, grp, rich) { grp.position.set(x, 0, z); if (rich > 1) grp.scale.setScalar(1 + (rich - 1) * 0.28); VS.scene.add(grp); var n = { kind: kind, x: x, z: z, hp: hp, hp0: hp, m: grp, regrow: 0, shake: 0, rich: rich || 1 }; W.nodes.push(n); return n; }
-  (function zones() {
-    var Z = W.ZONES, i, k, gp;
-    for (var key in Z) VS.sign((Z[key].x0 + Z[key].x1) / 2, 48.4, Z[key].label, 3.8, 9);
-    var MK = {
-      farm: function (gp) { for (k = 0; k < 9; k++) { var sx = (k % 3 - 1) * 0.55, sz = ((k / 3 | 0) - 1) * 0.4, h = rand(0.7, 1); VS.box(gp, 0.08, h, 0.08, 0x8a8a3c, sx, h / 2, sz); VS.box(gp, 0.15, 0.28, 0.15, 0xd7b450, sx, h + 0.1, sz); } },
-      wood: function (gp) { VS.box(gp, 0.55, 2.6, 0.55, 0x5e4229, 0, 1.3, 0); var lc = pick([0x3f5c30, 0x4a6a34, 0x55702f]); VS.box(gp, 2.5, 1, 2.5, lc, 0, 2.9, 0); VS.box(gp, 1.8, 1, 1.8, VS.shade(lc, 1.12), 0, 3.85, 0); VS.box(gp, 0.9, 0.8, 0.9, VS.shade(lc, 1.22), 0, 4.7, 0); },
-      stone: function (gp) { for (k = 0; k < 4; k++) { var r = VS.box(gp, rand(0.8, 1.5), rand(0.6, 1.1), rand(0.8, 1.4), pick([0x8a857a, 0x7b766c, 0x9a9488]), rand(-0.5, 0.5), 0.35 + k * 0.3, rand(-0.5, 0.5)); r.rotation.y = rand(0, 1); } },
-      ore: function (gp, i) { VS.box(gp, 1.5, 0.6, 1.5, 0x4a4248, 0, 0.3, 0); var cc = i % 2 ? 0xb07ae8 : 0x6fd0e0; for (k = 0; k < 4; k++) { var cr = VS.box(gp, 0.24, rand(0.8, 1.6), 0.24, VS.mat(cc, i % 2 ? 0x3a1466 : 0x114a56), rand(-0.45, 0.45), 0.9, rand(-0.45, 0.45)); cr.rotation.set(rand(-0.35, 0.35), rand(0, 1), rand(-0.35, 0.35)); } }
-    };
-    function put(kind, x, z, rich) { gp = new T.Group(); MK[kind](gp, W.nodes.length); node(kind, x, z, kind === 'farm' ? 3 : 4, gp, rich); }
-    for (i = 0; i < 8; i++) put('farm', Z.farm.x0 + 4 + (i % 4) * 5.4, Z.farm.z0 + 6 + (i / 4 | 0) * 11);
-    for (i = 0; i < 9; i++) put('wood', Z.wood.x0 + 4 + (i % 3) * 8 + rand(-1.5, 1.5), Z.wood.z0 + 5 + (i / 3 | 0) * 9 + rand(-1.5, 1.5));
-    for (i = 0; i < 6; i++) put('stone', Z.stone.x0 + 4 + (i % 3) * 7 + rand(-1, 1), Z.stone.z0 + 7 + (i / 3 | 0) * 11);
-    for (i = 0; i < 4; i++) put('ore', Z.mine.x0 + 6 + (i % 2) * 11, Z.mine.z0 + 9 + (i / 2 | 0) * 11);
-    // gisements dispersés : sûrs à l'ouest, riches et disputés à l'est
-    W.LODES = []; var spots = shuffle([[-74, -30], [-72, 6], [-60, -62], [-58, -80], [56, -46], [58, -66], [62, -84], [57, 30], [-74, 44]]).slice(0, 6).map(function (q) { return [q[0], q[1], 1.3]; }).concat(shuffle([[74, 14], [73, -52], [78, 30], [74, -80], [80, 60], [70, 34]]).slice(0, 4).map(function (q) { return [q[0], q[1], 1.9]; }), shuffle([[96, 24], [90, -68], [104, 64], [134, 22], [138, -70], [122, 58]]).slice(0, 3).map(function (q) { return [q[0], q[1], 2.7]; }));
-    var bag = shuffle(['farm', 'wood', 'stone', 'ore', 'wood', 'stone']).concat(shuffle(['ore', 'stone', 'wood', 'ore']), ['ore', 'ore', 'stone']);
-    spots.forEach(function (q, si) { if (W.LANDMARK && Math.hypot(q[0] - W.LANDMARK.x, q[1] - W.LANDMARK.z) < 14) q[1] -= 18; var kd = bag[si], n = q[2] > 2 ? 4 : 3; W.LODES.push({ x: q[0], z: q[1], kind: kd, rich: q[2] }); W.paint.blob(q[0], q[1], 7, { farm: 'rgba(122,100,64,0.8)', wood: 'rgba(79,97,56,0.8)', stone: 'rgba(145,139,126,0.8)', ore: 'rgba(93,82,96,0.85)' }[kd]); for (var kk = 0; kk < n; kk++) { var an = kk / n * TAU + si; put(kd, q[0] + Math.sin(an) * 3.6, q[1] + Math.cos(an) * 3.6, q[2]); } }); W.paint.done();
-    // entrée de la mine
-    block({ s: [12, 5, 3], p: [56.5, 2.5, 83.5], c: 0x5b5248, t: 'brick' }); block({ s: [9, 2, 2.4], p: [56.5, 5.8, 83.8], c: 0x52493f }); block({ s: [3, 3, 0.3], p: [56.5, 1.5, 81.9], c: 0x0d0b0c });
-    [-1.7, 1.7].forEach(function (u) { block({ s: [0.4, 3.4, 0.4], p: [56.5 + u, 1.7, 81.7], c: 0x6b4a2a, t: 'plank' }); }); block({ s: [4, 0.4, 0.5], p: [56.5, 3.5, 81.7], c: 0x6b4a2a, t: 'plank' });
-    // gibier
-    for (i = 0; i < 9; i++) { var an = VS.makeCreature(pick(['cerf', 'biche', 'biche', 'sanglier'])); an.setScale(1.05); var a = { rig: an, x: rand(Z.hunt.x0 + 2, Z.hunt.x1 - 2), z: rand(Z.hunt.z0 + 2, Z.hunt.z1 - 2), yaw: rand(0, TAU), hp: 2, dead: false, back: 0, tx: 0, tz: 0, wait: 0 }; an.root.position.set(a.x, 0, a.z); W.animals.push(a); }
-    // décor : bosquets en bordure du monde
-    for (i = 0; i < 260; i++) { var x = rand(BOUNDS.x0 + 1, 74), zz = rand(BOUNDS.z0 + 1, BOUNDS.z1 - 1); if (x > -66 && x < 70 && zz > -82 && zz < 82 || Math.abs(zz - W.rz(x)) < 5 || Math.abs(zz - 7) < 9 || W.LANDMARK && Math.hypot(x - W.LANDMARK.x, zz - W.LANDMARK.z) < 9) continue; var s = rand(0.8, 1.7), c = pick([0x3d5630, 0x4a6234, 0x344c2e]), y = W.h(x, zz) - 0.2, pine = y > 1.5; block({ s: [0.45 * s, 1.8 * s, 0.45 * s], p: [x, y + 0.9 * s, zz], c: 0x54402c, t: 'plank' }); if (pine) for (var q = 0; q < 4; q++) block({ s: [(2.3 - q * 0.55) * s, 0.8 * s, (2.3 - q * 0.55) * s], p: [x, y + (1.6 + q * 0.75) * s, zz], c: VS.shade(0x2f4a34, 1 + q * 0.07), ry: q * 0.6 }); else { block({ s: [2.1 * s, 1.3 * s, 2.1 * s], p: [x, y + 2.2 * s, zz], c: c, ry: s }); block({ s: [1.3 * s, 1.1 * s, 1.3 * s], p: [x, y + 3.3 * s, zz], c: VS.shade(c, 1.15), ry: s * 2 }); } }
+    L.f(); W.LANDMARK = { k: L.k, n: L.n, de: L.de, x: x, z: z }; W.addObstacle(x, z, 6, 6, 3); W.paint.blob(x, z, 11, 'rgba(110,104,78,0.8)'); W.paint.trail([[x + 6, z], [(x - 60) / 2, z * 0.6], [-60, z > 40 ? 37.6 : z < -30 ? -30 : 12]], 1.4, '#8f8060'); W.paint.done();
   })();
 
   // ---------- biome des monstres : arbres morts, ossements, camps de niveau croissant ----------

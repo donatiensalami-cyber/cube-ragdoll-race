@@ -19,6 +19,8 @@
     def.bones.forEach(function (d) {
       var g = new T.Bone(), par = d[1] ? self.b[d[1]] : null, o = d[5] || {};
       var b = { n: d[0], g: g, par: par, rest: [d[2], d[3], d[4]], off: new T.Vector3(d[2], d[3], d[4]), r: [0, 0, 0], v: [0, 0, 0], t: [0, 0, 0], aw: [0, 0, 0], w: o.w || 12, z: o.z || 0.4, lag: o.lag == null ? 0.35 : o.lag, gi: o.g || 0, lim: o.lim, st: 0, mq: new T.Quaternion(), mp: new T.Vector3(), from: new T.Quaternion(), leg: false };
+      // les bras : des muscles fermes qui suivent l'intention, avec juste un reste de ballant
+      if (/^(armU|armL|hand)/.test(d[0])) { b.arm = true; b.w = clamp(b.w * 2.4, 17, 26); b.z = 0.82; b.gi *= 0.16; b.lag *= 0.3; }
       if (par) { b.off.sub(v1.set(par.rest[0], par.rest[1], par.rest[2])); par.g.add(g); } else self.bone0 = g;
       g.position.copy(b.off); self.bones.push(b); self.b[d[0]] = b; self.j[d[0]] = g;
     });
@@ -89,6 +91,7 @@
   // ---------- ressorts ----------
   Rig.prototype.spring = function (b, dt) {
     var k = b.st, w = b.w * (b.leg ? 1 : this.tone), z = b.z; if (k) { w = lerp(w, Math.max(w, 25), k); z = lerp(z, 0.62, k); }
+    if (b.arm && this.stun > 0) { w = b.w * 0.5; z = 0.42; }
     if (b.leg) { w = 33; z = 0.8; if (this.stun > 0) { w = 19; z = 0.5; } }
     var pa = b.par ? b.par.aw : ZERO, r = b.r, v = b.v, g = b.gi, i;
     for (i = 0; i < 3; i++) {
@@ -119,7 +122,7 @@
     var p = this.def.p, sp = this.sp, run = clamp(sp / (p.runAt || 4), 0, 1), len = this.legLen, L = (p.stride || 1) * len * (1.05 + 0.42 * sp / Math.max(0.6, Math.sqrt(len)));
     var duty = lerp(0.63, 0.4, run), half = Math.min(L * duty / 2, len * 0.62); if (sp > 0.1) L = Math.min(L, half * 2 / duty);
     var turning = Math.min(1.5, Math.abs(this.yr) * 0.35); // pivoter sur place demande de piétiner
-    var fr = sp > 0.12 ? sp / L : turning > 0.3 ? 1.5 : 0; this.ph = (this.ph + dt * Math.min(fr, p.maxHz || 3.4)) % 1; this.run = run;
+    var fr = sp > 0.12 ? sp / L : turning > 0.3 ? 1.5 : 0; this.fr = Math.min(fr, p.maxHz || 3.4); this.ph = (this.ph + dt * this.fr) % 1; this.run = run;
     var mv = sp > 0.12 ? 1 : turning > 0.3 ? 0.5 : 0; this.mv += (mv - this.mv) * Math.min(1, dt * 9);
     var gw = p.gallop ? smooth((sp - p.gallop) / 1.6) : 0, self = this;
     this.legs.forEach(function (l) {
@@ -295,9 +298,11 @@
     r.set('spine', hu * 0.5 + run * 0.09 * m + br * 0.012, c * 0.12 * m, -s * 0.07 * m * sw);
     r.set('chest', hu * 0.5 + run * 0.08 * m + br * 0.02, c * 0.2 * m, -s * 0.06 * m * sw - Math.sin(t * 0.55) * 0.02);
     r.set('neck', -hu * 0.35, 0, 0); r.set('head', -hu * (r.b.neck ? 0.45 : 0.8) - run * 0.12 * m + (st.sad ? 0.42 : 0) + Math.cos(ph * 2) * 0.05 * m, -c * 0.13 * m + Math.sin(t * 0.37 + Math.sin(t * 0.21) * 2) * 0.35 * (1 - m) * (st.combat ? 0.1 : 1), s * 0.05 * m * sw);
-    var amp = (0.35 + run * 0.65) * (p.arms || 1), ao = p.armOut || 0.1, fa = -(p.elbow || 0.22) - run * 0.85 * m;
-    r.set('armUL', c * amp * m + 0.04 - hu * 0.55, 0, ao + br * 0.015); r.set('armUR', -c * amp * m + 0.04 - hu * 0.55, 0, -ao - br * 0.015);
-    r.set('armLL', fa - Math.max(0, -c) * 0.35 * m, 0, 0); r.set('armLR', fa - Math.max(0, c) * 0.35 * m, 0, 0);
+    // balancier : chaque bras répond à la jambe opposée ; l'avance compense le retard des muscles
+    var amp = (0.3 + run * 0.42) * clamp(p.arms || 1, 0.75, 1.15), ao = p.armOut || 0.1, el = (p.elbow || 0.26) + run * 0.95 * m, wA = r.b.armUL ? r.b.armUL.w : 20, ca = Math.cos(ph + Math.min(0.9, (r.fr || 0) * TAU * 1.64 / wA)), bL = ca, bR = -ca, wl = H ? 0.55 : 1;
+    function swing(S, q, sd, k) { var f = Math.max(0, -q), a = Math.max(0, q); r.set('armU' + S, (a * 0.8 - f) * amp * m * k + 0.03 + run * 0.1 * m - hu * 0.55, -sd * f * 0.28 * m, sd * (ao + br * 0.012 - f * (0.1 + run * 0.12) * m)); r.set('armL' + S, -el - f * (0.26 + run * 0.3) * m + a * run * 0.25 * m, 0, 0); r.set('hand' + S, -0.08 - f * 0.12 * m, 0, 0); }
+    swing('L', bL, 1, 1); swing('R', bR, -1, wl);
+    if (H && !r.two && !p.beast && !st.combat && !/^(lance|hast|hallebarde|baton|crosse|arc)$/.test(H)) r.set('handR', 0.8 + run * 0.3 * m, 0, 0); // hors combat, la pointe vers le sol
     if (st.sad) { r.add('spine', 0.14); r.add('chest', 0.16); }
     if (r.b.jaw) r.set('jaw', 0.06 + Math.max(0, br) * 0.08 + (st.combat ? 0.16 : 0));
     if (st.sit) {
@@ -316,7 +321,8 @@
       else { r.set('armUL', -0.95 + pul, 0, 0.12); r.set('armUR', -0.75 - pul, 0, -0.12); r.set('armLL', -1.9); r.set('armLR', -2.05); }
     }
     if (st.work && !r.atk) { r.set('armUR', -0.6, 0.1, -0.1); r.set('armLR', -1.1); r.set('armUL', -0.6, 0, 0.1); r.set('armLL', -1.1); r.add('spine', 0.15); }
-    if (st.chat && !st.combat && !st.sit) { var g1 = Math.sin(t * 2.7) * Math.sin(t * 0.8), g2 = Math.sin(t * 3.1 + 1) * Math.sin(t * 0.6 + 2); r.add('armUR', -0.35 - g1 * 0.4, 0, -0.1); r.add('armLR', -0.9 - g1 * 0.6); r.add('armUL', Math.min(0, -g2 * 0.6)); r.add('armLL', Math.min(0, -g2)); r.add('head', Math.sin(t * 4) * 0.07); }
+    if (st.chat && !st.combat && !st.sit) { var g1 = smooth(Math.sin(t * 0.9) * 1.6), g2 = smooth(Math.sin(t * 0.9 + 2.6) * 1.6), be = Math.sin(t * 3.4); // une main puis l'autre appuie la phrase, sinon elles se posent
+      [['R', g1, -1], ['L', g2, 1]].forEach(function (q) { r.add('armU' + q[0], -0.3 * q[1] - be * 0.05 * q[1], q[2] * 0.3 * q[1], q[2] * 0.08 * q[1]); r.add('armL' + q[0], (-1.15 - be * 0.16) * q[1]); r.add('hand' + q[0], (0.2 + be * 0.12) * q[1]); }); r.add('head', Math.sin(t * 2.3) * 0.05); }
     if (st.carry) { r.set('armUL', -2.85, 0, 0.22); r.set('armUR', -2.85, 0, -0.22); r.set('armLL', -0.3); r.set('armLR', -0.3); r.add('chest', -0.1); r.o[1] -= 0.04; }
     if (st.cheer) { var hop = Math.abs(Math.sin(t * 6)); r.o[1] += hop * 0.1; r.set('armUL', -2.75 + hop * 0.3, 0, 0.45); r.set('armUR', -2.75 - hop * 0.3, 0, -0.45); r.set('armLL', -0.4 - hop * 0.6); r.set('armLR', -0.4 - (1 - hop) * 0.6); r.add('head', -0.25); }
     if (st.light) { r.set('armUL', -1.15 + br * 0.04, 0, 0.32); r.set('armLL', -0.85); }

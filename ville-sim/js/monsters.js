@@ -76,7 +76,7 @@
   function targets(m) { return S.people.filter(function (p) { return !p.dead && !p.away; }).concat(S.allies.filter(function (a) { return !a.dead; })); }
   function attack(m, t) {
     var D = m.D; m.cd = D.cd * rand(0.9, 1.3);
-    var hit = D.boss ? 0.62 : D.fly ? 0.45 : D.mass > 1.5 ? 0.48 : 0.34; m.rig.attack(null, hit * 2, hit);
+    var hit = D.boss ? 0.62 : D.fly ? 0.45 : D.mass > 1.5 ? 0.48 : 0.34; m.rig.attack(null, hit * 2, hit); if (Math.random() < 0.45) VS.effort(m, 'coup');
     m.pending = { t: hit, f: function () {
       if (m.dead || m.gone) return;
       if (t.kid) return;
@@ -90,7 +90,7 @@
     if (m.pending) { m.pending.t -= dt; if (m.pending.t <= 0) { var f = m.pending.f; m.pending = null; if (!(m.down > 0)) f(); } }
     if (m.dead) { if (rig.doll) rig.animate(dt, {}); if (S.t - m.deadT > 4) { VS.puff(m.x, 0.6, m.z, 0x3a2030, 18, 2.5, 0.26); VS.removeMob(m); } return; }
     if (VS.stepDown(m, dt)) return;
-    if (m.roar > 0) { m.roar -= dt; if (!m.roared && m.roar < 1.7) { m.roared = true; rig.attack('rugit', 1.5, 0.55); VS.sfx('roar', m); } if (m.flying) { m.alt = 3; rig.root.position.y = 3; } rig.root.position.x = m.x; rig.root.position.z = m.z; rig.root.rotation.y = m.yaw; rig.animate(dt, { speed: 0, combat: true }); return; }
+    if (m.roar > 0) { m.roar -= dt; if (!m.roared && m.roar < 1.7) { m.roared = true; rig.attack('rugit', 1.5, 0.55); VS.sfx('roar', m); VS.effort(m, 'mal'); } if (m.flying) { m.alt = 3; rig.root.position.y = 3; } rig.root.position.x = m.x; rig.root.position.z = m.z; rig.root.rotation.y = m.yaw; rig.animate(dt, { speed: 0, combat: true }); return; }
     VS.stepBurn(m, dt); if (m.dead) return;
     var t = null;
     if (m.retreat) {
@@ -126,7 +126,7 @@
     if (!(m.leap > 0)) rig.root.position.y = 0;
     rig.root.position.x = m.x; rig.root.position.z = m.z; rig.root.rotation.y = m.yaw;
     if (m.flying) {
-      var near = t && dist(m, t) < 4; m.alt = VS.lerp(m.alt, near && m.cd < 0.8 ? 1.7 : 4.6, dt * 2.2); rig.root.position.y = m.alt;
+      var near = t && dist(m, t) < 4; var top = Math.max(W.roof(m.x, m.z, 1.3), W.roof(m.x + Math.sin(m.yaw) * 3, m.z + Math.cos(m.yaw) * 3, 1.3)), want = near && m.cd < 0.8 ? 1.7 : 4.6; if (top) want = Math.max(want, top + 1.4); m.alt = VS.lerp(m.alt, want, Math.min(1, dt * (want > m.alt && top ? 6 : 2.2))); rig.root.position.y = m.alt;
       if (Math.random() < dt * 0.12) VS.sfx('screech', m);
     } else if (Math.random() < dt * 0.04) VS.sfx('growl', m);
     if (D.fire && Math.random() < dt * 5) VS.puff(m.x, m.height, m.z, Math.random() < 0.5 ? 0xff6a00 : 0xffc43a, 1, 0.8);
@@ -181,7 +181,7 @@
     C.roamT = rand(40, 70);
     var pool = Object.keys(MOB).filter(function (k) { return !MOB[k].boss && !MOB[k].fly && MOB[k].from <= Math.max(1, C.waveN); });
     var k = pick(pool), m = VS.spawnMob(k, rand(70, 76), rand(52, 70), (1 + C.waveN * 0.08) * (S.people.length < 3 ? 0.6 : 1), { mode: 'roam' });
-    VS.news(VS.un(m.D) + ' rôde dans la zone des ressources', 'bad');
+    VS.news(VS.un(m.D) + ' rôde dans la vallée', 'bad');
   };
 
   // ---------- camps : découverte et expéditions ----------

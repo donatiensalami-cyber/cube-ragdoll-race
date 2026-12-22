@@ -10,9 +10,11 @@
     var d = Math.hypot(tx - a.x, tz - a.z);
     if (d <= (stopAt || 0.3)) return true;
     var gx = tx, gz = tz;
-    if (!a.flying) { if (a.wpT > 0 && a.wp) { a.wpT -= dt; gx = a.wp.x; gz = a.wp.z; if (Math.hypot(gx - a.x, gz - a.z) < 0.6) a.wpT = 0; } else { var w = W.waypoint(a.x, a.z, tx, tz); if (w) { a.wp = w; a.wpT = 0.8; gx = w.x; gz = w.z; } } }
+    if (!a.flying) { if (a.wpT > 0 && a.wp) { a.wpT -= dt; gx = a.wp.x; gz = a.wp.z; if (Math.hypot(gx - a.x, gz - a.z) < 0.6) a.wpT = 0; } else { var w = W.waypoint(a.x, a.z, tx, tz, a.radius || 0.4); if (w) { a.wp = w; a.wpT = 0.8; gx = w.x; gz = w.z; } } }
     var dx = gx - a.x, dz = gz - a.z, l = Math.hypot(dx, dz) || 1, sp = speed * (a.slow > 0 ? 0.45 : 1) * (a.isMob ? VS.mobPace || 1 : VS.pace || 1) * Math.min(1, 0.35 + d);
-    a.x += dx / l * sp * dt; a.z += dz / l * sp * dt; a.spd = sp; a.yaw = VS.angLerp(a.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
+    a.x += dx / l * sp * dt; a.z += dz / l * sp * dt; a.spd = sp;
+    // coincé contre un mur : il essaie de côté
+    if (!a.flying && (a.stk = (a.stk || 0) + dt) > 1.1) { if (a.sx != null && Math.hypot(a.x - a.sx, a.z - a.sz) < sp * 0.25) { var sd = Math.random() < 0.5 ? 1 : -1, q = rand(1.6, 4); a.wp = { x: a.x + dz / l * sd * q - dx / l * 0.8, z: a.z - dx / l * sd * q - dz / l * 0.8 }; a.wpT = 1.1; } a.sx = a.x; a.sz = a.z; a.stk = 0; } a.yaw = VS.angLerp(a.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
     return false;
   };
   VS.face = function (a, x, z, dt) { a.yaw = VS.angLerp(a.yaw, Math.atan2(x - a.x, z - a.z), Math.min(1, dt * 14)); };
@@ -178,7 +180,7 @@
     p.cd = w.cd * rand(0.9, 1.25);
     var style = w.style || 'claw'; if (style === 'jab') { p.combo = !p.combo; style = p.combo ? 'jab' : 'cross'; }
     var hitT = VS.HITT[style] || 0.32; if (style === 'slash' && (p.swing = !p.swing)) style = 'revers'; else if (style === 'cross' && Math.random() < 0.35) style = 'kick';
-    if (p.form) p.form.attack(null, 0.7, hitT); else p.rig.attack(style, hitT + (style === 'lourd' ? 0.6 : 0.4), hitT);
+    if (Math.random() < 0.4) VS.effort(p, 'coup'); if (p.form) p.form.attack(null, 0.7, hitT); else p.rig.attack(style, hitT + (style === 'lourd' ? 0.6 : 0.4), hitT);
     p.pending = { t: hitT, f: function () {
       if (m.dead || m.gone || p.down > 0) return;
       if (w.ranged) { VS.sfx('bow', p); VS.shoot(p, 1.4, m, w.magic || 0xe8dcb0, w.magic ? 0.2 : 0.06, w.magic ? 18 : 28, function (t) { land(p, t, w.dmg, w.force); }); return; }
@@ -232,7 +234,7 @@
       res = need;
     }
     if (res === 'hunt') return set(p, 'hunt', 'part chasser', { phase: 0 });
-    var label = { farm: 'va aux champs', wood: 'va couper du bois', stone: 'va à la carrière', ore: 'descend à la mine', mine: 'descend à la mine' };
+    var label = { farm: 'part cueillir', wood: 'va couper du bois', stone: 'va tailler la pierre', ore: 'cherche du minerai', mine: 'cherche du minerai' };
     return set(p, 'gather', label[res], { res: res, phase: 0, hits: 0 });
   };
   function set(p, k, thought, o) { o = o || {}; o.k = k; o.tm = 0; p.task = o; p.thought = thought; return o; }
@@ -395,7 +397,7 @@
       if (!p.task) VS.think(p);
       if (p.task) doTask(p, dt);
       if (!p.task || (p.task.k !== 'defend' && p.task.k !== 'raid')) { if (p.form && !VS.nearestMob(p, 14)) VS.endForm(p); }
-      W.pushOut(p, 0.35);
+      W.pushOut(p, 0.4);
       var body = p.body(); body.root.position.set(p.x, 0, p.z); body.root.rotation.y = p.yaw;
       if (p.cheerT > 0) { p.cheerT -= dt; if (!p.spd && !(p.task && p.task.k === 'defend')) p.anim.cheer = true; }
       p.anim.speed = p.spd; p.anim.hurt = 1 - p.hp / p.maxHp; p.anim.sad = p.anim.sad || p.grief > 0.5; if (p.chat > 0 || (p.task && p.task.k === 'talk' && !p.spd)) p.anim.chat = true;
@@ -429,7 +431,7 @@
     if (k.conte && !wave) { tx = k.conte.x; tz = k.conte.z; sit = dist(k, k.conte) < 0.9; }
     else if (wave || !par.length) { tx = -2 + (S.kids.indexOf(k) % 4) * 1.3; tz = -1.5; }
     else { var p = par[(k.age / 25 | 0) % par.length]; tx = p.x - Math.sin(p.yaw) * 1.2; tz = p.z - Math.cos(p.yaw) * 1.2; if (p.task && ['gather', 'hunt', 'defend', 'raid'].indexOf(p.task.k) >= 0) { tx = 4 * Math.sin(S.t * 0.15 + k.age); tz = 9 + 3 * Math.cos(S.t * 0.11 + k.age); } }
-    VS.move(k, tx, tz, wave ? 3.6 : 2.6, dt, 0.8); W.pushOut(k, 0.25); k.rig.root.position.set(k.x, 0, k.z); if (sit) VS.face(k, k.conte.p.x, k.conte.p.z, dt); k.rig.root.rotation.y = k.yaw; k.rig.animate(dt, { speed: k.spd, sit: sit });
+    VS.move(k, tx, tz, wave ? 3.6 : 2.6, dt, 0.8); W.pushOut(k, 0.4); k.rig.root.position.set(k.x, 0, k.z); if (sit) VS.face(k, k.conte.p.x, k.conte.p.z, dt); k.rig.root.rotation.y = k.yaw; k.rig.animate(dt, { speed: k.spd, sit: sit });
     if (k.ch >= 1) {
       if (VS.nearestMob(k, 12)) kidPower(k, ' contre les monstres');
       else if (k.power === 'soin' && par.some(function (p) { return p.hp < p.maxHp * 0.5; })) kidPower(k, ' pour soigner ses parents');
@@ -443,17 +445,18 @@
   };
 
   // les corps se bousculent
-  VS.separate = function () {
+  VS.separate = function () { shove(); S.people.concat(S.mobs, S.kids, S.allies).forEach(function (a) { if (a.bump) { a.bump = false; if (!a.flying && !a.away) W.pushOut(a, a.radius || 0.4); } }); };
+  function shove() {
     var all = S.people.filter(function (p) { return !p.dead && !p.away && !(p.down > 0); }).concat(S.mobs.filter(function (m) { return !m.dead && !(m.down > 0) && !m.flying; }), S.kids, S.allies);
     for (var i = 0; i < all.length; i++) for (var j = i + 1; j < all.length; j++) {
       var a = all[i], b = all[j], dx = b.x - a.x, dz = b.z - a.z, r = (a.radius || 0.34) + (b.radius || 0.34);
       if (Math.abs(dx) > r || Math.abs(dz) > r) continue;
       var d = Math.hypot(dx, dz); if (d >= r || d < 1e-4) continue;
       var push = (r - d) / d, ma = a.mass || 1, mb = b.mass || 1, ka = mb / (ma + mb), kb = ma / (ma + mb);
-      a.x -= dx * push * ka; a.z -= dz * push * ka; b.x += dx * push * kb; b.z += dz * push * kb;
+      a.x -= dx * push * ka; a.z -= dz * push * ka; b.x += dx * push * kb; b.z += dz * push * kb; a.bump = b.bump = true;
       // un monstre lourd lancé renverse ce qu'il percute
       var heavy = ma > 2.5 ? a : mb > 2.5 ? b : null, light = heavy === a ? b : a;
       if (heavy && heavy.spd > 2 && light.hurtT != null && S.t - light.hurtT > 3 && Math.random() < 0.02) { light.hurtT = S.t; VS.knock(light, (light.x - heavy.x) * 4, 3, (light.z - heavy.z) * 4, 0.9); }
     }
-  };
+  }
 })();

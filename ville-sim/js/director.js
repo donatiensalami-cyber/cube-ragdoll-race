@@ -169,7 +169,7 @@
     else if (!sc.done) { sc.done = true; sc.who = -1; sc.say = ''; sc.d = gesture(sc); if (sc.v.after) sc.l = sc.l.concat([null], sc.v.after); }
     else finish(sc);
   }
-  function line(sc) { var q = sc.l[sc.i]; if (!q) { sc.d = 0.1; sc.who = -1; sc.say = ''; return; } sc.who = q[0]; sc.say = q[1]; sc.d = 1.5 + q[1].length * 0.042; }
+  function line(sc) { var q = sc.l[sc.i]; if (!q) { sc.d = 0.1; sc.who = -1; sc.say = ''; return; } sc.who = q[0]; sc.say = q[1]; sc.d = Math.max(1.5 + q[1].length * 0.042, (VS.voice(q[0] ? sc.s.b : sc.s.a, q[1], cine.on) + 0.5) * (VS.speed || 1)); }
   function intro(sc) {
     var s = sc.s, mid = { x: sc.at.x, z: sc.at.z }, tot = sc.l.reduce(function (n, q) { return n + 1.5 + q[1].length * 0.042; }, 0);
     card(s.arc.n, 'Chapitre ' + (s.i + 1) + ' : ' + sc.c.t, s.a.name + ' et ' + s.b.name, s.a, sc.v.bad ? 'red' : 'blue');
@@ -185,11 +185,11 @@
 
   // ---------- paroles au-dessus des têtes ----------
   var CHAT = { bien: ['Le pain est encore chaud.', 'On a bien travaillé.', 'Tu dors mieux, toi ?', 'Ce toit tiendra l\'hiver.', 'On dirait presque une vraie ville.'], mal: ['On ne tiendra pas longtemps.', 'J\'ai entendu quelque chose, cette nuit.', 'Il faudrait partir.', 'Compte les absents.'], faim: ['Il ne reste presque rien.', 'Garde ta part, va.'], pluie: ['Au moins, les champs boivent.', 'Mes bottes prennent l\'eau.'], neige: ['Le puits est gelé.', 'Rentre du bois.'], orage: ['Éloigne-toi des arbres.'], canicule: ['Pas un souffle d\'air.'], brouillard: ['Je ne vois pas la tour.'] };
-  var talk = null; VS.say = function (p, txt, t) { if (!VS.silent) talk = { p: p, txt: txt, t: t || 3.5 }; };
+  var talk = null; VS.say = function (p, txt, t) { if (VS.silent) return 0; var d = VS.voice(p, txt, cine.on); talk = { p: p, txt: txt, t: Math.max(t || 3.5, (d + 0.4) * (VS.speed || 1)) }; return d; };
   VS.speech = function (dt) { // renvoie {p, txt} à afficher
     if (scene && scene.say && scene.who >= 0) return { p: scene.who ? scene.s.b : scene.s.a, txt: scene.say };
     if (talk) { talk.t -= dt; if (talk.t > 0 && !talk.p.dead && !talk.p.gone) return talk; talk = null; }
-    if (Math.random() < dt * 0.25) { var sp = S.people.filter(function (p) { return p.task && p.task.k === 'talk' && !p.spd && !p.dead; }); if (sp.length) { var pool = (CHAT[VS.weather.key] || []).concat(C.food < 6 ? CHAT.faim : [], C.mood > 48 ? CHAT.bien : CHAT.mal); talk = { p: pick(sp), txt: pick(pool), t: 3 }; return talk; } } return null;
+    if (Math.random() < dt * 0.25) { var sp = S.people.filter(function (p) { return p.task && p.task.k === 'talk' && !p.spd && !p.dead; }); if (sp.length) { var pool = (CHAT[VS.weather.key] || []).concat(C.food < 6 ? CHAT.faim : [], C.mood > 48 ? CHAT.bien : CHAT.mal); VS.say(pick(sp), pick(pool), 3); return talk; } } return null;
   };
   var hug = { k: [{ o: [0, 0, 0.05], chest: [0.05, 0, 0], armUL: [-0.9, 0, 0.6], armUR: [-0.9, 0, -0.6], armLL: [-0.4, 0, 0], armLR: [-0.4, 0, 0] }, { o: [0, 0, 0.3], hips: [0.05, 0, 0], chest: [0.15, 0, 0], head: [0.1, 0.3, 0.25], armUL: [-1.35, 0, -0.35], armUR: [-1.15, 0, 0.35], armLL: [-1, 0, 0], armLR: [-1, 0, 0] }, { o: [0, 0, 0.32], hips: [0.05, 0, 0], chest: [0.18, 0, 0.05], head: [0.15, 0.35, 0.3], armUL: [-1.35, 0, -0.4], armUR: [-1.15, 0, 0.4], armLL: [-1.1, 0, 0], armLR: [-1.1, 0, 0] }] }; VS.MOVES.hug = hug;
 

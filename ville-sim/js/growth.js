@@ -49,9 +49,12 @@
 
   // ---------- solidité : tout bâtiment peut s'écrouler, puis se relever ----------
   C.structs = [];
-  C.addStruct = function (o) { o.max = o.hp = o.hp || 60; o.lost = []; o.blocks = o.blocks.filter(function (b) { return b; }).sort(function (a, b) { return a.o.p[1] - b.o.p[1]; }); o.n0 = o.blocks.length; C.structs.push(o); return o; };
+  // l'emprise réelle au sol, portiques et étals compris
+  C.addStruct = function (o) {
+    if (o.obs) { var ex = o.w / 2, ez = o.d / 2, top = 2; o.blocks.forEach(function (h) { if (!h) return; var q = h.o; top = Math.max(top, q.p[1] + q.s[1] / 2); if (q.p[1] - q.s[1] / 2 > 1.4 || q.p[1] + q.s[1] / 2 < 0.8 || q.s[1] < 0.45) return; ex = Math.max(ex, Math.abs(q.p[0] - o.x) + q.s[0] / 2); ez = Math.max(ez, Math.abs(q.p[2] - o.z) + q.s[2] / 2); }); o.ow = Math.min(ex, o.w / 2 + 1.25) * 2; o.od = Math.min(ez, o.d / 2 + 1.25) * 2; W.removeObstacle(o.obs); o.obs = W.addObstacle(o.x, o.z, o.ow, o.od, top); o.top = top; }
+    o.max = o.hp = o.hp || 60; o.lost = []; o.blocks = o.blocks.filter(function (b) { return b; }).sort(function (a, b) { return a.o.p[1] - b.o.p[1]; }); o.n0 = o.blocks.length; C.structs.push(o); return o; };
   C.dropStruct = function (s) { var i = C.structs.indexOf(s); if (i >= 0) C.structs.splice(i, 1); };
-  VS.structDist = function (a, s) { return Math.hypot(Math.max(0, Math.abs(a.x - s.x) - s.w / 2), Math.max(0, Math.abs(a.z - s.z) - s.d / 2)); };
+  VS.structDist = function (a, s) { return Math.hypot(Math.max(0, Math.abs(a.x - s.x) - (s.ow || s.w) / 2), Math.max(0, Math.abs(a.z - s.z) - (s.od || s.d) / 2)); };
   C.hurtStruct = function (s, dmg, why) {
     if (s.ruin || s.fixing || C.structs.indexOf(s) < 0) return; s.hp -= dmg;
     var keep = Math.max(Math.ceil(s.n0 * 0.09), Math.ceil(s.n0 * s.hp / s.max)), n = 0;
@@ -64,7 +67,7 @@
   function repair() {
     if (C.wave || C.alert || C.sites.length > 3) return false; var s = C.structs.filter(function (s) { return !s.fixing && s.lost.length && s.hp < s.max * 0.95; }).sort(function (a, b) { return a.hp / a.max - b.hp / b.max; })[0]; if (!s) return false;
     if (!C.spend(Math.min(70, 6 + s.lost.length * 0.25), Math.min(60, 4 + s.lost.length * 0.15))) return false; s.fixing = true;
-    C.site({ name: 'réparation : ' + s.name, repair: true, x: s.x, z: s.z, w: s.w, d: s.d, plan: s.lost.reverse(), onDone: function (q) { s.blocks = s.blocks.concat(q.blocks).filter(function (b) { return b; }); s.lost = []; s.hp = s.max; s.fixing = false; if (s.ruin) { s.ruin = false; s.obs = W.addObstacle(s.x, s.z, s.ow || s.w, s.od || s.d, 5); s.set(true); C.vibe(4, 'reconstruction'); } VS.news(s.name + ' : remis debout', 'good'); } }); return true;
+    C.site({ name: 'réparation : ' + s.name, repair: true, x: s.x, z: s.z, w: s.w, d: s.d, plan: s.lost.reverse(), onDone: function (q) { s.blocks = s.blocks.concat(q.blocks).filter(function (b) { return b; }); s.lost = []; s.hp = s.max; s.fixing = false; if (s.ruin) { s.ruin = false; s.obs = W.addObstacle(s.x, s.z, s.ow || s.w, s.od || s.d, s.top || 5); s.set(true); C.vibe(4, 'reconstruction'); } VS.news(s.name + ' : remis debout', 'good'); } }); return true;
   }
 
   // ---------- plan d'urbanisme avancé ----------
