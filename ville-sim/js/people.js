@@ -257,7 +257,7 @@
   }
 
   function doTask(p, dt) {
-    var T = p.task, C = VS.city, spd = (has(p, 'travailleur') ? 3.7 : has(p, 'paresseux') ? 2.7 : 3.2) * (C.mood >= 75 ? 1.1 : 1);
+    var T = p.task, C = VS.city, spd = (has(p, 'travailleur') ? 3.7 : has(p, 'paresseux') ? 2.7 : 3.2) * (C.mood >= 75 ? 1.1 : 1) * VS.allure(p);
     T.tm += dt;
     var st = p.anim;
     switch (T.k) {
@@ -400,6 +400,7 @@
       W.pushOut(p, 0.4);
       var body = p.body(); body.root.position.set(p.x, 0, p.z); body.root.rotation.y = p.yaw;
       if (p.cheerT > 0) { p.cheerT -= dt; if (!p.spd && !(p.task && p.task.k === 'defend')) p.anim.cheer = true; }
+      if (!VS.silent && !p.monster) VS.temper(p.rig, p.traits); p.anim.hurry = p.hurry && p.spd > 3;
       p.anim.speed = p.spd; p.anim.hurt = 1 - p.hp / p.maxHp; p.anim.sad = p.anim.sad || p.grief > 0.5; if (p.chat > 0 || (p.task && p.task.k === 'talk' && !p.spd)) p.anim.chat = true;
       if (!p.form) VS.stepGear(p, p.anim, dt);
       body.animate(dt, p.anim);
@@ -408,7 +409,7 @@
   };
 
   // ---------- enfants ----------
-  var KNAMES = ['Lou', 'Noé', 'Mia', 'Tom', 'Zoé', 'Léo', 'Lina', 'Sacha', 'Nina', 'Eden', 'Ana', 'Milo'];
+  var KID = ['enfant'], KNAMES = ['Lou', 'Noé', 'Mia', 'Tom', 'Zoé', 'Léo', 'Lina', 'Sacha', 'Nina', 'Eden', 'Ana', 'Milo'];
   var KPOW = VS.KIDPOWERS = { foudre: 'mini-foudre', bourrasque: 'bourrasque', bouclier: 'bouclier', soin: 'soin' };
   VS.makeKid = function (a, b) {
     var x = a.x + 0.8, z = a.z, k = { name: pick(KNAMES), parents: [a, b], x: x, z: z, yaw: 0, spd: 0, age: 0, ch: 0, power: pick(Object.keys(KPOW)), shield: 0 };
@@ -431,7 +432,7 @@
     if (k.conte && !wave) { tx = k.conte.x; tz = k.conte.z; sit = dist(k, k.conte) < 0.9; }
     else if (wave || !par.length) { tx = -2 + (S.kids.indexOf(k) % 4) * 1.3; tz = -1.5; }
     else { var p = par[(k.age / 25 | 0) % par.length]; tx = p.x - Math.sin(p.yaw) * 1.2; tz = p.z - Math.cos(p.yaw) * 1.2; if (p.task && ['gather', 'hunt', 'defend', 'raid'].indexOf(p.task.k) >= 0) { tx = 4 * Math.sin(S.t * 0.15 + k.age); tz = 9 + 3 * Math.cos(S.t * 0.11 + k.age); } }
-    VS.move(k, tx, tz, wave ? 3.6 : 2.6, dt, 0.8); W.pushOut(k, 0.4); k.rig.root.position.set(k.x, 0, k.z); if (sit) VS.face(k, k.conte.p.x, k.conte.p.z, dt); k.rig.root.rotation.y = k.yaw; k.rig.animate(dt, { speed: k.spd, sit: sit });
+    VS.move(k, tx, tz, wave ? 3.6 : 2.6, dt, 0.8); W.pushOut(k, 0.4); k.rig.root.position.set(k.x, 0, k.z); if (sit) VS.face(k, k.conte.p.x, k.conte.p.z, dt); k.rig.root.rotation.y = k.yaw; if (!VS.silent) VS.temper(k.rig, KID); k.rig.animate(dt, { speed: k.spd, sit: sit });
     if (k.ch >= 1) {
       if (VS.nearestMob(k, 12)) kidPower(k, ' contre les monstres');
       else if (k.power === 'soin' && par.some(function (p) { return p.hp < p.maxHp * 0.5; })) kidPower(k, ' pour soigner ses parents');

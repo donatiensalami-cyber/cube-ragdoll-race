@@ -299,7 +299,7 @@
     r.set('chest', hu * 0.5 + run * 0.08 * m + br * 0.02, c * 0.2 * m, -s * 0.06 * m * sw - Math.sin(t * 0.55) * 0.02);
     r.set('neck', -hu * 0.35, 0, 0); r.set('head', -hu * (r.b.neck ? 0.45 : 0.8) - run * 0.12 * m + (st.sad ? 0.42 : 0) + Math.cos(ph * 2) * 0.05 * m, -c * 0.13 * m + Math.sin(t * 0.37 + Math.sin(t * 0.21) * 2) * 0.35 * (1 - m) * (st.combat ? 0.1 : 1), s * 0.05 * m * sw);
     // balancier : chaque bras répond à la jambe opposée ; l'avance compense le retard des muscles
-    var amp = (0.3 + run * 0.42) * clamp(p.arms || 1, 0.75, 1.15), ao = p.armOut || 0.1, el = (p.elbow || 0.26) + run * 0.95 * m, wA = r.b.armUL ? r.b.armUL.w : 20, ca = Math.cos(ph + Math.min(0.9, (r.fr || 0) * TAU * 1.64 / wA)), bL = ca, bR = -ca, wl = H ? 0.55 : 1;
+    var amp = (0.3 + run * 0.42) * clamp(p.arms || 1, 0.75, 1.15) * (p.armK || 1), ao = p.armOut || 0.1, el = (p.elbow || 0.26) + run * 0.95 * m, wA = r.b.armUL ? r.b.armUL.w : 20, ca = Math.cos(ph + Math.min(0.9, (r.fr || 0) * TAU * 1.64 / wA)), bL = ca, bR = -ca, wl = H ? 0.55 : 1;
     function swing(S, q, sd, k) { var f = Math.max(0, -q), a = Math.max(0, q); r.set('armU' + S, (a * 0.8 - f) * amp * m * k + 0.03 + run * 0.1 * m - hu * 0.55, -sd * f * 0.28 * m, sd * (ao + br * 0.012 - f * (0.1 + run * 0.12) * m)); r.set('armL' + S, -el - f * (0.26 + run * 0.3) * m + a * run * 0.25 * m, 0, 0); r.set('hand' + S, -0.08 - f * 0.12 * m, 0, 0); }
     swing('L', bL, 1, 1); swing('R', bR, -1, wl);
     if (H && !r.two && !p.beast && !st.combat && !/^(lance|hast|hallebarde|baton|crosse|arc)$/.test(H)) r.set('handR', 0.8 + run * 0.3 * m, 0, 0); // hors combat, la pointe vers le sol
@@ -322,7 +322,7 @@
     }
     if (st.work && !r.atk) { r.set('armUR', -0.6, 0.1, -0.1); r.set('armLR', -1.1); r.set('armUL', -0.6, 0, 0.1); r.set('armLL', -1.1); r.add('spine', 0.15); }
     if (st.chat && !st.combat && !st.sit) { var g1 = smooth(Math.sin(t * 0.9) * 1.6), g2 = smooth(Math.sin(t * 0.9 + 2.6) * 1.6), be = Math.sin(t * 3.4); // une main puis l'autre appuie la phrase, sinon elles se posent
-      [['R', g1, -1], ['L', g2, 1]].forEach(function (q) { r.add('armU' + q[0], -0.3 * q[1] - be * 0.05 * q[1], q[2] * 0.3 * q[1], q[2] * 0.08 * q[1]); r.add('armL' + q[0], (-1.15 - be * 0.16) * q[1]); r.add('hand' + q[0], (0.2 + be * 0.12) * q[1]); }); r.add('head', Math.sin(t * 2.3) * 0.05); }
+      [['R', g1, -1], ['L', g2, 1]].forEach(function (q) { q[1] *= p.chatK || 1; r.add('armU' + q[0], -0.3 * q[1] - be * 0.05 * q[1], q[2] * 0.3 * q[1], q[2] * 0.08 * q[1]); r.add('armL' + q[0], (-1.15 - be * 0.16) * q[1]); r.add('hand' + q[0], (0.2 + be * 0.12) * q[1]); }); r.add('head', Math.sin(t * 2.3) * 0.05); }
     if (st.carry) { r.set('armUL', -2.85, 0, 0.22); r.set('armUR', -2.85, 0, -0.22); r.set('armLL', -0.3); r.set('armLR', -0.3); r.add('chest', -0.1); r.o[1] -= 0.04; }
     if (st.cheer) { var hop = Math.abs(Math.sin(t * 6)); r.o[1] += hop * 0.1; r.set('armUL', -2.75 + hop * 0.3, 0, 0.45); r.set('armUR', -2.75 - hop * 0.3, 0, -0.45); r.set('armLL', -0.4 - hop * 0.6); r.set('armLR', -0.4 - (1 - hop) * 0.6); r.add('head', -0.25); }
     if (st.light) { r.set('armUL', -1.15 + br * 0.04, 0, 0.32); r.set('armLL', -0.85); }
