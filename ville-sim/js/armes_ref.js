@@ -45,14 +45,16 @@
   } };
 
   // 3. le triangle du bourreau : dos droit, tranchant oblique ébréché et sanglant, garde en éventail, long manche bandé
-  G.espadon = { tip: 1.62, two: -0.36, f: function (S) {
-    var r = VS.rng(5), L0 = 0.15, L1 = 1.62, back = 0.235, base = -0.415, n = 38, st = [], jag = [], i, k; for (i = 0; i <= n; i++) jag.push(r() < 0.2 ? r(0.008, 0.026) : r(0, 0.004));
+  G.espadon = { tip: 1.6, two: -0.36, f: function (S) {
+    var r = VS.rng(5), L0 = 0.15, L1 = 1.6, back = 0.272, base = -0.468, n = 38, st = [], jag = [], i, k; for (i = 0; i <= n; i++) jag.push(r() < 0.2 ? r(0.008, 0.026) : r(0, 0.004));
     var cut = [0, 0.05, 0.16, 0.34, 0.56, 1], TH = [0.0008, 0.014, 0.02, 0.024, 0.027, 0.031]; // du tranchant à l'arête centrale
-    for (i = 0; i <= n; i++) { var u = i / n, tap = Math.max(0.03, 1 - Math.pow(u, 5)), e = base + (back - base) * u + jag[i] * (1 - u), rd = 0.005 + (back - 0.005) * u, P = cut.map(function (f, k) { return [TH[k] * tap, e + (rd - e) * f]; }); P.push([0.011 * tap, back]); var N = P.slice().reverse().map(function (q) { return [-q[0], q[1]]; }); st.push([L0 + (L1 - L0) * u, P.concat(N.slice(0, 6))]); }
+    // un demi-triangle : dos droit, base à peine inclinée, une seule arête oblique
+    function at(z, a, b) { return [a, b, z + (back - b) * 0.092 * (1 - (z - L0) / (L1 - L0))]; }
+    for (i = 0; i <= n; i++) { var u = i / n, tap = Math.max(0.03, 1 - Math.pow(u, 5)), e = base + (back - base) * u + jag[i] * (1 - u), rd = 0.03 + (back - 0.03) * u, P = cut.map(function (f, k) { return [TH[k] * tap, e + (rd - e) * f]; }); P.push([0.011 * tap, back]); var N = P.slice().reverse().map(function (q) { return [-q[0], q[1]]; }); st.push([L0 + (L1 - L0) * u, P.concat(N.slice(0, 6))]); }
     var drip = []; for (i = 0; i <= n; i++) drip.push(Math.pow(r(), 2.2) * 0.85 + 0.1);
     function tone(i, k) { var f = cut[k], u = i / n; if (k > 5) return mix(0x5f6b62, 0x47524b, u + r() * 0.3); var pale = mix(0xb9a49a, 0x9c8a80, r()), blood = mix(0x5c1210, 0x8e1f18, r()); return k === 0 ? 0x6e1a14 : f < drip[i] * 0.9 ? mix(blood, pale, Math.min(1, f / drip[i]) * 0.65) : k === 5 ? 0xc6b8aa : pale; }
-    facets(S, st, Zat, function (i, j) { var a = j < 7 ? j : 13 - j, b = j + 1 < 7 ? j + 1 : 13 - (j + 1); if (j === 12) b = 0; if (j === 5 || j === 7) return [mix(0x6f7c70, 0x505c52, r()), mix(0x4f5a50, 0x3e4840, r())]; return [tone(i, Math.min(5, a)), tone(i, Math.min(5, b))]; }, M.metal);
-    S.slab(0, (base + back) / 2, L0 + 0.006, 0.033, (back - base) / 2 + 0.004, 0.012, met(0x6c665c)); [[0.4, 0.1], [0.83, 0.17], [1.1, 0.19]].forEach(function (q) { S.slab(0, q[1], q[0], 0.0275, 0.045, 0.004, met(0x39433c)); });
+    facets(S, st, at, function (i, j) { var a = j < 7 ? j : 13 - j, b = j + 1 < 7 ? j + 1 : 13 - (j + 1); if (j === 12) b = 0; if (j === 5 || j === 7) return [mix(0x6f7c70, 0x505c52, r()), mix(0x4f5a50, 0x3e4840, r())]; return [tone(i, Math.min(5, a)), tone(i, Math.min(5, b))]; }, M.metal);
+    S.loft([[0, back + 0.004, L0 + 0.004, 0.033, 0.012], [0, base - 0.004, L0 + 0.004 + (back - base) * 0.092, 0.033, 0.012]], Object.assign({ n: 12, e: 6, cap: 0.02 }, met(0x6c665c))); [[0.4, 0.14], [0.83, 0.2], [1.1, 0.225]].forEach(function (q) { S.slab(0, q[1], q[0], 0.0275, 0.045, 0.004, met(0x39433c)); });
     // éventail de bronze : deux demi-disques emboîtés, rayons, perles
     [[0.215, 0.036, 0x2f382e], [0.2, 0.042, 0x3f4a3a], [0.115, 0.048, 0x2a322a], [0.1, 0.054, 0x4a5542]].forEach(function (q) { var pts = [], a; for (i = 0; i <= 14; i++) { a = -Math.PI / 2 + i / 14 * Math.PI; pts.push([Math.cos(a) * q[0], Math.sin(a) * q[0]]); } facets(S, [[-q[1], pts], [q[1], pts]], function (u, z, y) { return [u, y, L0 - 0.004 + z]; }, function () { return q[2]; }, M.metal); });
     for (i = 0; i <= 14; i++) { var a = -Math.PI / 2 + (i + 0.0) / 14 * Math.PI, ca = Math.cos(a), sa = Math.sin(a); [-1, 1].forEach(function (s) { S.tube([[s * 0.043, sa * 0.12, L0 + ca * 0.12, 0.0052], [s * 0.043, sa * 0.194, L0 + ca * 0.194, 0.0075]], met(0x6d785c)); S.tube([[s * 0.055, sa * 0.04, L0 + ca * 0.04, 0.004], [s * 0.055, sa * 0.094, L0 + ca * 0.094, 0.0058]], met(0x78836a)); if (i % 2) S.ball(s * 0.044, sa * 0.157, L0 + ca * 0.157, 0.006, 0.011, 0.011, met(0x1d231d)); }); }

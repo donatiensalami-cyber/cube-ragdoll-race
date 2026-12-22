@@ -58,7 +58,7 @@
   arm('epee_2m', 'épée à deux mains', 3, 2, 2.45, 4.8, 1.3, 1, 'fauche', 15, 1, { sweep: 1.7, info: 'grands arcs, il faut de la place' });
   arm('hallebarde', 'hallebarde', 3, 2, 3, 4.8, 1.4, 0.95, 'fauche', 14, 1, { sweep: 1.4, info: 'hache, crochet et pique à la fois' });
   arm('masse2', 'grande masse', 3, 2, 2.2, 6, 1.95, 1.5, 'slam', 16, 1, { aoe: 2.1, stun: 2, info: 'écrase le sol et tout ce qui s\'y trouve' });
-  arm('espadon', 'espadon du bourreau', 4, 2, 2.75, 8.4, 2.2, 1.5, 'lourd', 24, 3, { sweep: 2.4, slow: 0.84, info: 'un triangle de fer que peu savent lever' });
+  arm('espadon', 'espadon du bourreau', 4, 2, 2.75, 8.4, 2.2, 1.5, 'lourd', 24, 3, { sweep: 2.4, slow: 0.84, info: 'un demi-triangle de fer que peu savent lever' });
   arm('cathedrale', 'épée de cathédrale', 4, 2, 2.5, 6.4, 1.6, 1.15, 'fauche', 20, 2, { sweep: 1.9, slow: 0.94, info: 'large comme un vitrail, faite pour les colosses' });
   arm('grande_hache', 'grande hache', 4, 2, 2.35, 7.6, 1.9, 1.3, 'lourd', 20, 2, { sweep: 1.8, slow: 0.92, info: 'son croissant fend une porte et ce qu\'il y a derrière' });
   arm('crosse', 'crosse des suppliciés', 3, 2, 10, 4, 1.7, 0.6, 'cast', 14, 2, { ranged: true, magic: 0xd8b060, info: 'ce que les corps de bronze murmurent brûle les vivants et les morts' });
