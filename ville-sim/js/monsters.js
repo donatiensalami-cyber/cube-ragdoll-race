@@ -5,39 +5,24 @@
   var rand = VS.rand, pick = VS.pick, dist = VS.dist, clamp = VS.clamp;
 
   var MOB = VS.MOBS = {
-    loup: { n: 'Loup', from: 1, hp: 9, dmg: 1.6, spd: 4.3, cd: 1.3, reach: 1.3, mass: 1, make: function () { return new VS.Beast({ c: 0x5f574f, eye: 0xffd23f, mane: true }); }, sc: 1 },
+    loup: { n: 'Loup', from: 1, hp: 9, dmg: 1.6, spd: 4.3, cd: 1.3, reach: 1.3, mass: 1, beast: true, sc: 1 },
     gobelin: { n: 'Gobelin', from: 1, hp: 8, dmg: 1.4, spd: 3.5, cd: 1.1, reach: 1.2, mass: 0.8, c: 0x6a8a38, eye: 0xff4a1a, sc: 0.78, held: 'dague', style: 'slash' },
-    leopard: { n: 'Léopard', from: 2, hp: 13, dmg: 2.2, spd: 4.8, cd: 1.4, reach: 1.4, mass: 1.1, leap: true, make: function () { return new VS.Beast({ c: 0xc9973a, eye: 0x9aff6a, spots: true, ears: 0.12, tail: 0.85 }); }, sc: 1.05 },
+    leopard: { n: 'Léopard', from: 2, hp: 13, dmg: 2.2, spd: 4.8, cd: 1.4, reach: 1.4, mass: 1.1, leap: true, beast: true, sc: 1.05 },
     mutant: { n: 'Mutant', from: 3, hp: 26, dmg: 2.8, spd: 2.7, cd: 1.6, reach: 1.7, mass: 2, c: 0x86975a, eye: 0xd8ff4a, sc: 1.18, style: 'slam' },
-    chauvesouris: { n: 'Chauve-souris géante', from: 3, hp: 18, dmg: 2.6, spd: 5.4, cd: 2.4, reach: 1.6, mass: 1.6, fly: true, make: function () { return new VS.Bat(); }, sc: 1.15 },
+    chauvesouris: { n: 'Chauve-souris géante', from: 3, hp: 18, dmg: 2.6, spd: 5.4, cd: 2.4, reach: 1.6, mass: 1.6, fly: true, beast: true, sc: 1.15 },
     troll: { n: 'Troll', from: 4, hp: 46, dmg: 4, spd: 2.2, cd: 2, reach: 2.2, mass: 3.2, c: 0x5f7466, eye: 0xffa03a, sc: 1.55, held: 'massue', style: 'slam', aoe: 1.8 },
     demon: { n: 'Démon', from: 4, hp: 32, dmg: 3.4, spd: 3.3, cd: 1.5, reach: 1.7, mass: 1.8, c: 0x8c201a, eye: 0xffd23f, sc: 1.25, style: 'slash', fire: true },
-    cyclope: { n: 'Cyclope', from: 3, boss: true, hp: 110, dmg: 5.5, spd: 2.1, cd: 2.3, reach: 2.8, mass: 6, c: 0x9a8270, eye: 0xffffff, sc: 2.15, held: 'massue', style: 'slam', aoe: 2.8 },
+    cyclope: { n: 'Cyclope', from: 3, boss: true, hp: 110, dmg: 5.5, spd: 2.1, cd: 2.3, reach: 2.8, mass: 6, c: 0x9a8270, eye: 0xffffff, sc: 2.15, held: 'gourdin', style: 'slam', aoe: 2.8 },
     cosmique: { n: 'Être cosmique', from: 6, boss: true, hp: 120, dmg: 4.5, spd: 2.8, cd: 1.8, reach: 2.2, mass: 4, c: 0x1c1038, eye: 0xff8aff, sc: 1.75, style: 'slash', blink: true }
   };
   var NEMA = ['Grok', 'Vorhak', 'Ysra', 'Morgul', 'Skarn', 'Drevna', 'Ulgar', 'Nyx', 'Karsh', 'Zerith'], NEMB = ['le Balafré', 'le Borgne', 'Mange-Os', 'la Faucheuse', 'le Patient', 'Croc-Noir', 'la Revenante', 'le Cruel'];
 
-  function humanMob(k, D) {
-    var r = new VS.Humanoid({ skin: D.c, fur: true }); var C = VS.box, dk = VS.shade(D.c, 0.55), eye = VS.glowMat(D.eye), j = r.j;
-    function add(n, w, h, d, c, x, y, z) { var m = C(j[n], w, h, d, c, x, y, z); r.meshes.push(m); return m; }
-    if (k !== 'cyclope') [-0.08, 0.08].forEach(function (x) { add('head', 0.07, 0.04, 0.02, eye, x, 0.22, 0.17); });
-    add('head', 0.22, 0.05, 0.03, 0x1a0e0a, 0, 0.09, 0.17); add('hips', 0.42, 0.18, 0.29, 0x4a3426, 0, -0.04, 0);
-    if (k === 'gobelin') { [-1, 1].forEach(function (s) { var e = add('head', 0.26, 0.07, 0.05, D.c, s * 0.27, 0.24, 0); e.rotation.z = s * 0.35; }); add('head', 0.07, 0.1, 0.12, dk, 0, 0.16, 0.2); add('torso', 0.48, 0.34, 0.31, 0x5a4430, 0, 0.22, 0); }
-    if (k === 'mutant') { for (var i = 0; i < 10; i++) add(['torso', 'torso', 'head', 'armUL'][i % 4], rand(0.08, 0.17), rand(0.08, 0.17), 0.1, VS.mat(0xb8d040, 0x2a3800), rand(-0.16, 0.16), rand(0, 0.42), rand(0.1, 0.17)); j.armUL.scale.set(1.6, 1.25, 1.6); }
-    if (k === 'troll') { add('head', 0.36, 0.11, 0.22, dk, 0, 0.05, 0.1); [-0.1, 0.1].forEach(function (x) { add('head', 0.05, 0.14, 0.05, 0xe9e2cf, x, 0.12, 0.23); }); add('torso', 0.52, 0.26, 0.34, 0x4a5a48, 0, 0.48, -0.03); j.armUL.scale.set(1.3, 1.2, 1.3); j.armUR.scale.set(1.3, 1.2, 1.3); }
-    if (k === 'demon') { [-1, 1].forEach(function (s) { var h = add('head', 0.08, 0.3, 0.08, 0x221010, s * 0.14, 0.48, 0); h.rotation.z = -s * 0.45; var w = add('torso', 0.85, 0.6, 0.04, 0x3c0c0a, s * 0.55, 0.42, -0.22); w.rotation.y = s * 0.55; w.rotation.z = s * 0.3; }); add('hips', 0.07, 0.07, 0.8, D.c, 0, 0, -0.5); }
-    if (k === 'cyclope') { add('head', 0.19, 0.15, 0.05, 0xf2eee4, 0, 0.22, 0.17); add('head', 0.08, 0.09, 0.03, eye === null ? 0 : 0x1a120c, 0, 0.22, 0.2); add('head', 0.04, 0.04, 0.02, VS.glowMat(0xff6a2a), 0, 0.22, 0.22); add('head', 0.09, 0.2, 0.09, 0x3a2a1a, 0, 0.45, 0.05); add('torso', 0.1, 0.62, 0.32, 0x4a3426, 0.1, 0.28, 0); }
-    if (k === 'cosmique') { var halo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 6, 28), VS.glowMat(0xff8aff)); halo.position.y = 0.48; halo.rotation.x = Math.PI / 2; j.head.add(halo); r.meshes.push(halo); for (var st = 0; st < 14; st++) add('torso', 0.035, 0.035, 0.02, VS.glowMat(st % 2 ? 0xffffff : 0x8af0ff), rand(-0.2, 0.2), rand(0.05, 0.5), 0.156); }
-    if (D.held) r.hold(D.held);
-    return r;
-  }
-
   VS.spawnMob = function (k, x, z, mul, o) {
     var D = MOB[k]; o = o || {};
     var lv = o.nem ? o.nem.lvl : 0, sc = D.sc * (lv ? 1 + lv * 0.07 : 1) * rand(0.95, 1.05);
-    var rig = D.make ? D.make() : humanMob(k, D); rig.setScale(sc);
+    var rig = VS.makeCreature(k); if (D.held) rig.hold(D.held); rig.setScale(sc);
     var hp = D.hp * mul * (1 + lv * 0.35) * (o.hpK || 1);
-    var m = { isMob: true, k: k, D: D, x: x, z: z, yaw: Math.atan2(-x, -z), spd: 0, rig: rig, hp: hp, maxHp: hp, dmg: D.dmg * (1 + (mul - 1) * 0.5) * (1 + lv * 0.15), cd: rand(0.5, 1.5), cd2: rand(2, 4), mass: D.mass, boss: D.boss, flying: D.fly, alt: D.fly ? 4.5 : 0, radius: D.fly ? 0.7 : 0.34 * sc, height: (D.make ? 1.3 : 1.85) * sc, mode: o.mode || 'wave', nem: o.nem, dead: false };
+    var m = { isMob: true, k: k, D: D, x: x, z: z, yaw: Math.atan2(-x, -z), spd: 0, rig: rig, hp: hp, maxHp: hp, dmg: D.dmg * (1 + (mul - 1) * 0.5) * (1 + lv * 0.15), cd: rand(0.5, 1.5), cd2: rand(2, 4), mass: D.mass, boss: D.boss, flying: D.fly, alt: D.fly ? 4.5 : 0, radius: D.fly ? 0.7 : 0.34 * sc, height: (D.beast ? 1.3 : k === 'gobelin' ? 1.55 : 1.9) * sc, mode: o.mode || 'wave', nem: o.nem, dead: false };
     m.body = function () { return rig; };
     m.bar = new VS.HealthBar(D.boss ? 3 : clamp(1.1 * sc, 0.9, 1.8), D.boss ? 0xd8452c : 0xd8862c);
     if (o.nem) { m.tag = VS.textSprite(o.nem.name + ' (niv. ' + o.nem.lvl + ')', 'rgba(90,20,20,0.85)', 4.6); VS.scene.add(m.tag); }
@@ -85,8 +70,8 @@
   function targets(m) { return S.people.filter(function (p) { return !p.dead && !p.away; }); }
   function attack(m, t) {
     var D = m.D; m.cd = D.cd * rand(0.9, 1.3);
-    if (D.make) m.rig.attack(); else m.rig.attack(D.style || 'claw', D.boss ? 1.0 : 0.6);
-    m.pending = { t: D.boss ? 0.6 : D.fly ? 0.4 : 0.3, f: function () {
+    var hit = D.boss ? 0.62 : D.fly ? 0.45 : D.mass > 1.5 ? 0.48 : 0.34; m.rig.attack(null, hit * 2, hit);
+    m.pending = { t: hit, f: function () {
       if (m.dead || m.gone) return;
       if (t.kid) return;
       if (dist(m, t) > D.reach + m.radius + 0.9) return;
@@ -111,7 +96,7 @@
         if (m.nem || m.hurtSomeone) { m.seen = m.seen || []; if (d < 12 && m.seen.indexOf(t) < 0) m.seen.push(t); }
         if (D.leap && d > 3.5 && d < 8 && m.cd2 <= 0) { m.cd2 = 5; m.leap = 0.5; m.lx = (t.x - m.x) / d; m.lz = (t.z - m.z) / d; VS.sfx('growl', m); }
         if (D.blink && m.cd2 <= 0 && d > 6) { m.cd2 = 7; VS.puff(m.x, 1.5, m.z, 0xff8aff, 24, 4); m.x = t.x + rand(-2, 2); m.z = t.z + rand(-2, 2); VS.puff(m.x, 1.5, m.z, 0x8af0ff, 24, 4); VS.ring(m.x, m.z, 3, 0xff8aff); d = dist(m, t); }
-        if (D.fire && m.cd2 <= 0 && d > 3 && d < 11) { m.cd2 = 5; m.rig.attack('cast', 0.7); VS.sfx('fire', m); VS.shoot(m, 2, t, 0xff5a1a, 0.34, 14, function (p) { if (dist(p, t) < 1) { VS.ring(p.x, p.z, 2, 0xff6a1a); VS.hurtPerson(p, m.dmg, m.x, m.z, 0.7, m); } }); }
+        if (D.fire && m.cd2 <= 0 && d > 3 && d < 11) { m.cd2 = 5; m.rig.attack('cast', 0.8, 0.2); VS.sfx('fire', m); VS.shoot(m, 2, t, 0xff5a1a, 0.34, 14, function (p) { if (dist(p, t) < 1) { VS.ring(p.x, p.z, 2, 0xff6a1a); VS.hurtPerson(p, m.dmg, m.x, m.z, 0.7, m); } }); }
         if (m.leap > 0) { m.leap -= dt; m.x += m.lx * 11 * dt; m.z += m.lz * 11 * dt; m.spd = 11; rig.root.position.y = Math.sin((0.5 - m.leap) / 0.5 * Math.PI) * 1.4; }
         else if (d > D.reach + m.radius) VS.move(m, t.x, t.z, D.spd, dt);
         else { VS.face(m, t.x, t.z, dt); if (m.cd <= 0) attack(m, t); }
@@ -129,7 +114,7 @@
       if (Math.random() < dt * 0.12) VS.sfx('screech', m);
     } else if (Math.random() < dt * 0.04) VS.sfx('growl', m);
     if (D.fire && Math.random() < dt * 5) VS.puff(m.x, m.height, m.z, Math.random() < 0.5 ? 0xff6a00 : 0xffc43a, 1, 0.8);
-    rig.animate(dt, { speed: m.spd, combat: !!t });
+    rig.animate(dt, { speed: m.leap > 0 ? 6 : m.spd, combat: !!t, hurt: 1 - m.hp / m.maxHp });
   };
 
   // ---------- vagues ----------

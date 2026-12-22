@@ -1,336 +1,332 @@
-// Ville Sim — corps en blocs : animation articulée quand on est debout, ragdoll physique quand on tombe.
+// Ville Sim — moteur de corps : squelette propre à chaque espèce, muscles à ressort (inertie, ballant), pieds posés par IK,
+// attaques qui partent du bassin, et ragdoll physique articulé dès que le corps tombe.
 (function () {
   'use strict';
-  var VS = window.VS, T = THREE, C = CANNON, TAU = Math.PI * 2;
+  var VS = window.VS, T = THREE, C = CANNON, TAU = Math.PI * 2, clamp = VS.clamp, lerp = VS.lerp;
   var activeDolls = 0, MAX_DOLLS = 16;
+  var q1 = new T.Quaternion(), q2 = new T.Quaternion(), v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), e1 = new T.Euler();
+  function smooth(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
 
-  function pivot(parent, x, y, z) { var g = new T.Group(); g.position.set(x, y, z); parent.add(g); g.userData.rest = g.position.clone(); g.userData.parent = parent; return g; }
-  function part(rig, g, name, half, centre, mass) {
-    var p = { name: name, g: g, half: half, c: new T.Vector3(centre[0], centre[1], centre[2]), mass: mass };
-    rig.parts.push(p); rig.j[name] = g; return p;
+  // def : { bones: [[nom, parent, x, y, z, {w, z, lag, g, lim}]], legs, doll, pose, atk, attacks, p, geo(), eyes }
+  function Rig(def) {
+    this.root = new T.Group(); VS.scene.add(this.root); this.scale = 1; this.t = Math.random() * 50; this.ph = Math.random(); this.sp = 0; this.mv = 0; this.tone = 1; this.stun = 0; this.up = 0; this.atk = null; this.doll = null; this.held = null;
+    this.op = [0, 0, 0]; this.ov = [0, 0, 0]; this.o = [0, 0, 0]; this.last = null; this.vx = this.vz = this.ax = this.az = this.yr = 0;
+    this.init(def);
+  }
+  Rig.prototype.init = function (def) {
+    var self = this; this.def = def; this.bones = []; this.b = {}; this.j = {};
+    if (this.mesh) { this.root.remove(this.mesh); this.root.remove(this.bone0); this.mesh.skeleton.dispose(); if (!this.shared) this.mesh.geometry.dispose(); this.mesh = null; }
+    def.bones.forEach(function (d) {
+      var g = new T.Bone(), par = d[1] ? self.b[d[1]] : null, o = d[5] || {};
+      var b = { n: d[0], g: g, par: par, rest: [d[2], d[3], d[4]], off: new T.Vector3(d[2], d[3], d[4]), r: [0, 0, 0], v: [0, 0, 0], t: [0, 0, 0], aw: [0, 0, 0], w: o.w || 12, z: o.z || 0.4, lag: o.lag == null ? 0.35 : o.lag, gi: o.g || 0, lim: o.lim, st: 0, mq: new T.Quaternion(), mp: new T.Vector3(), from: new T.Quaternion(), leg: false };
+      if (par) { b.off.sub(v1.set(par.rest[0], par.rest[1], par.rest[2])); par.g.add(g); } else self.bone0 = g;
+      g.position.copy(b.off); self.bones.push(b); self.b[d[0]] = b; self.j[d[0]] = g;
+    });
+    this.root.add(this.bone0); this.hip = this.bones[0];
+    this.legs = (def.legs || []).map(function (l) {
+      var U = self.b[l.u], L = self.b[l.l], F = self.b[l.f]; U.leg = L.leg = F.leg = true;
+      var dy1 = L.rest[1] - U.rest[1], dz1 = L.rest[2] - U.rest[2], dy2 = F.rest[1] - L.rest[1], dz2 = F.rest[2] - L.rest[2];
+      return { s: l.s, U: U, L: L, F: F, sign: l.sign || 1, ph: l.ph || 0, gal: l.gal == null ? l.ph || 0 : l.gal, x: l.x == null ? F.rest[0] : l.x, z: l.z == null ? F.rest[2] : l.z, ank: F.rest[1], l1: Math.hypot(dy1, dz1), l2: Math.hypot(dy2, dz2), a1: Math.atan2(-dz1, -dy1), a2: Math.atan2(-dz2, -dy2), off: [0, 0, 0], free: 0, foot: [0, 0, 0], pitch: 0 };
+    });
+    this.legLen = this.legs.length ? this.legs[0].l1 + this.legs[0].l2 : 1;
+    this.dirty = true;
+  };
+  // la peau n'est construite que si on la regarde (les simulations muettes s'en passent)
+  Rig.prototype.build = function () {
+    this.dirty = false;
+    var bones = this.bones.map(function (b) { return b.g; }), inv = this.bones.map(function (b) { return new T.Matrix4().makeTranslation(-b.rest[0], -b.rest[1], -b.rest[2]); });
+    var geo = this.def.geo(this), old = this.mesh; this.shared = !!geo.shared;
+    if (old) { this.root.remove(old); if (!old.geometry.shared) old.geometry.dispose(); old.skeleton.dispose(); }
+    var m = this.mesh = new T.SkinnedMesh(geo, VS.bodyMat); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+    this.root.add(m); m.bind(new T.Skeleton(bones, inv), new T.Matrix4());
+  };
+  // squelette → liste d'index pour la sculpture
+  Rig.index = function (def) { var ix = {}; def.bones.forEach(function (b, i) { ix[b[0]] = i; }); return ix; };
+
+  Rig.prototype.setScale = function (s) { this.scale = s; this.root.scale.setScalar(s * (this.base || 1)); };
+  Rig.prototype.set = function (n, x, y, z) { var b = this.b[n]; if (b) { b.t[0] = x; b.t[1] = y || 0; b.t[2] = z || 0; } };
+  Rig.prototype.add = function (n, x, y, z) { var b = this.b[n]; if (b) { b.t[0] += x; b.t[1] += y || 0; b.t[2] += z || 0; } };
+
+  // ---------- attaques : armer, frapper, accompagner, revenir ----------
+  var LEAD = { o: -0.05, hips: -0.055, spine: -0.035, chest: -0.015, neck: 0, head: 0.01, handR: 0.035, handL: 0.035 };
+  function mirror(P) {
+    var R = {}; Object.keys(P).forEach(function (k) { var a = P[k], n = /^(o|jaw)$/.test(k) ? k : k.replace(/([LR])$/, function (c) { return c === 'L' ? 'R' : 'L'; }); R[n] = k === 'o' || /^f[A-Z]/.test(k) ? [-a[0], a[1], a[2]] : [a[0], -(a[1] || 0), -(a[2] || 0)]; }); return R;
+  }
+  Rig.prototype.attack = function (style, dur, hit) {
+    if (VS.silent) return;
+    var list = this.def.attacks, A = this.def.atk[style]; if (!A) { style = list[(this.nAtk = (this.nAtk || 0) + 1) % list.length]; A = this.def.atk[style]; }
+    dur = dur || 0.6; hit = hit || dur * 0.5;
+    var K = A.k, mir = A.alt && (this.flip = !this.flip); if (mir) K = A.m || (A.m = A.k.map(mirror));
+    var names = {}; K.forEach(function (P) { for (var n in P) names[n] = 1; });
+    this.atk = { style: style, t: 0, hit: hit, dur: Math.max(dur, hit + 0.42), k: K, names: Object.keys(names), pow: A.pow || 1 }; this.trail = null;
+  };
+  var ZERO = [0, 0, 0], out = [0, 0, 0];
+  function track(A, n) { // renvoie le poids ; valeur dans out
+    var t = A.t - (LEAD[n] || (/^f/.test(n) ? -0.05 : 0)), tw = A.hit * 0.66, th = A.hit - 0.025, tf = A.hit + 0.13, a, b, u;
+    if (t <= 0) return 0;
+    if (t < tw) { a = null; b = A.k[0][n]; u = Math.sin(t / tw * Math.PI / 2); }
+    else if (t < th) { a = A.k[0][n]; b = A.k[1][n]; u = Math.pow((t - tw) / (th - tw), 1.7); }
+    else if (t < tf) { a = A.k[1][n]; b = A.k[2][n] || a; u = 1 - Math.pow(1 - (t - th) / (tf - th), 2); }
+    else { a = A.k[2][n] || A.k[1][n]; b = null; u = smooth((t - tf) / Math.max(0.12, A.dur - tf)); }
+    var wa = a ? 1 - u : 0, wb = b ? u : 0, W = wa + wb; if (W < 1e-4) return 0;
+    a = a || ZERO; b = b || ZERO;
+    for (var i = 0; i < 3; i++) out[i] = ((a[i] || 0) * wa + (b[i] || 0) * wb) / W;
+    return W;
+  }
+  Rig.prototype.applyAttack = function (dt) {
+    var A = this.atk; if (!A) return; A.t += dt; var self = this;
+    A.names.forEach(function (n) {
+      var W = track(A, n); if (!W) return; var i;
+      if (n === 'o') { for (i = 0; i < 3; i++) self.o[i] = lerp(self.o[i], out[i], W); return; }
+      if (n.charAt(0) === 'f' && n.charAt(1) < 'a') { self.legs.forEach(function (l) { if (l.s === n.slice(1)) for (var i = 0; i < 3; i++) l.off[i] = out[i] * W; }); return; }
+      var b = self.b[n]; if (!b) return;
+      for (i = 0; i < 3; i++) b.t[i] = lerp(b.t[i], out[i], W); b.st = W;
+      if (b.leg) self.legs.forEach(function (l) { if (l.U === b) l.free = W; });
+    });
+    if (A.t >= A.dur + 0.06) this.atk = null;
+  };
+
+  // ---------- ressorts ----------
+  Rig.prototype.spring = function (b, dt) {
+    var k = b.st, w = b.w * (b.leg ? 1 : this.tone), z = b.z; if (k) { w = lerp(w, Math.max(w, 25), k); z = lerp(z, 0.62, k); }
+    if (b.leg) { w = 33; z = 0.8; if (this.stun > 0) { w = 19; z = 0.5; } }
+    var pa = b.par ? b.par.aw : ZERO, r = b.r, v = b.v, g = b.gi, i;
+    for (i = 0; i < 3; i++) {
+      var a = w * w * (b.t[i] - r[i]) - 2 * z * w * v[i];
+      if (!b.leg) a -= b.lag * pa[i];
+      if (g) { if (i === 0) a += this.az * g; else if (i === 2) a -= this.ax * g; else a -= this.ya * 0.35; }
+      a = clamp(a, -900, 900); v[i] = clamp(v[i] + a * dt, -34, 34); r[i] += v[i] * dt; b.aw[i] = clamp(a + pa[i] * 0.5, -160, 160);
+    }
+    if (b.lim) { if (r[0] < b.lim[0]) { r[0] = b.lim[0]; if (v[0] < 0) v[0] *= -0.25; } else if (r[0] > b.lim[1]) { r[0] = b.lim[1]; if (v[0] > 0) v[0] *= -0.25; } }
+  };
+  function fk(b) {
+    b.g.quaternion.setFromEuler(e1.set(b.r[0], b.r[1], b.r[2], 'XYZ'));
+    if (b.par) { b.mq.multiplyQuaternions(b.par.mq, b.g.quaternion); b.mp.copy(b.off).applyQuaternion(b.par.mq).add(b.par.mp); } else { b.mq.copy(b.g.quaternion); b.mp.copy(b.g.position); }
+  }
+  // deux os vers une cible (repère du corps) : renvoie [angle haut, roulis, angle bas] pour des os au repos selon a1/a2
+  var ik = [0, 0, 0];
+  function solve(U, l1, l2, a1, a2, sign, tx, ty, tz) {
+    v1.set(tx, ty, tz).sub(U.mp).applyQuaternion(q1.copy(U.par.mq).invert());
+    var D = Math.max(0.02, v1.length()), d = Math.min(D, (l1 + l2) * 0.998); d = Math.max(d, Math.abs(l1 - l2) * 1.02 + 0.01);
+    var zr = Math.asin(clamp(v1.x / D, -0.95, 0.95)), xd = Math.atan2(-v1.z, -v1.y);
+    var al = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), kn = Math.PI - Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
+    var up = xd - sign * al, lo = up + sign * kn;
+    ik[0] = up - a1; ik[1] = zr; ik[2] = lo - a2 - ik[0]; return ik;
   }
 
-  // ---------- humanoïde ----------
-  function Humanoid(look) {
-    this.root = new T.Group(); this.parts = []; this.j = {}; this.phase = Math.random() * 6; this.atk = null; this.doll = null; this.blend = 0; this.scale = 1;
-    VS.scene.add(this.root);
-    var hips = pivot(this.root, 0, 0.92, 0); part(this, hips, 'hips', [0.2, 0.1, 0.13], [0, 0.02, 0], 5);
-    var torso = pivot(hips, 0, 0.1, 0); part(this, torso, 'torso', [0.24, 0.27, 0.15], [0, 0.28, 0], 8);
-    var head = pivot(torso, 0, 0.56, 0); part(this, head, 'head', [0.17, 0.17, 0.17], [0, 0.19, 0], 3);
+  // ---------- démarche ----------
+  Rig.prototype.gait = function (dt) {
+    var p = this.def.p, sp = this.sp, run = clamp(sp / (p.runAt || 4), 0, 1), len = this.legLen, L = (p.stride || 1) * len * (1.05 + 0.42 * sp / Math.max(0.6, Math.sqrt(len)));
+    var duty = lerp(0.63, 0.4, run), half = Math.min(L * duty / 2, len * 0.62); if (sp > 0.1) L = Math.min(L, half * 2 / duty);
+    var turning = Math.min(1.5, Math.abs(this.yr) * 0.35); // pivoter sur place demande de piétiner
+    var fr = sp > 0.12 ? sp / L : turning > 0.3 ? 1.5 : 0; this.ph = (this.ph + dt * Math.min(fr, p.maxHz || 3.4)) % 1; this.run = run;
+    var mv = sp > 0.12 ? 1 : turning > 0.3 ? 0.5 : 0; this.mv += (mv - this.mv) * Math.min(1, dt * 9);
+    var gw = p.gallop ? smooth((sp - p.gallop) / 1.6) : 0, self = this;
+    this.legs.forEach(function (l) {
+      var f = (self.ph + lerp(l.ph, l.gal, gw)) % 1, z, y = 0, pit = 0, H = sp > 0.12 ? half : 0;
+      if (f < duty) { var u = f / duty; z = H * (1 - 2 * u); pit = u > 0.7 ? (u - 0.7) / 0.3 * 0.55 : u < 0.12 ? -0.3 * (1 - u / 0.12) : 0; }
+      else { var s = (f - duty) / (1 - duty); z = H * (-1 + 2 * smooth(s)); y = Math.sin(s * Math.PI) * len * (0.13 + 0.2 * run) * (p.lift || 1); pit = lerp(0.75, -0.35, s) * (0.4 + run * 0.6); }
+      var m = self.mv; l.foot[0] = l.x * (1 - 0.35 * m * (p.narrow == null ? 1 : p.narrow)); l.foot[1] = l.ank + y * m + Math.max(0, Math.sin(pit)) * 0.06 * m; l.foot[2] = l.z + z * m; l.pitch = pit * m * (p.roll == null ? 1 : p.roll);
+    });
+  };
+  Rig.prototype.stepLegs = function (dt) {
     var self = this;
-    [['L', 1], ['R', -1]].forEach(function (s) {
-      var u = pivot(torso, s[1] * 0.33, 0.5, 0); part(self, u, 'armU' + s[0], [0.08, 0.17, 0.08], [0, -0.15, 0], 1.4);
-      var l = pivot(u, 0, -0.32, 0); part(self, l, 'armL' + s[0], [0.072, 0.17, 0.072], [0, -0.15, 0], 1.1);
-      var lu = pivot(hips, s[1] * 0.12, -0.06, 0); part(self, lu, 'legU' + s[0], [0.095, 0.21, 0.095], [0, -0.2, 0], 3);
-      var ll = pivot(lu, 0, -0.42, 0); part(self, ll, 'legL' + s[0], [0.085, 0.22, 0.085], [0, -0.21, 0], 2.5);
+    this.legs.forEach(function (l) {
+      var U = l.U, L = l.L, F = l.F, w = 1 - l.free;
+      v3.set(0, 0, 1).applyQuaternion(U.par.mq); var pp = Math.atan2(-v3.y, Math.hypot(v3.x, v3.z)); if (l.free) pp *= w;
+      solve(U, l.l1, l.l2, l.a1, l.a2, l.sign, l.foot[0] + l.off[0], Math.max(l.ank * 0.9, l.foot[1] + l.off[1]), l.foot[2] + l.off[2]);
+      var s = l.stance || ZERO, x = ik[0], z = ik[1], k = ik[2], fp = l.pitch - (pp + x + k);
+      U.t[0] = lerp(U.t[0], x, w); U.t[1] = lerp(U.t[1], s[1], w); U.t[2] = lerp(U.t[2], z, w);
+      L.t[0] = lerp(L.t[0], k, w); L.t[1] = L.t[2] = 0; F.t[0] = lerp(F.t[0], clamp(fp, -1.5, 1.5), w); F.t[1] = l.toe || 0; F.t[2] = lerp(F.t[2], -z, w);
+      self.spring(U, dt); fk(U); self.spring(L, dt); fk(L); self.spring(F, dt); fk(F);
     });
-    this.hand = pivot(this.j.armLR, 0, -0.33, 0.02);
-    this.handL = pivot(this.j.armLL, 0, -0.33, 0.02);
-    this.meshes = [];
-    this.dress(look || {});
-  }
-  Humanoid.prototype.add = function (joint, w, h, d, c, x, y, z, e) { var m = VS.box(this.j[joint], w, h, d, c, x, y, z, e); this.meshes.push(m); return m; };
-  // look : skin, top, pants, boots, hair, tier (0 loqueteux .. 4 notable), stubble, hairStyle, job, armor, fur, eye
-  Humanoid.prototype.dress = function (L) {
-    this.meshes.forEach(function (m) { if (m.parent) m.parent.remove(m); }); this.meshes = [];
-    var self = this, a = function () { return self.add.apply(self, arguments); };
-    var skin = L.skin != null ? L.skin : 0xd9a27a, top = L.top != null ? L.top : 0x6d6355, pants = L.pants != null ? L.pants : 0x4a4236, boots = L.boots != null ? L.boots : 0x3a2c20, hair = L.hair != null ? L.hair : 0x2e2016;
-    var tier = L.tier || 0, sleeve = L.fur ? skin : top;
-    a('hips', 0.38, 0.2, 0.25, pants, 0, 0.02, 0);
-    a('torso', 0.46, 0.54, 0.29, L.fur ? skin : top, 0, 0.28, 0);
-    a('head', 0.34, 0.34, 0.33, skin, 0, 0.19, 0);
-    ['L', 'R'].forEach(function (s) {
-      a('armU' + s, 0.15, 0.34, 0.16, sleeve, 0, -0.14, 0);
-      a('armL' + s, 0.135, 0.22, 0.14, tier >= 1 && !L.fur ? sleeve : skin, 0, -0.09, 0);
-      a('armL' + s, 0.13, 0.13, 0.13, skin, 0, -0.26, 0);
-      a('legU' + s, 0.19, 0.42, 0.2, L.fur ? skin : pants, 0, -0.2, 0);
-      a('legL' + s, 0.17, 0.3, 0.18, L.fur ? skin : pants, 0, -0.13, 0);
-      a('legL' + s, 0.2, 0.18, 0.27, L.fur ? VS.shade(skin, 0.7) : boots, 0, -0.33, 0.035);
-    });
-    if (L.fur) return; // les monstres ajoutent leurs propres accessoires
-    // visage : yeux, paupières lourdes, barbe de trois jours
-    [-0.08, 0.08].forEach(function (x) { a('head', 0.055, 0.045, 0.02, 0x1b120c, x, 0.2, 0.17); if (tier < 2) a('head', 0.075, 0.022, 0.022, VS.shade(skin, 0.72), x, 0.232, 0.171); });
-    a('head', 0.05, 0.07, 0.04, VS.shade(skin, 0.9), 0, 0.14, 0.18);
-    if (L.stubble) a('head', 0.345, tier >= 3 ? 0.04 : 0.11, 0.335, VS.shade(skin, 0.68), 0, tier >= 3 ? 0.05 : 0.075, 0.001);
-    a('head', 0.1, 0.018, 0.02, 0x6a3a30, 0, 0.085, 0.172);
-    // cheveux
-    a('head', 0.37, 0.09, 0.36, hair, 0, 0.385, -0.005);
-    a('head', 0.37, L.hairStyle === 1 ? 0.34 : 0.2, 0.07, hair, 0, L.hairStyle === 1 ? 0.19 : 0.27, -0.165);
-    if (L.hairStyle === 2) a('head', 0.14, 0.13, 0.14, hair, 0, 0.45, -0.1);
-    if (tier === 0) { // vêtements usés et rapiécés
-      a('torso', 0.13, 0.12, 0.01, 0x7d6a4c, -0.1, 0.38, 0.15); a('torso', 0.1, 0.15, 0.01, 0x4e5548, 0.12, 0.17, 0.15);
-      a('legUL', 0.1, 0.1, 0.01, 0x6b5a3e, 0, -0.3, 0.105); a('legUR', 0.09, 0.08, 0.01, 0x55483a, 0.02, -0.14, 0.105);
-      a('armUL', 0.16, 0.08, 0.17, 0x54493a, 0, -0.2, 0);
-    }
-    if (tier >= 1) a('hips', 0.4, 0.07, 0.27, 0x2e2216, 0, 0.11, 0);
-    if (tier >= 2) { a('torso', 0.12, 0.3, 0.01, 0xd8ccb4, 0, 0.38, 0.15); }
-    if (tier >= 3) { var coat = VS.shade(top, 0.62); a('torso', 0.49, 0.56, 0.31, coat, 0, 0.27, -0.015); a('torso', 0.1, 0.44, 0.015, 0xe4dccb, 0, 0.34, 0.151); a('hips', 0.42, 0.32, 0.06, coat, 0, -0.14, -0.13); }
-    if (tier >= 4) { a('head', 0.46, 0.035, 0.45, 0x241c18, 0, 0.42, 0); a('head', 0.3, 0.14, 0.3, 0x241c18, 0, 0.49, 0); a('torso', 0.07, 0.07, 0.02, 0xd8b04a, 0.14, 0.4, 0.17, 0x332200); }
-    // tenue de métier
-    if (L.job === 'constructeur') { a('head', 0.4, 0.09, 0.39, 0xd8a225, 0, 0.42, 0); a('torso', 0.47, 0.3, 0.3, 0xb9701f, 0, 0.3, 0); }
-    else if (L.job === 'policier') { a('head', 0.39, 0.1, 0.38, 0x1f2b45, 0, 0.43, 0); a('torso', 0.475, 0.5, 0.3, 0x26344f, 0, 0.28, 0); a('torso', 0.07, 0.08, 0.02, 0xd8c060, -0.12, 0.4, 0.16); }
-    else if (L.job === 'mineur') { a('head', 0.39, 0.09, 0.38, 0x5a5148, 0, 0.42, 0); a('head', 0.09, 0.07, 0.04, 0xffe9a0, 0, 0.43, 0.2, 0xaa8830); }
-    else if (L.job === 'chasseur') { a('torso', 0.48, 0.22, 0.31, 0x5a4a30, 0, 0.44, 0); a('torso', 0.12, 0.45, 0.12, 0x4a3320, 0.14, 0.34, -0.2); }
-    else if (L.job === 'porteur') { a('torso', 0.34, 0.36, 0.18, 0x6a5636, 0, 0.3, -0.23); }
-    else if (L.job === 'commerçant') { a('torso', 0.34, 0.42, 0.02, 0x9a3f34, 0, 0.18, 0.16); }
-    else if (L.job === 'bûcheron') { a('torso', 0.475, 0.34, 0.3, 0x8c3227, 0, 0.36, 0); a('head', 0.38, 0.12, 0.37, 0x5c6b3a, 0, 0.41, 0); }
-    else if (L.job === 'cueilleur') { a('head', 0.5, 0.03, 0.5, 0xc7a95c, 0, 0.4, 0); a('head', 0.3, 0.1, 0.3, 0xc7a95c, 0, 0.46, 0); }
-    if (L.armor) {
-      var metal = L.armor === 2 ? 0x8f7fd0 : 0x8d949c, em = L.armor === 2 ? 0x1c1048 : 0;
-      a('torso', 0.5, 0.4, 0.33, metal, 0, 0.33, 0, em); a('armUL', 0.2, 0.14, 0.2, metal, 0, -0.02, 0, em); a('armUR', 0.2, 0.14, 0.2, metal, 0, -0.02, 0, em);
-      a('head', 0.39, 0.14, 0.38, metal, 0, 0.37, 0, em); a('head', 0.06, 0.16, 0.03, metal, 0, 0.27, 0.19, em);
-      a('legLL', 0.2, 0.16, 0.2, metal, 0, -0.14, 0, em); a('legLR', 0.2, 0.16, 0.2, metal, 0, -0.14, 0, em);
-    }
   };
 
-  // armes et outils tenus en main droite (l'axe -y suit l'avant-bras)
-  Humanoid.prototype.hold = function (kind) {
-    if (this.held === kind) return; this.held = kind;
-    var h = this.hand; while (h.children.length) h.remove(h.children[0]); while (this.handL.children.length) this.handL.remove(this.handL.children[0]);
-    if (!kind) return;
-    var g = new T.Group(); h.add(g); g.rotation.x = Math.PI / 2; // manche perpendiculaire à l'avant-bras, pointe vers l'avant
-    var b = function (w, hh, d, c, x, y, z, e) { return VS.box(g, w, hh, d, c, x, y, z, e); };
-    var wood = 0x6b4a2c, iron = 0xaab0b8;
-    if (kind === 'epee' || kind === 'cristal') { var bl = kind === 'cristal' ? 0xc79bff : 0xd5dbe2, e = kind === 'cristal' ? 0x5a20a0 : 0; b(0.05, 0.16, 0.05, wood, 0, 0, 0); b(0.22, 0.04, 0.07, iron, 0, 0.1, 0); b(0.07, 0.72, 0.025, bl, 0, 0.48, 0, e); }
-    else if (kind === 'lance') { b(0.045, 1.9, 0.045, wood, 0, 0.4, 0); b(0.1, 0.28, 0.04, iron, 0, 1.46, 0); }
-    else if (kind === 'marteau') { b(0.055, 0.95, 0.055, wood, 0, 0.35, 0); b(0.36, 0.24, 0.24, 0x6d727a, 0, 0.82, 0); }
-    else if (kind === 'massue') { b(0.11, 0.9, 0.11, wood, 0, 0.35, 0); b(0.28, 0.42, 0.28, 0x4d361f, 0, 0.88, 0); }
-    else if (kind === 'dague') { b(0.05, 0.12, 0.05, wood, 0, 0, 0); b(0.05, 0.36, 0.02, iron, 0, 0.24, 0); }
-    else if (kind === 'arc') { var arc = new T.Mesh(new T.TorusGeometry(0.5, 0.028, 5, 14, Math.PI), VS.mat(0x7a4f28)); arc.rotation.z = -Math.PI / 2; var hg = new T.Group(); hg.rotation.x = Math.PI / 2; hg.add(arc); VS.box(hg, 0.008, 1.0, 0.008, 0xe8e0d0, 0, 0, 0); this.handL.add(hg); }
-    else if (kind === 'hache') { b(0.05, 0.72, 0.05, wood, 0, 0.25, 0); b(0.06, 0.2, 0.24, iron, 0, 0.56, 0.1); }
-    else if (kind === 'pioche') { b(0.05, 0.72, 0.05, wood, 0, 0.25, 0); b(0.05, 0.07, 0.56, iron, 0, 0.6, 0); }
-    else if (kind === 'faux') { b(0.04, 0.9, 0.04, wood, 0, 0.3, 0); b(0.035, 0.06, 0.45, iron, 0, 0.74, 0.2); }
-    else if (kind === 'marteau_c') { b(0.04, 0.4, 0.04, wood, 0, 0.12, 0); b(0.2, 0.1, 0.1, 0x6d727a, 0, 0.34, 0); }
+  // st : {speed, sit, combat, carry, sad, cheer, work, chat, hurt}
+  Rig.prototype.animate = function (dt, st) {
+    if (VS.silent) return;
+    if (this.dirty) this.build();
+    if (dt <= 0) return;
+    var self = this, R = this.root, sc = R.scale.x, i, b; this.t += dt; if (this.stun > 0) this.stun -= dt;
+    // accélérations du corps, dans son propre repère : elles font balancer tout ce qui est mou
+    var L = this.last || (this.last = { x: R.position.x, z: R.position.z, yaw: R.rotation.y }), dx = R.position.x - L.x, dz = R.position.z - L.z, dy = Math.atan2(Math.sin(R.rotation.y - L.yaw), Math.cos(R.rotation.y - L.yaw));
+    L.x = R.position.x; L.z = R.position.z; L.yaw = R.rotation.y;
+    if (Math.hypot(dx, dz) > 2.5) dx = dz = 0;
+    var f = Math.min(1, dt * 16), nvx = this.vx + (dx / dt - this.vx) * f, nvz = this.vz + (dz / dt - this.vz) * f, wax = clamp((nvx - this.vx) / dt, -26, 26), waz = clamp((nvz - this.vz) / dt, -26, 26);
+    this.vx = nvx; this.vz = nvz; var cy = Math.cos(R.rotation.y), sy = Math.sin(R.rotation.y);
+    this.ax = wax * cy - waz * sy; this.az = wax * sy + waz * cy;
+    var nyr = this.yr + (dy / dt - this.yr) * f; this.ya = clamp((nyr - this.yr) / dt, -40, 40); this.yr = nyr;
+    if (this.doll) { this.syncDoll(dt); return; }
+
+    this.sp += ((st.speed || 0) / sc - this.sp) * Math.min(1, dt * 10);
+    var hurt = st.hurt || 0, tone = this.stun > 0 ? 0.42 : st.combat || st.work ? 1.35 : 1 - (st.sad ? 0.25 : 0) - hurt * 0.25; this.tone += (tone - this.tone) * Math.min(1, dt * (tone < this.tone ? 30 : 7));
+    for (i = 0; i < this.bones.length; i++) { b = this.bones[i]; b.t[0] = b.t[1] = b.t[2] = 0; b.st = 0; }
+    this.o[0] = this.o[1] = this.o[2] = 0; this.legs.forEach(function (l) { l.off[0] = l.off[1] = l.off[2] = 0; l.free = 0; l.toe = 0; });
+    if (this.legs.length) this.gait(dt); else { this.run = clamp(this.sp / 4, 0, 1); this.mv += ((this.sp > 0.12 ? 1 : 0) - this.mv) * Math.min(1, dt * 6); this.ph = (this.ph + dt * (this.def.p.hz || 1)) % 1; }
+    this.def.pose(this, st, dt);
+    if (hurt > 0.45) { this.add('spine', (hurt - 0.45) * 0.4); this.add('head', (hurt - 0.45) * 0.5); this.o[1] -= (hurt - 0.45) * 0.08; }
+    if (this.up > 0) { var g = Math.sin(this.up * Math.PI); this.o[1] -= g * 0.42 * this.legLen; this.add('chest', g * 0.6); this.add('head', g * 0.3); this.add('armUL', -g * 0.7); this.add('armUR', -g * 0.7); }
+    this.applyAttack(dt);
+
+    var n = dt > 0.02 ? 2 : 1, h = dt / n, H = this.hip;
+    while (n--) {
+      var hw = this.atk ? 21 : 12, hz = this.atk ? 0.6 : 0.42;
+      for (i = 0; i < 3; i++) { this.ov[i] = clamp(this.ov[i] + (hw * hw * (this.o[i] - this.op[i]) - 2 * hz * hw * this.ov[i]) * h, -9, 9); this.op[i] += this.ov[i] * h; }
+      this.op[1] = Math.max(this.op[1], -this.legLen * 0.72);
+      H.g.position.set(H.off.x + this.op[0], H.off.y + this.op[1], H.off.z + this.op[2]);
+      for (i = 0; i < this.bones.length; i++) { b = this.bones[i]; if (!b.leg) { this.spring(b, h); fk(b); } }
+      this.stepLegs(h);
+    }
+    if (this.two && !st.carry && !st.sit && (st.combat || st.work || this.atk)) this.gripLeft();
+    if (this.def.late) this.def.late(this, st, dt);
+    if (this.up > 0) { // se relève : du corps effondré vers la pose vivante
+      this.up = Math.max(0, this.up - dt * 1.25); var w = smooth(this.up);
+      for (i = 0; i < this.bones.length; i++) { b = this.bones[i]; b.g.quaternion.slerp(b.from, w); }
+      H.g.position.lerp(this.fromP, w);
+    }
+    if (this.atk && this.held && this.mesh) this.swoosh();
+  };
+  // la main gauche vient saisir le manche
+  Rig.prototype.gripLeft = function () {
+    var h = this.b.handR, U = this.b.armUL, L = this.b.armLL, W = this.b.handL; if (!h) return;
+    v2.set(0, -0.09, this.two).applyQuaternion(h.mq).add(h.mp); v2.y += 0.05;
+    var l1 = Math.abs(L.off.y), l2 = Math.abs(W.off.y) + 0.05;
+    solve(U, l1, l2, 0, 0, -1, v2.x, v2.y, v2.z);
+    var k = 0.85; U.r[0] = lerp(U.r[0], ik[0], k); U.r[1] *= 0.3; U.r[2] = lerp(U.r[2], ik[1], k); L.r[0] = lerp(L.r[0], ik[2], k); U.v[0] = U.v[2] = L.v[0] = 0; fk(U); fk(L); W.r[0] = -0.3; fk(W);
+  };
+  // sillage de l'arme pendant la frappe
+  var trailMat = new T.MeshBasicMaterial({ color: 0xfff4dc, transparent: true, opacity: 0.2, side: T.DoubleSide, depthWrite: false });
+  Rig.prototype.swoosh = function () {
+    var A = this.atk, tip = this.tip; if (!tip || A.style === 'shoot' || A.style === 'cast') return;
+    if (A.t < A.hit * 0.8 || A.t > A.hit + 0.12) return;
+    this.j.handR.updateWorldMatrix(true, false);
+    var a = new T.Vector3(0, -0.08, tip * 0.72).applyMatrix4(this.j.handR.matrixWorld), b = new T.Vector3(0, -0.08, tip).applyMatrix4(this.j.handR.matrixWorld);
+    var tr = this.trail; if (!tr) { tr = this.trail = { p: [], m: null }; }
+    tr.p.push([a, b]); if (tr.p.length < 2) return;
+    if (!tr.m) { var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(40 * 18), 3)); g.setDrawRange(0, 0); tr.m = new T.Mesh(g, trailMat.clone()); tr.m.frustumCulled = false; VS.effect(tr.m, 0.42, function (f) { f.m.material.opacity = 0.2 * clamp(f.life / 0.2, 0, 1); }); }
+    var n = tr.p.length - 1; if (n > 39) return; var P = tr.m.geometry.attributes.position, c = tr.p[n - 1], d = tr.p[n], k = (n - 1) * 6; [c[0], c[1], d[0], c[1], d[1], d[0]].forEach(function (q, i) { P.setXYZ(k + i, q.x, q.y, q.z); }); P.needsUpdate = true; tr.m.geometry.setDrawRange(0, n * 6);
   };
 
-  Humanoid.prototype.attack = function (style, dur) { this.atk = { style: style, t: 0, dur: dur || 0.55 }; };
-
-  function rx(g, x, y, z, k) { g.rotation.x += (x - g.rotation.x) * k; g.rotation.y += ((y || 0) - g.rotation.y) * k; g.rotation.z += ((z || 0) - g.rotation.z) * k; }
-
-  // st : {speed, sit, combat, carry, sad, cheer}
-  Humanoid.prototype.animate = function (dt, st) {
-    if (this.doll) { this.syncDoll(); return; }
-    var j = this.j, sp = st.speed || 0, run = Math.min(1, sp / 4.5);
-    var getting = this.blend > 0;
-    if (getting) this.parts.forEach(function (p) { p.g.position.copy(p.g.userData.rest); });
-    this.phase += dt * (sp > 0.15 ? 3.2 + sp * 1.7 : 1.6);
-    var s = Math.sin(this.phase), c = Math.cos(this.phase), moving = sp > 0.15, k = getting ? 1 : Math.min(1, dt * 14);
-    var hipsY = 0.92, tx = 0.02 + run * 0.16 + (st.sad ? 0.18 : 0), ty = 0, hx = st.sad ? 0.3 : 0;
-    var aul = [0.02 + Math.sin(this.phase * 0.7) * 0.02, 0, 0.08], aur = [0.02, 0, -0.08], all = [-0.12, 0, 0], alr = [-0.12, 0, 0];
-    var lul = [0, 0, 0], lur = [0, 0, 0], lll = [0, 0, 0], llr = [0, 0, 0];
-    if (moving) {
-      var amp = 0.45 + run * 0.4;
-      lul = [-s * amp, 0, 0]; lur = [s * amp, 0, 0]; lll = [Math.max(0, c) * amp * 1.5, 0, 0]; llr = [Math.max(0, -c) * amp * 1.5, 0, 0];
-      aul = [s * amp * 0.8, 0, 0.1]; aur = [-s * amp * 0.8, 0, -0.1]; all = [-0.25 - run * 0.8, 0, 0]; alr = [-0.25 - run * 0.8, 0, 0];
-      hipsY += Math.abs(c) * 0.05 * (0.5 + run);
-    } else hipsY += Math.sin(this.phase) * 0.008;
-    if (st.sit) { hipsY = 0.56; lul = [-1.45, 0.1, 0]; lur = [-1.45, -0.1, 0]; lll = [1.45, 0, 0]; llr = [1.45, 0, 0]; aul = [-0.6, 0, 0.1]; aur = [-0.6 - Math.max(0, Math.sin(this.phase * 2.2)) * 0.8, 0, -0.1]; alr = [-0.8 - Math.max(0, Math.sin(this.phase * 2.2)) * 0.8, 0, 0]; all = [-0.7, 0, 0]; }
-    if (st.combat && !moving) { // garde : appuis fléchis, buste tenu
-      lul = [-0.35, 0, 0.06]; lll = [0.45, 0, 0]; lur = [0.25, 0, -0.06]; llr = [0.3, 0, 0]; hipsY = 0.87;
-    }
-    if (st.combat) {
-      var H = this.held;
-      if (H === 'arc') { aul = [-1.45, 0, 0.05]; all = [-0.05, 0, 0]; aur = [-1.2, 0, -0.35]; alr = [-1.6, 0, 0]; ty = -0.35; }
-      else if (H === 'lance') { aur = [-0.5, 0, -0.15]; alr = [-1.0, 0, 0]; aul = [-0.9, 0.3, 0.1]; all = [-0.8, 0, 0]; ty = 0.3; }
-      else if (H === 'marteau' || H === 'massue') { aur = [-0.9, -0.3, 0]; alr = [-1.1, 0, 0]; aul = [-0.9, 0.45, 0]; all = [-1.1, 0, 0]; }
-      else if (H === 'epee' || H === 'cristal' || H === 'dague') { aur = [-0.55, 0, -0.2]; alr = [-1.2, 0, 0]; aul = [-0.5, 0, 0.3]; all = [-1.3, 0, 0]; ty = 0.15; }
-      else { aul = [-0.95, 0, 0.18]; aur = [-0.95, 0, -0.18]; all = [-1.75, 0, 0]; alr = [-1.75, 0, 0]; }
-    }
-    if (st.carry) { aul = [-2.5, 0, 0.25]; aur = [-2.5, 0, -0.25]; all = [-0.6, 0, 0]; alr = [-0.6, 0, 0]; }
-    if (st.cheer) { aul = [-2.8, 0, 0.4 + s * 0.2]; aur = [-2.8, 0, -0.4 - s * 0.2]; }
-    var snap = k;
-    if (this.atk) {
-      var A = this.atk; A.t += dt; var u = Math.min(1, A.t / A.dur), wind = Math.min(1, u / 0.45), hit = VS.clamp((u - 0.45) / 0.2, 0, 1);
-      var L = function (a, b) { return u < 0.45 ? VS.lerp(a, b, wind) : b; };
-      snap = getting ? 1 : Math.min(1, dt * 30);
-      var st2 = A.style;
-      if (st2 === 'slash') { aur = [u < 0.45 ? -2.7 * wind : VS.lerp(-2.7, -0.35, hit), 0, u < 0.45 ? -0.5 * wind : VS.lerp(-0.5, 0.5, hit)]; alr = [-0.4, 0, 0]; ty = u < 0.45 ? -0.55 * wind : VS.lerp(-0.55, 0.6, hit); lul = [-0.5 * hit, 0, 0]; lll = [0.4 * hit, 0, 0]; }
-      else if (st2 === 'thrust') { aur = [u < 0.45 ? L(-0.4, 0.4) : VS.lerp(0.4, -1.5, hit), 0, -0.1]; alr = [u < 0.45 ? -1.5 : VS.lerp(-1.5, 0, hit), 0, 0]; aul = [-1.2, 0.35, 0]; ty = u < 0.45 ? 0.55 * wind : VS.lerp(0.55, -0.2, hit); tx = 0.25 * hit; lul = [-0.8 * hit, 0, 0]; lll = [0.7 * hit, 0, 0]; }
-      else if (st2 === 'slam') { var a1 = u < 0.45 ? -3.0 * wind : VS.lerp(-3.0, -0.5, hit); aur = [a1, -0.25, 0]; aul = [a1, 0.25, 0]; alr = [-0.3, 0, 0]; all = [-0.3, 0, 0]; tx = u < 0.45 ? -0.3 * wind : VS.lerp(-0.3, 0.65, hit); hipsY = 0.92 - 0.2 * hit; lul = [-0.6 * hit, 0, 0.1]; lll = [0.9 * hit, 0, 0]; lur = [-0.6 * hit, 0, -0.1]; llr = [0.9 * hit, 0, 0]; }
-      else if (st2 === 'jab' || st2 === 'cross' || st2 === 'claw') {
-        var right = st2 !== 'jab', arm = [u < 0.45 ? L(-0.9, -0.5) : VS.lerp(-0.5, -1.6, hit), 0, st2 === 'claw' ? (u < 0.45 ? -1.1 * wind : VS.lerp(-1.1, 0.7, hit)) : 0], fore = [u < 0.45 ? -1.9 : VS.lerp(-1.9, -0.05, hit), 0, 0];
-        if (right) { aur = arm; alr = fore; ty = u < 0.45 ? -0.4 * wind : VS.lerp(-0.4, 0.55, hit); } else { aul = arm; all = fore; ty = u < 0.45 ? 0.3 * wind : VS.lerp(0.3, -0.45, hit); }
-        tx = 0.12;
-      }
-      else if (st2 === 'shoot') { aul = [-1.55, 0, 0]; all = [0, 0, 0]; aur = [-1.45, 0, u < 0.6 ? -0.2 - wind * 0.3 : -0.9]; alr = [u < 0.6 ? -1.3 - wind * 0.9 : -0.6, 0, 0]; ty = -0.5; }
-      else if (st2 === 'cast') { var c1 = u < 0.45 ? -2.6 * wind : VS.lerp(-2.6, -1.4, hit); aur = [c1, 0, -0.1]; alr = [-0.2, 0, 0]; aul = [-1.0, 0, 0.3]; all = [-0.8, 0, 0]; ty = u < 0.45 ? -0.35 * wind : 0.35 * hit; }
-      else if (st2 === 'work') { var w1 = u < 0.45 ? -2.4 * wind : VS.lerp(-2.4, -0.5, hit); aur = [w1, -0.15, 0]; aul = [w1 * 0.85, 0.35, 0]; alr = [-0.5, 0, 0]; all = [-0.7, 0, 0]; tx = u < 0.45 ? -0.1 : 0.4 * hit; }
-      if (u >= 1) this.atk = null;
-    }
-    j.hips.position.y += (hipsY - j.hips.position.y) * k;
-    rx(j.hips, 0, 0, 0, k); rx(j.torso, tx, ty, 0, snap); rx(j.head, hx, -ty * 0.7, 0, k);
-    rx(j.armUL, aul[0], aul[1], aul[2], snap); rx(j.armUR, aur[0], aur[1], aur[2], snap); rx(j.armLL, all[0], all[1], all[2], snap); rx(j.armLR, alr[0], alr[1], alr[2], snap);
-    rx(j.legUL, lul[0], lul[1], lul[2], k); rx(j.legUR, lur[0], lur[1], lur[2], k); rx(j.legLL, lll[0], 0, 0, k); rx(j.legLR, llr[0], 0, 0, k);
-    if (this.blend > 0) { // se relève : on revient des positions du ragdoll vers la pose animée
-      this.blend = Math.max(0, this.blend - dt * 1.6);
-      var w = this.blend * this.blend * (3 - 2 * this.blend);
-      this.parts.forEach(function (p) { if (!p.from) return; p.g.position.lerp(p.from.pos, w); p.g.quaternion.slerp(p.from.q, w); });
-    }
+  // ---------- coup reçu : le corps encaisse, les muscles lâchent un instant ----------
+  Rig.prototype.react = function (dx, dz, power) {
+    if (VS.silent || !this.mesh) return;
+    this.mesh.material = VS.bodyHurt; this.flashT = 0.13; flashing.push(this);
+    var yaw = this.root.rotation.y, fw = dx * Math.sin(yaw) + dz * Math.cos(yaw), sd = dx * Math.cos(yaw) - dz * Math.sin(yaw), b = this.b, p = power * (this.def.p.soft || 1);
+    function hit(n, k, s) { if (b[n]) { b[n].v[0] += fw * k * p; b[n].v[2] -= sd * k * p; b[n].v[1] += (s || 0) * p; } }
+    var tw = VS.rand(-7, 7); hit('hips', 3); hit('spine', 7, tw * 0.4); hit('chest', 11, tw); hit('neck', 9); hit('head', 17, -tw * 1.3);
+    if (b.jaw) b.jaw.v[0] += 14 * p;
+    ['L', 'R'].forEach(function (s, i) { var m = i ? -1 : 1; if (b['armU' + s]) { b['armU' + s].v[0] += -fw * 15 * p * VS.rand(0.5, 1.2); b['armU' + s].v[2] += m * 11 * p; b['armL' + s].v[0] -= 10 * p; } if (b['wingA' + s]) b['wingA' + s].v[2] += m * 10 * p; });
+    this.ov[0] += sd * 2.2 * p; this.ov[2] += fw * 2.2 * p; this.ov[1] -= 1.6 * p; this.stun = Math.max(this.stun, 0.16 + 0.22 * p);
+    if (this.atk && power > 0.8) this.atk = null;
   };
+  var flashing = [];
+  VS.stepFlash = function (dt) { for (var i = flashing.length - 1; i >= 0; i--) { var r = flashing[i]; r.flashT -= dt; if (r.flashT <= 0) { if (r.mesh) r.mesh.material = VS.bodyMat; flashing.splice(i, 1); } } };
 
-  // ---------- chute : ragdoll ----------
-  var tv = new T.Vector3(), tq = new T.Quaternion(), ts = new T.Vector3();
-  var JOINTS = [['hips', 'torso'], ['torso', 'head'], ['torso', 'armUL'], ['armUL', 'armLL'], ['torso', 'armUR'], ['armUR', 'armLR'], ['hips', 'legUL'], ['legUL', 'legLL'], ['hips', 'legUR'], ['legUR', 'legLR']];
-  Humanoid.prototype.ragdoll = function (vx, vy, vz) {
+  // ---------- chute : chaque segment devient un corps physique ----------
+  var tv = new T.Vector3(), tq = new T.Quaternion();
+  Rig.prototype.ragdoll = function (vx, vy, vz) {
     if (this.doll) { this.shove(vx, vy, vz); return true; }
     if (activeDolls >= MAX_DOLLS || VS.silent) return false;
-    activeDolls++;
-    var sc = this.scale, map = {}, bodies = [], cons = [], self = this;
-    this.root.updateMatrixWorld(true);
-    this.parts.forEach(function (p) { VS.scene.attach(p.g); });
-    this.parts.forEach(function (p) {
-      var b = new C.Body({ mass: p.mass, linearDamping: 0.12, angularDamping: 0.65 });
-      b.addShape(new C.Box(new C.Vec3(p.half[0] * sc, p.half[1] * sc, p.half[2] * sc)));
-      tv.copy(p.c).multiplyScalar(sc).applyQuaternion(p.g.quaternion).add(p.g.position);
-      b.position.set(tv.x, Math.max(tv.y, p.half[2] * sc), tv.z); b.quaternion.set(p.g.quaternion.x, p.g.quaternion.y, p.g.quaternion.z, p.g.quaternion.w);
+    if (this.dirty) this.build();
+    activeDolls++; this.root.updateMatrixWorld(true);
+    var sc = this.root.scale.x, map = {}, bodies = [], cons = [], self = this, spin = VS.rand(-2.5, 2.5);
+    this.def.doll.forEach(function (d) { // [os, [demi-tailles], [centre depuis l'os], masse, os physique parent]
+      var bone = self.b[d[0]], h = d[1], b = new C.Body({ mass: d[3], linearDamping: 0.1, angularDamping: 0.55 });
+      b.addShape(new C.Box(new C.Vec3(h[0] * sc, h[1] * sc, h[2] * sc)));
+      bone.g.getWorldPosition(tv); bone.g.getWorldQuaternion(tq); var jp = tv.clone(); v1.set(d[2][0], d[2][1], d[2][2]).multiplyScalar(sc).applyQuaternion(tq); tv.add(v1);
+      b.position.set(tv.x, Math.max(tv.y, Math.min(h[0], h[1], h[2]) * sc), tv.z); b.quaternion.set(tq.x, tq.y, tq.z, tq.w);
       b.collisionFilterGroup = 2; b.collisionFilterMask = 1;
-      var k = p.name === 'torso' || p.name === 'head' ? 1.15 : 0.8;
-      b.velocity.set(vx * k + VS.rand(-0.6, 0.6), vy * k, vz * k + VS.rand(-0.6, 0.6));
-      b.angularVelocity.set(VS.rand(-3, 3), VS.rand(-2, 2), VS.rand(-3, 3));
-      VS.world.addBody(b); bodies.push(b); map[p.name] = { b: b, p: p };
+      var top = d[0] === 'chest' || d[0] === 'head' ? 1.2 : d[0].indexOf('leg') === 0 ? 0.6 : 0.9;
+      b.velocity.set(vx * top + VS.rand(-0.5, 0.5), vy * top, vz * top + VS.rand(-0.5, 0.5));
+      b.angularVelocity.set(vz * 0.5 + bone.v[0] * 0.15 + VS.rand(-1.5, 1.5), spin, -vx * 0.5 + VS.rand(-1.5, 1.5));
+      VS.world.addBody(b); bodies.push(b); map[d[0]] = b;
+      if (d[4]) { var A = map[d[4]], pw = new C.Vec3(jp.x, jp.y, jp.z), pa = new C.Vec3(), pb = new C.Vec3(); A.pointToLocalFrame(pw, pa); b.pointToLocalFrame(pw, pb); var con = new C.PointToPointConstraint(A, pa, b, pb, 1e5); con.collideConnected = false; VS.world.addConstraint(con); cons.push(con); }
     });
-    JOINTS.forEach(function (j) {
-      var A = map[j[0]], B = map[j[1]];
-      var pw = new C.Vec3(B.p.g.position.x, B.p.g.position.y, B.p.g.position.z), pa = new C.Vec3(), pb = new C.Vec3();
-      A.b.pointToLocalFrame(pw, pa); B.b.pointToLocalFrame(pw, pb);
-      var con = new C.PointToPointConstraint(A.b, pa, B.b, pb, 1e5); con.collideConnected = false; VS.world.addConstraint(con); cons.push(con);
-    });
-    this.doll = { bodies: bodies, cons: cons, t: 0 }; this.atk = null;
-    this.syncDoll();
+    this.doll = { bodies: bodies, cons: cons, map: map }; this.atk = null; this.up = 0;
     return true;
   };
-  Humanoid.prototype.shove = function (vx, vy, vz) { if (!this.doll) return; this.doll.bodies.forEach(function (b) { b.wakeUp(); b.velocity.x += vx * 0.5; b.velocity.y += vy * 0.4; b.velocity.z += vz * 0.5; }); };
-  Humanoid.prototype.syncDoll = function () {
-    var d = this.doll, sc = this.scale;
-    this.parts.forEach(function (p, i) {
-      var b = d.bodies[i];
-      p.g.quaternion.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w);
-      tv.copy(p.c).multiplyScalar(sc).applyQuaternion(p.g.quaternion);
-      p.g.position.set(b.position.x - tv.x, b.position.y - tv.y, b.position.z - tv.z);
+  Rig.prototype.shove = function (vx, vy, vz) { if (this.doll) this.doll.bodies.forEach(function (b) { b.wakeUp(); b.velocity.x += vx * 0.5; b.velocity.y += vy * 0.4; b.velocity.z += vz * 0.5; }); };
+  Rig.prototype.syncDoll = function (dt) {
+    var D = this.doll, R = this.root, sc = R.scale.x, H = this.hip, hb = D.bodies[0], hd = this.def.doll[0], self = this, i;
+    tq.set(hb.quaternion.x, hb.quaternion.y, hb.quaternion.z, hb.quaternion.w); tv.set(hd[2][0], hd[2][1], hd[2][2]).multiplyScalar(sc).applyQuaternion(tq);
+    var hx = hb.position.x - tv.x, hy = hb.position.y - tv.y, hz = hb.position.z - tv.z;
+    R.position.set(hx, 0, hz); H.g.position.set(0, hy / sc, 0); q2.copy(R.quaternion).invert(); // le repère suit le bassin
+    this.tone = 0.55;
+    this.bones.forEach(function (b) {
+      var bd = D.map[b.n]; b.st = 0; b.t[0] = b.t[1] = b.t[2] = 0;
+      if (bd) b.mq.set(bd.quaternion.x, bd.quaternion.y, bd.quaternion.z, bd.quaternion.w).premultiply(q2);
+      else if (b.n === 'spine' && D.map.chest) { var c = D.map.chest; tq.set(c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w).premultiply(q2); b.mq.copy(b.par.mq).slerp(tq, 0.5); }
+      else { var lg = b.leg; b.leg = false; self.spring(b, Math.min(dt, 0.034)); b.leg = lg; b.g.quaternion.setFromEuler(e1.set(b.r[0], b.r[1], b.r[2], 'XYZ')); b.mq.multiplyQuaternions(b.par.mq, b.g.quaternion); return; }
+      if (!b.par) { b.g.quaternion.copy(b.mq); return; }
+      q1.copy(b.par.mq).invert().multiply(b.mq);
+      if (b.lim) { e1.setFromQuaternion(q1, 'XYZ'); var ex = e1.x - clamp(e1.x, b.lim[0], b.lim[1]); if (Math.abs(ex) > 0.05 && bd) { v1.set(1, 0, 0).applyQuaternion(b.par.mq).applyQuaternion(R.quaternion).multiplyScalar(clamp(ex, -1, 1) * 5); bd.angularVelocity.x -= v1.x; bd.angularVelocity.y -= v1.y; bd.angularVelocity.z -= v1.z; } e1.x = clamp(e1.x, b.lim[0], b.lim[1]); e1.y = clamp(e1.y, -0.35, 0.35); e1.z = clamp(e1.z, -0.3, 0.3); q1.setFromEuler(e1); } // genoux et coudes ne plient que dans le bon sens
+      b.g.quaternion.copy(q1); b.mq.multiplyQuaternions(b.par.mq, q1);
     });
   };
-  Humanoid.prototype.dollPos = function () { var b = this.doll.bodies[0]; return b.position; };
-  Humanoid.prototype.dollSpeed = function () { var v = this.doll.bodies[1].velocity; return Math.hypot(v.x, v.y, v.z); };
-  Humanoid.prototype.removeDoll = function () {
-    if (!this.doll) return; this.doll.cons.forEach(function (c) { VS.world.removeConstraint(c); }); this.doll.bodies.forEach(function (b) { VS.world.removeBody(b); }); this.doll = null; activeDolls--;
-  };
-  // relève le personnage à l'endroit où il est tombé ; renvoie la position au sol
-  Humanoid.prototype.standUp = function (yaw) {
+  Rig.prototype.dollPos = function () { return this.doll.bodies[0].position; };
+  Rig.prototype.dollSpeed = function () { var v = this.doll.bodies[Math.min(1, this.doll.bodies.length - 1)].velocity; return Math.hypot(v.x, v.y, v.z); };
+  Rig.prototype.removeDoll = function () { if (!this.doll) return; this.doll.cons.forEach(function (c) { VS.world.removeConstraint(c); }); this.doll.bodies.forEach(function (b) { VS.world.removeBody(b); }); this.doll = null; activeDolls--; };
+  Rig.prototype.standUp = function (yaw) {
     if (!this.doll) return null;
-    var pos = this.dollPos(), x = pos.x, z = pos.z, root = this.root;
-    this.removeDoll();
-    root.position.set(x, 0, z); root.rotation.set(0, yaw, 0); root.updateMatrixWorld(true);
-    this.parts.forEach(function (p) {
-      var parent = p.g.userData.parent; parent.updateMatrixWorld(true); parent.attach(p.g);
-      p.from = { pos: p.g.position.clone(), q: p.g.quaternion.clone() };
-    });
-    this.parts.forEach(function (p) { p.g.position.copy(p.g.userData.rest); p.g.quaternion.identity(); p.g.scale.set(1, 1, 1); });
-    this.blend = 1;
+    var p = this.dollPos(), x = p.x, z = p.z, R = this.root, q = R.quaternion.clone(); this.syncDoll(0.016); this.removeDoll();
+    R.position.set(x, 0, z); R.rotation.set(0, yaw, 0); q2.copy(R.quaternion).invert().multiply(q);
+    this.bones.forEach(function (b) { b.from.copy(b.g.quaternion); if (!b.par) b.from.premultiply(q2); b.r[0] = b.r[1] = b.r[2] = b.v[0] = b.v[1] = b.v[2] = 0; });
+    this.fromP = this.hip.g.position.clone(); this.op = [0, 0, 0]; this.ov = [0, 0, 0]; this.last = null; this.up = 1;
     return { x: x, z: z };
   };
-  Humanoid.prototype.setScale = function (s) { this.scale = s; this.root.scale.setScalar(s); };
-  Humanoid.prototype.dispose = function () {
-    var self = this;
-    if (this.doll) { this.parts.forEach(function (p) { VS.scene.remove(p.g); }); this.removeDoll(); }
-    VS.scene.remove(this.root);
+  Rig.prototype.dispose = function () {
+    this.removeDoll(); VS.scene.remove(this.root); if (this.mesh) { if (!this.mesh.geometry.shared) this.mesh.geometry.dispose(); this.mesh.skeleton.dispose(); this.mesh = null; }
+  };
+  Rig.prototype.hold = function () {};
+  VS.Rig = Rig;
+
+  // ---------- attitudes communes ----------
+  // bipèdes : humains, gobelins, trolls, démons... les réglages p font la personnalité de la démarche
+  VS.poseBiped = function (r, st, dt) {
+    var p = r.def.p, ph = r.ph * TAU, c = Math.cos(ph), s = Math.sin(ph), m = r.mv, run = r.run, t = r.t, hu = p.hunch || 0, sw = p.sway || 1, br = Math.sin(t * 1.7), H = r.held;
+    r.o[1] = -0.012 - (p.crouch || 0) - m * (0.03 + run * 0.05) - Math.cos(ph * 2) * (0.022 + run * 0.035) * m * (p.bounce || 1); r.o[0] = s * 0.045 * m * sw + Math.sin(t * 0.55) * 0.018 * (1 - m); r.o[2] = -hu * 0.08;
+    r.set('hips', 0.03 + run * 0.1 * m, -c * 0.17 * m, s * 0.075 * m * sw + Math.sin(t * 0.55) * 0.02 * (1 - m));
+    r.set('spine', hu * 0.5 + run * 0.09 * m + br * 0.012, c * 0.12 * m, -s * 0.07 * m * sw);
+    r.set('chest', hu * 0.5 + run * 0.08 * m + br * 0.02, c * 0.2 * m, -s * 0.06 * m * sw - Math.sin(t * 0.55) * 0.02);
+    r.set('neck', -hu * 0.35, 0, 0); r.set('head', -hu * (r.b.neck ? 0.45 : 0.8) - run * 0.12 * m + (st.sad ? 0.42 : 0) + Math.cos(ph * 2) * 0.05 * m, -c * 0.13 * m + Math.sin(t * 0.37 + Math.sin(t * 0.21) * 2) * 0.35 * (1 - m) * (st.combat ? 0.1 : 1), s * 0.05 * m * sw);
+    var amp = (0.35 + run * 0.65) * (p.arms || 1), ao = p.armOut || 0.1, fa = -(p.elbow || 0.22) - run * 0.85 * m;
+    r.set('armUL', c * amp * m + 0.04 - hu * 0.55, 0, ao + br * 0.015); r.set('armUR', -c * amp * m + 0.04 - hu * 0.55, 0, -ao - br * 0.015);
+    r.set('armLL', fa - Math.max(0, -c) * 0.35 * m, 0, 0); r.set('armLR', fa - Math.max(0, c) * 0.35 * m, 0, 0);
+    if (st.sad) { r.add('spine', 0.14); r.add('chest', 0.16); }
+    if (r.b.jaw) r.set('jaw', 0.06 + Math.max(0, br) * 0.08 + (st.combat ? 0.16 : 0));
+    if (st.sit) {
+      r.o[1] = -(r.hip.off.y - 0.33); r.o[2] = -0.1; r.legs.forEach(function (l) { l.off[2] = 0.36; }); var bite = Math.max(0, Math.sin(t * 2.2));
+      r.set('spine', 0.18); r.set('chest', 0.14 + bite * 0.08); r.set('armUL', -0.75, 0, 0.12); r.set('armLL', -0.9); r.set('armUR', -0.7 - bite * 0.55, 0, -0.1); r.set('armLR', -1 - bite * 1.15); r.add('head', bite * 0.18);
+    }
+    if (st.combat) {
+      var pul = Math.sin(t * 5.2) * 0.03; r.o[1] -= 0.07 + pul * 0.5; if (!st.sit) r.legs.forEach(function (l) { l.off[2] = (l.s === 'L' ? 0.17 : -0.17) * (1 - m); l.off[0] = (l.s === 'L' ? 0.05 : -0.05); });
+      r.add('spine', 0.08 + pul); r.add('chest', 0.06, H === 'arc' ? -0.5 : -0.16);
+      if (H === 'arc') { r.set('armUL', -1.4, 0, 0.3); r.set('armLL', -0.15); r.set('armUR', -1.0, 0, -0.5); r.set('armLR', -1.7); r.add('head', 0, 0.5); }
+      else if (H === 'lance') { r.set('armUR', 0.15, 0, -0.35); r.set('armLR', -1.35); }
+      else if (r.two) { r.set('armUR', -0.55, 0.1, -0.12); r.set('armLR', -1.35); }
+      else if (H) { r.set('armUR', -0.6 + pul, 0, -0.3); r.set('armLR', -1.35); r.set('armUL', -0.55, 0, 0.3); r.set('armLL', -1.4); }
+      else if (p.beast) { r.set('armUL', -0.45 + pul * 3, 0, 0.5); r.set('armUR', -0.45 - pul * 3, 0, -0.5); r.set('armLL', -1.0); r.set('armLR', -1.0); }
+      else { r.set('armUL', -0.95 + pul, 0, 0.12); r.set('armUR', -0.75 - pul, 0, -0.12); r.set('armLL', -1.9); r.set('armLR', -2.05); }
+    }
+    if (st.work && !r.atk) { r.set('armUR', -0.6, 0.1, -0.1); r.set('armLR', -1.1); r.set('armUL', -0.6, 0, 0.1); r.set('armLL', -1.1); r.add('spine', 0.15); }
+    if (st.chat && !st.combat && !st.sit) { var g1 = Math.sin(t * 2.7) * Math.sin(t * 0.8), g2 = Math.sin(t * 3.1 + 1) * Math.sin(t * 0.6 + 2); r.add('armUR', -0.35 - g1 * 0.4, 0, -0.1); r.add('armLR', -0.9 - g1 * 0.6); r.add('armUL', Math.min(0, -g2 * 0.6)); r.add('armLL', Math.min(0, -g2)); r.add('head', Math.sin(t * 4) * 0.07); }
+    if (st.carry) { r.set('armUL', -2.85, 0, 0.22); r.set('armUR', -2.85, 0, -0.22); r.set('armLL', -0.3); r.set('armLR', -0.3); r.add('chest', -0.1); r.o[1] -= 0.04; }
+    if (st.cheer) { var hop = Math.abs(Math.sin(t * 6)); r.o[1] += hop * 0.1; r.set('armUL', -2.75 + hop * 0.3, 0, 0.45); r.set('armUR', -2.75 - hop * 0.3, 0, -0.45); r.set('armLL', -0.4 - hop * 0.6); r.set('armLR', -0.4 - (1 - hop) * 0.6); r.add('head', -0.25); }
+    if (p.more) p.more(r, st, m, c, s, t);
+  };
+  // quadrupèdes : échine souple, trot puis galop
+  VS.poseQuad = function (r, st, dt) {
+    var p = r.def.p, ph = r.ph * TAU, s = Math.sin(ph), c = Math.cos(ph), m = r.mv, run = r.run, t = r.t, g = p.gallop ? smooth((r.sp - p.gallop) / 1.6) : 0, br = Math.sin(t * 1.9);
+    r.o[1] = -0.01 - (p.crouch || 0) - m * 0.02 + Math.sin(ph * (g > 0.5 ? 1 : 2)) * (0.015 + 0.045 * g) * m - (st.combat ? 0.05 : 0); r.o[0] = Math.sin(ph) * 0.02 * m;
+    r.set('hips', s * 0.16 * g * m, s * 0.07 * m * (1 - g), c * 0.05 * m * (1 - g)); r.set('spine', -s * 0.2 * g * m + br * 0.01, -s * 0.09 * m * (1 - g), 0); r.set('chest', -s * 0.16 * g * m, -s * 0.06 * m * (1 - g), -c * 0.05 * m);
+    r.set('neck', (st.combat ? 0.22 : 0) + run * 0.2 * m + c * 0.08 * m, 0, 0); r.set('head', (st.combat ? -0.18 : 0.05) - run * 0.15 * m - c * 0.06 * m + (p.graze && !m && Math.sin(t * 0.3) > 0 ? 0.5 : 0), Math.sin(t * 0.43 + Math.sin(t * 0.27) * 2) * 0.35 * (1 - m) * (st.combat ? 0.15 : 1), 0);
+    if (p.graze && !m && Math.sin(t * 0.3) > 0) r.add('neck', 0.95);
+    r.set('jaw', st.combat ? 0.22 + br * 0.06 : 0.03 + run * 0.12 * m);
+    for (var i = 1; i < 5; i++) r.set('tail' + i, (i === 1 ? (p.tailUp || 0) - run * 0.35 * m : 0.04) + c * 0.05 * m, Math.sin(t * (st.combat ? 5 : 1.8) - i * 0.7) * 0.2, 0);
+    ['L', 'R'].forEach(function (k, i) { r.set('ear' + k, st.combat ? -0.5 : Math.max(0, Math.sin(t * 1.1 + i * 2) - 0.8) * 2, 0, 0); });
   };
 
-  // ---------- quadrupèdes (loup, léopard, ours, gibier) ----------
-  function Beast(o) {
-    this.root = new T.Group(); this.body = new T.Group(); this.root.add(this.body); VS.scene.add(this.root); this.phase = Math.random() * 6; this.legs = []; this.atk = null; this.fall = null; this.scale = 1;
-    var c = o.c, dk = VS.shade(c, 0.65), b = this.body;
-    VS.box(b, 0.5, 0.48, 0.95, c, 0, 0.7, 0); VS.box(b, 0.54, 0.54, 0.4, c, 0, 0.74, 0.32);
-    var head = this.head = new T.Group(); head.position.set(0, 0.92, 0.62); b.add(head);
-    VS.box(head, 0.38, 0.34, 0.34, c, 0, 0, 0.04); VS.box(head, 0.2, 0.16, 0.26, dk, 0, -0.07, 0.3); VS.box(head, 0.09, 0.07, 0.05, 0x14100e, 0, -0.02, 0.44);
-    [-0.13, 0.13].forEach(function (x) { VS.box(head, 0.1, o.ears || 0.18, 0.06, dk, x, 0.24, -0.02); if (o.eye) VS.box(head, 0.06, 0.045, 0.02, VS.glowMat(o.eye), x * 0.75, 0.04, 0.22); });
-    if (o.tusk) [-0.09, 0.09].forEach(function (x) { VS.box(head, 0.04, 0.12, 0.04, 0xe9e2cf, x, -0.13, 0.4); });
-    var tail = this.tail = new T.Group(); tail.position.set(0, 0.85, -0.48); b.add(tail); VS.box(tail, 0.11, 0.11, o.tail || 0.6, dk, 0, 0, -(o.tail || 0.6) / 2);
-    var self = this;
-    [[-0.19, 0.34], [0.19, 0.34], [-0.19, -0.36], [0.19, -0.36]].forEach(function (q) { var l = new T.Group(); l.position.set(q[0], 0.55, q[1]); b.add(l); VS.box(l, 0.14, 0.55, 0.16, c, 0, -0.27, 0); VS.box(l, 0.16, 0.08, 0.22, dk, 0, -0.52, 0.04); self.legs.push(l); });
-    if (o.spots) for (var i = 0; i < 16; i++) VS.box(b, 0.07, 0.07, 0.07, 0x3a2a18, (i % 2 ? 1 : -1) * 0.25, VS.rand(0.58, 0.9), VS.rand(-0.42, 0.42));
-    if (o.mane) VS.box(b, 0.3, 0.14, 0.8, dk, 0, 0.99, 0.05);
-  }
-  Beast.prototype.attack = function () { this.atk = { t: 0, dur: 0.5 }; };
-  Beast.prototype.animate = function (dt, st) {
-    if (this.fall) { var bd = this.fall.b; this.root.quaternion.set(bd.quaternion.x, bd.quaternion.y, bd.quaternion.z, bd.quaternion.w); tv.set(0, 0.65 * this.scale, 0).applyQuaternion(this.root.quaternion); this.root.position.set(bd.position.x - tv.x, bd.position.y - tv.y, bd.position.z - tv.z); return; }
-    var sp = st.speed || 0; this.phase += dt * (sp > 0.1 ? 4 + sp * 1.6 : 1.5);
-    var s = Math.sin(this.phase), moving = sp > 0.1, amp = moving ? 0.35 + Math.min(0.55, sp / 9) : 0;
-    this.legs[0].rotation.x = s * amp; this.legs[1].rotation.x = Math.sin(this.phase + 0.8) * amp; this.legs[2].rotation.x = -Math.sin(this.phase + 0.4) * amp; this.legs[3].rotation.x = -Math.sin(this.phase + 1.2) * amp;
-    this.body.position.y = moving ? Math.abs(Math.cos(this.phase)) * 0.09 : 0; this.body.rotation.x = moving ? Math.sin(this.phase * 2) * 0.05 : 0;
-    this.tail.rotation.x = 0.35 + s * 0.15; this.tail.rotation.y = Math.sin(this.phase * 0.7) * 0.3; this.head.rotation.x = 0; this.body.position.z = 0;
-    if (this.atk) { this.atk.t += dt; var u = this.atk.t / this.atk.dur; this.head.rotation.x = u < 0.45 ? -0.5 * u / 0.45 : 0.5; this.body.position.z = u > 0.45 ? Math.sin((u - 0.45) / 0.55 * Math.PI) * 0.45 : 0; if (u >= 1) this.atk = null; }
-  };
-  Beast.prototype.ragdoll = function (vx, vy, vz) {
-    if (this.fall) { this.fall.b.wakeUp(); this.fall.b.velocity.x += vx * 0.5; this.fall.b.velocity.z += vz * 0.5; return true; }
-    if (activeDolls >= MAX_DOLLS || VS.silent) return false; activeDolls++;
-    var s = this.scale, b = new C.Body({ mass: 10, linearDamping: 0.15, angularDamping: 0.4 });
-    b.addShape(new C.Box(new C.Vec3(0.3 * s, 0.35 * s, 0.65 * s))); b.position.set(this.root.position.x, this.root.position.y + 0.65 * s, this.root.position.z);
-    b.quaternion.setFromEuler(0, this.root.rotation.y, 0); b.velocity.set(vx, vy, vz); b.angularVelocity.set(VS.rand(-5, 5), VS.rand(-3, 3), VS.rand(-6, 6)); b.collisionFilterGroup = 2; b.collisionFilterMask = 1;
-    VS.world.addBody(b); this.fall = { b: b }; return true;
-  };
-  Beast.prototype.dollPos = function () { return this.fall.b.position; };
-  Beast.prototype.dollSpeed = function () { return this.fall.b.velocity.length(); };
-  Beast.prototype.removeDoll = function () { if (this.fall) { VS.world.removeBody(this.fall.b); this.fall = null; activeDolls--; } };
-  Beast.prototype.standUp = function (yaw) { if (!this.fall) return null; var p = this.fall.b.position, x = p.x, z = p.z; this.removeDoll(); this.root.position.set(x, 0, z); this.root.rotation.set(0, yaw, 0); this.root.quaternion.setFromEuler(this.root.rotation); return { x: x, z: z }; };
-  Beast.prototype.setScale = Humanoid.prototype.setScale;
-  Beast.prototype.dispose = function () { this.removeDoll(); VS.scene.remove(this.root); };
-  Beast.prototype.hold = function () {};
-
-  // ---------- chauve-souris géante : grandes ailes membraneuses rouges, corps noir, yeux ambrés ----------
-  function Bat() {
-    this.root = new T.Group(); this.body = new T.Group(); this.root.add(this.body); VS.scene.add(this.root); this.phase = Math.random() * 6; this.atk = null; this.fall = null; this.scale = 1;
-    var fur = 0x1d1512, b = this.body;
-    VS.box(b, 0.55, 0.85, 0.45, fur, 0, 0, 0); VS.box(b, 0.62, 0.35, 0.5, 0x2a1d17, 0, 0.27, 0.02);
-    var head = new T.Group(); head.position.set(0, 0.66, 0.1); b.add(head);
-    VS.box(head, 0.4, 0.36, 0.36, fur, 0, 0, 0); VS.box(head, 0.2, 0.15, 0.16, 0x3a241c, 0, -0.08, 0.23);
-    [-1, 1].forEach(function (s) {
-      var ear = new T.Mesh(new T.ConeGeometry(0.13, 0.48, 4), VS.mat(fur)); ear.position.set(s * 0.17, 0.34, -0.02); ear.rotation.z = -s * 0.28; head.add(ear);
-      VS.box(head, 0.08, 0.05, 0.03, VS.glowMat(0xffb92e), s * 0.1, 0.05, 0.19);
-      VS.box(head, 0.035, 0.1, 0.035, 0xe9e2cf, s * 0.06, -0.19, 0.29);
-      VS.box(b, 0.1, 0.45, 0.1, fur, s * 0.16, -0.6, 0); VS.box(b, 0.16, 0.06, 0.2, 0x0e0a08, s * 0.16, -0.85, 0.06);
-    });
-    this.wings = [-1, 1].map(function (s) {
-      var w = new T.Group(); w.position.set(s * 0.25, 0.3, -0.05); b.add(w);
-      var tip = new T.Group(); tip.position.set(s * 1.25, 0.35, 0);
-      function membrane(parent, pts, color) {
-        var v = []; for (var i = 1; i < pts.length - 1; i++) [pts[0], pts[i], pts[i + 1]].forEach(function (p) { v.push(p[0] * s, p[1], 0); });
-        var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
-        var m = new T.Mesh(g, new T.MeshLambertMaterial({ color: color, emissive: 0x2a0804, side: T.DoubleSide, transparent: true, opacity: 0.94 })); m.castShadow = true; parent.add(m);
-      }
-      function bone(parent, x1, y1, x2, y2, th) { var dx = (x2 - x1) * s, dy = y2 - y1; var m = VS.box(parent, Math.hypot(dx, dy), th, th, 0x140c0a, (x1 + x2) / 2 * s, (y1 + y2) / 2, 0.02); m.rotation.z = Math.atan2(dy, dx); }
-      membrane(w, [[0, 0], [1.25, 0.35], [1.2, -0.55], [0.85, -0.35], [0.55, -0.85], [0.3, -0.55], [0, -0.7]], 0x8d2a18);
-      w.add(tip);
-      membrane(tip, [[0, 0], [1.5, 0.1], [1.05, -0.3], [1.0, -0.95], [0.6, -0.6], [0.2, -1.15], [-0.05, -0.9]], 0x7c2314);
-      bone(w, 0, 0, 1.25, 0.35, 0.11); bone(tip, 0, 0, 1.5, 0.1, 0.07); bone(tip, 0, 0, 1.0, -0.95, 0.045); bone(tip, 0, 0, 0.2, -1.15, 0.045);
-      VS.box(tip, 0.07, 0.2, 0.07, 0x0e0a08, 0, 0.12, 0.02);
-      return { w: w, tip: tip, s: s };
-    });
-  }
-  Bat.prototype.attack = function () { this.atk = { t: 0, dur: 0.7 }; };
-  Bat.prototype.animate = function (dt, st) {
-    if (this.fall) { var bd = this.fall.b; this.root.position.set(bd.position.x, bd.position.y, bd.position.z); this.root.quaternion.set(bd.quaternion.x, bd.quaternion.y, bd.quaternion.z, bd.quaternion.w); this.wings.forEach(function (w) { w.w.rotation.z = w.s * -0.3; w.tip.rotation.z = w.s * -0.9; }); return; }
-    this.phase += dt * (this.atk ? 11 : 6.5);
-    var f = Math.sin(this.phase), f2 = Math.sin(this.phase - 0.9);
-    this.wings.forEach(function (w) { w.w.rotation.z = w.s * f * 0.6; w.tip.rotation.z = w.s * f2 * 0.55; w.w.rotation.y = w.s * -0.15; });
-    this.body.position.y = -f * 0.16; this.body.rotation.x = 0.35 + Math.min(0.5, (st.speed || 0) * 0.06) + (this.atk ? 0.4 * Math.sin(this.atk.t / this.atk.dur * Math.PI) : 0);
-    if (this.atk) { this.atk.t += dt; if (this.atk.t >= this.atk.dur) this.atk = null; }
-  };
-  Bat.prototype.ragdoll = function (vx, vy, vz) {
-    if (this.fall) return true; if (VS.silent) return false; activeDolls++;
-    var b = new C.Body({ mass: 8, linearDamping: 0.3, angularDamping: 0.5 }); b.addShape(new C.Box(new C.Vec3(0.4 * this.scale, 0.3 * this.scale, 0.6 * this.scale)));
-    b.position.set(this.root.position.x, this.root.position.y, this.root.position.z); b.quaternion.setFromEuler(0, this.root.rotation.y, 0); b.velocity.set(vx * 0.6, vy, vz * 0.6); b.angularVelocity.set(VS.rand(-4, 4), VS.rand(-2, 2), VS.rand(-4, 4)); b.collisionFilterGroup = 2; b.collisionFilterMask = 1;
-    VS.world.addBody(b); this.fall = { b: b }; return true;
-  };
-  Bat.prototype.dollPos = Beast.prototype.dollPos; Bat.prototype.dollSpeed = Beast.prototype.dollSpeed; Bat.prototype.removeDoll = Beast.prototype.removeDoll;
-  Bat.prototype.standUp = Beast.prototype.standUp; Bat.prototype.setScale = Humanoid.prototype.setScale; Bat.prototype.dispose = Beast.prototype.dispose; Bat.prototype.hold = function () {};
-
-  VS.Humanoid = Humanoid; VS.Beast = Beast; VS.Bat = Bat;
-})();
-
-// ---------- barres de vie et réactions aux coups ----------
-(function () {
-  'use strict';
-  var VS = window.VS, T = THREE;
+  // ---------- barres de vie, chiffres ----------
   function sprite(color, order) { var s = new T.Sprite(new T.SpriteMaterial({ color: color, depthTest: false, depthWrite: false, transparent: true, fog: false })); s.renderOrder = order; return s; }
   function HealthBar(width, color) {
     this.w = width; this.bg = sprite(0x110d0c, 20); this.lag = sprite(0xf0d8a0, 21); this.fg = sprite(color, 22); this.shown = 1;
@@ -362,39 +358,4 @@
     s.position.set(x + VS.rand(-0.3, 0.3), y, z); s.scale.set(1.3, 0.65, 1);
     VS.effect(s, 0.8, function (f, dt) { f.m.position.y += dt * 1.6; f.m.material.opacity = Math.min(1, f.life * 3); });
   };
-
-  var white = new T.MeshLambertMaterial({ color: 0xffffff, emissive: 0xb04a32 });
-  var flashing = [];
-  function flash(rig) {
-    var list = rig.parts ? rig.parts.map(function (p) { return p.g; }) : [rig.root];
-    list.forEach(function (g) { g.traverse(function (o) { if (o.isMesh && !o.userData.mat && !o.material.isMeshBasicMaterial) { o.userData.mat = o.material; o.material = white; flashing.push({ o: o, t: 0.11 }); } }); });
-  }
-  VS.stepFlash = function (dt) {
-    for (var i = flashing.length - 1; i >= 0; i--) { var f = flashing[i]; f.t -= dt; if (f.t <= 0) { if (f.o.userData.mat) { f.o.material = f.o.userData.mat; delete f.o.userData.mat; } flashing.splice(i, 1); } }
-  };
-
-  // dx,dz = direction du coup dans le monde ; power de 0.3 (piqûre) à 1.5 (massue)
-  function react(dx, dz, power) {
-    if (VS.silent) return;
-    flash(this);
-    var yaw = this.root.rotation.y, fwd = dx * Math.sin(yaw) + dz * Math.cos(yaw), side = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-    this.recoil = { t: 0.28, x: fwd * 0.3 * power, z: -side * 0.3 * power };
-    if (this.j) {
-      this.j.torso.rotation.x += fwd * 0.55 * power; this.j.torso.rotation.z -= side * 0.45 * power;
-      this.j.head.rotation.x += fwd * 0.8 * power; this.j.head.rotation.z -= side * 0.6 * power;
-      this.j.armUL.rotation.z += 0.7 * power; this.j.armUR.rotation.z -= 0.7 * power;
-    }
-    if (this.atk && power > 0.8) this.atk = null; // un gros coup interrompt l'attaque
-  }
-  [VS.Humanoid, VS.Beast, VS.Bat].forEach(function (K) {
-    K.prototype.react = react;
-    var animate = K.prototype.animate;
-    K.prototype.animate = function (dt, st) {
-      animate.call(this, dt, st);
-      if (this.doll || this.fall) return;
-      var r = this.recoil, u = 0;
-      if (r) { r.t -= dt; if (r.t <= 0) this.recoil = null; else u = Math.sin(r.t / 0.28 * Math.PI); }
-      this.root.rotation.order = 'YXZ'; this.root.rotation.x = r ? r.x * u : 0; this.root.rotation.z = r ? r.z * u : 0;
-    };
-  });
 })();

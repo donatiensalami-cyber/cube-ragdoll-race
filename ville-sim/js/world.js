@@ -271,7 +271,7 @@
     block({ s: [12, 5, 3], p: [56.5, 2.5, 77.5], c: 0x5b5248, t: 'brick' }); block({ s: [9, 2, 2.4], p: [56.5, 5.8, 77.8], c: 0x52493f }); block({ s: [3, 3, 0.3], p: [56.5, 1.5, 75.9], c: 0x0d0b0c });
     [-1.7, 1.7].forEach(function (u) { block({ s: [0.4, 3.4, 0.4], p: [56.5 + u, 1.7, 75.7], c: 0x6b4a2a, t: 'plank' }); }); block({ s: [4, 0.4, 0.5], p: [56.5, 3.5, 75.7], c: 0x6b4a2a, t: 'plank' });
     // gibier
-    for (i = 0; i < 7; i++) { var an = new VS.Beast({ c: pick([0x8a6540, 0x9a7650, 0x74553a]), ears: 0.2, tail: 0.18 }); an.setScale(0.85); var a = { rig: an, x: rand(Z.hunt.x0 + 2, Z.hunt.x1 - 2), z: rand(Z.hunt.z0 + 2, Z.hunt.z1 - 2), yaw: rand(0, TAU), hp: 2, dead: false, back: 0, tx: 0, tz: 0, wait: 0 }; an.root.position.set(a.x, 0, a.z); W.animals.push(a); }
+    for (i = 0; i < 7; i++) { var an = VS.makeCreature(pick(['cerf', 'biche', 'biche', 'sanglier'])); an.setScale(1.05); var a = { rig: an, x: rand(Z.hunt.x0 + 2, Z.hunt.x1 - 2), z: rand(Z.hunt.z0 + 2, Z.hunt.z1 - 2), yaw: rand(0, TAU), hp: 2, dead: false, back: 0, tx: 0, tz: 0, wait: 0 }; an.root.position.set(a.x, 0, a.z); W.animals.push(a); }
     // décor : bosquets en bordure du monde
     for (i = 0; i < 110; i++) { var x = rand(BOUNDS.x0 + 3, 72), zz = rand(BOUNDS.z0 + 3, BOUNDS.z1 - 3); if (x > -66 && x < 70 && zz > -80 && zz < 82) continue; var s = rand(0.8, 1.6), c = pick([0x3d5630, 0x4a6234, 0x344c2e]); block({ s: [0.45 * s, 1.8 * s, 0.45 * s], p: [x, 0.9 * s, zz], c: 0x54402c, t: 'plank' }); block({ s: [2.1 * s, 1.3 * s, 2.1 * s], p: [x, 2.2 * s, zz], c: c }); block({ s: [1.3 * s, 1.1 * s, 1.3 * s], p: [x, 3.3 * s, zz], c: VS.shade(c, 1.15) }); }
   })();
