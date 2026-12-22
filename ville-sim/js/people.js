@@ -3,7 +3,7 @@
   'use strict';
   var VS = window.VS, W = VS.W, TAU = Math.PI * 2;
   var rand = VS.rand, pick = VS.pick, clamp = VS.clamp, dist = VS.dist;
-  var S = VS.S = { t: 0, people: [], kids: [], mobs: [], allies: [], shots: [], aff: {}, nextId: 1 };
+  var S = VS.S = { t: 0, people: [], kids: [], mobs: [], allies: [], units: [], shots: [], aff: {}, nextId: 1 };
 
   // ---------- acteurs (habitants et monstres) ----------
   VS.move = function (a, tx, tz, speed, dt, stopAt) {
@@ -103,7 +103,7 @@
     if (p.money >= 25 || p.xp >= 8) t = Math.max(t, 1);
     if ((p.money >= 70 || r >= 2) && VS.city.firstBuilding) t = Math.max(t, 2);
     if (p.money >= 170 || r >= 3) t = Math.max(t, 3);
-    if (r >= 4 || VS.city.mayor === p) t = 4;
+    if (r >= 4 || VS.city.mayor === p && VS.city.elected) t = 4;
     p.tier = t;
     var sig = [t, p.job, p.armor, p.corrSt > 1 ? p.corrSt : 0].join();
     if (sig !== p.sig) { p.sig = sig; p.rig.dress(looks(p)); }
@@ -142,7 +142,7 @@
   VS.endForm = function (p) { if (!p.form) return; p.form.dispose(); p.form = null; p.rig.root.visible = true; };
 
   VS.hurtPerson = function (p, dmg, fx, fz, force, by) {
-    if (p.isMob) return VS.hurtAlly(p, dmg, fx, fz, force, by);
+    if (p.clan) return VS.hurtUnit(p, dmg, fx, fz, force, by); if (p.isMob) return VS.hurtAlly(p, dmg, fx, fz, force, by);
     if (p.dead || p.away || S.t < p.safeUntil) return; if (by && by.isMob) dmg *= VS.menace(by, p);
     if (by && by.isMob && VS.dodges(p, by)) return;
     var red = (p.armor === 2 ? 0.55 : p.armor === 1 ? 0.7 : 1) * (p.form ? 0.6 : 1) * (1 - VS.rank(p) * 0.04) * VS.city.wallK() * (by && by.isMob ? VS.guarded(p, by, fx, fz) : 1);
@@ -190,6 +190,8 @@
       land(p, m, w.dmg * (p.form ? 1 : VS.weaponHit(p, m, w)), w.force);
     } };
   }
+  // contre un membre d'un autre royaume, on se bat sans ce que l'on sait des bêtes
+  VS.fight = function (p, m, dt) { if (m.clan || !m.D) VS.duel(p, m, dt, p.anim); else fight(p, m, dt); };
   function cast(p, m, P) {
     if (p.down > 0 || p.dead || m.dead || m.gone) return;
     var k = p.power;
@@ -199,7 +201,7 @@
     else if (k === 'terre') { VS.sfx('crumble', p); VS.ring(p.x, p.z, P.reach + 1, 0x9a7a4a); VS.puff(p.x, 0.3, p.z, 0x8a6a42, 22, 4, 0.3); S.mobs.forEach(function (o) { if (!o.flying && dist(o, p) < P.reach + 0.6) land(p, o, P.dmg, 1.3); }); }
     VS.xp(p, 0.3);
   }
-  VS.nearestMob = function (a, range, filter) { var best = null, bd = range; S.mobs.forEach(function (m) { if (m.dead || m.gone || (filter && !filter(m))) return; var d = dist(a, m); if (m.mode === 'cite' && d > 13) return; if (d < bd) { bd = d; best = m; } }); return best; };
+  VS.nearestMob = function (a, range, filter) { var best = null, bd = range; S.mobs.forEach(function (m) { if (m.dead || m.gone || (filter && !filter(m))) return; var d = dist(a, m); if (m.mode === 'cite' && d > 13) return; if (d < bd) { bd = d; best = m; } }); if (!filter && VS.realms && VS.realms.hot2()) S.units.forEach(function (u) { if (u.dead || u.ko || u.lost) return; var d = dist(a, u); if (d < bd && d < (u.order && u.order.k === 'guerre' ? 40 : u.foe === a ? 10 : 4) && VS.hostile(a, u)) { bd = d; best = u; } }); return best; };
 
   // ---------- tâches ----------
   function door(o, side, off) { var w = o.w / 2 + off, d = o.d / 2 + off; return side === 'w' ? { x: o.x - w, z: o.z } : side === 'e' ? { x: o.x + w, z: o.z } : side === 'n' ? { x: o.x, z: o.z - d } : { x: o.x, z: o.z + d }; }
@@ -351,17 +353,19 @@
         if (C.wave && VS.holdLine(p, dt, st)) break;
         if (C.wave && p.thought !== 'défend la ville') p.thought = 'défend la ville';
         if (C.wave && dist(m, W.FIRE) > 52 && dist(p, m) > 16) { VS.move(p, clamp(m.x, -32, 32) + (p.id % 5 - 2), clamp(m.z, -20, 20) + (p.id % 3 - 1) * 2, 3.4, dt, 1.5); break; }
-        fight(p, m, dt);
+        VS.fight(p, m, dt);
         break;
       }
       case 'raid': {
         var R2 = C.raid; if (!R2) { p.task = null; break; }
         var mm = p.foe && !p.foe.dead && !p.foe.gone && dist(p, p.foe) < 18 ? p.foe : VS.nearestMob(p, 16);
         st.combat = !!mm; p.rig.hold(p.weapon);
-        if (mm) fight(p, mm, dt); else VS.move(p, R2.camp.x - 3 + (p.id % 4) * 1.6, R2.camp.z + (p.id % 3) * 1.5, R2.home ? 3 : 3.5, dt, 1.5);
+        if (mm) VS.fight(p, mm, dt); else VS.move(p, R2.camp.x - 3 + (p.id % 4) * 1.6, R2.camp.z + (p.id % 3) * 1.5, R2.home ? 3 : 3.5, dt, 1.5);
         break;
       }
       case 'doute': case 'preche': case 'sabotage': case 'indice': case 'interroge': case 'traque': case 'fuite': case 'mutation': VS.stepCorrTask(p, T, dt, st, spd); break;
+      case 'guerre': case 'ambassade': case 'recoit': VS.stepOrder(p, T, dt, st, spd); break;
+      case 'prie': VS.stepPrayer(p, T, dt, st, spd); break;
       case 'scene': VS.stepScene(p, T, dt, st, spd); break;
       case 'extinguish': { var fr0 = T.fire; if (!fr0 || fr0.out) { p.task = null; break; } if (VS.move(p, fr0.x + T.ox, fr0.z + T.oz, 4.2, dt, 0.8)) { VS.face(p, fr0.x, fr0.z, dt); st.work = true; if (p.cd <= 0) { p.cd = 1; p.rig.attack('cast', 0.8, 0.35); p.pending = { t: 0.35, f: function () { fr0.hp -= 1; VS.puff((p.x + fr0.x) / 2, 1.6, (p.z + fr0.z) / 2, 0x9fd0e8, 7, 2, 0.12); VS.sfx('ice', p); } }; } } break; }
       case 'return': if (VS.move(p, T.x, T.z, 3.4, dt, 2) || T.tm > 60) p.task = null; break;
@@ -372,7 +376,7 @@
         break;
       }
     }
-    if (p.task && p.task.tm > 160 && ['defend', 'raid', 'rampage', 'shelter'].indexOf(p.task.k) < 0) p.task = null;
+    if (p.task && p.task.tm > 160 && ['defend', 'raid', 'rampage', 'shelter', 'guerre', 'ambassade'].indexOf(p.task.k) < 0) p.task = null;
   }
 
   VS.stepPerson = function (p, dt) {
@@ -392,11 +396,11 @@
         var k = p.task && p.task.k, m = VS.nearestMob(p, 10);
         var brave = p.weapon || p.power || has(p, 'courageux') || S.people.length <= 2 || !has(p, 'peureux') && p.hp > p.maxHp * 0.6;
         if (C.wave || C.alert) { if (k !== 'defend' && k !== 'shelter' && k !== 'mutation' && !(C.alert && k === 'raid')) { if (brave) VS.setTask(p, 'defend', 'défend la ville'); else VS.setTask(p, 'shelter', 'se met à l\'abri', { x: W.FIRE.x + rand(-5, 5), z: W.FIRE.z + rand(-2, 7) }); } }
-        else if (m && k !== 'defend' && k !== 'raid' && k !== 'flee' && k !== 'shelter' && k !== 'mutation' && !(k === 'scene' && VS.cine && VS.cine.on)) { if (p.carry) { VS.scene.remove(p.carry); p.carry = null; } if (brave) VS.setTask(p, 'defend', 'repousse un monstre'); else VS.setTask(p, 'flee', 'fuit un monstre'); }
+        else if (m && k !== 'defend' && k !== 'raid' && k !== 'flee' && k !== 'shelter' && k !== 'mutation' && k !== 'guerre' && !(k === 'scene' && VS.cine && VS.cine.on)) { if (p.carry) { VS.scene.remove(p.carry); p.carry = null; } if (brave) VS.setTask(p, 'defend', 'repousse un monstre'); else VS.setTask(p, 'flee', 'fuit un monstre'); }
       }
       if (!p.task) VS.think(p);
       if (p.task) doTask(p, dt);
-      if (!p.task || (p.task.k !== 'defend' && p.task.k !== 'raid')) { if (p.form && !VS.nearestMob(p, 14)) VS.endForm(p); }
+      if (!p.task || (p.task.k !== 'defend' && p.task.k !== 'raid' && p.task.k !== 'guerre')) { if (p.form && !VS.nearestMob(p, 14)) VS.endForm(p); }
       W.pushOut(p, 0.4);
       var body = p.body(); body.root.position.set(p.x, 0, p.z); body.root.rotation.y = p.yaw;
       if (p.cheerT > 0) { p.cheerT -= dt; if (!p.spd && !(p.task && p.task.k === 'defend')) p.anim.cheer = true; }
@@ -446,9 +450,9 @@
   };
 
   // les corps se bousculent
-  VS.separate = function () { shove(); S.people.concat(S.mobs, S.kids, S.allies).forEach(function (a) { if (a.bump) { a.bump = false; if (!a.flying && !a.away) W.pushOut(a, a.radius || 0.4); } }); };
+  VS.separate = function () { shove(); S.people.concat(S.mobs, S.kids, S.allies, S.units).forEach(function (a) { if (a.bump) { a.bump = false; if (!a.flying && !a.away) W.pushOut(a, a.radius || 0.4); } }); };
   function shove() {
-    var all = S.people.filter(function (p) { return !p.dead && !p.away && !(p.down > 0); }).concat(S.mobs.filter(function (m) { return !m.dead && !(m.down > 0) && !m.flying; }), S.kids, S.allies);
+    var all = S.people.filter(function (p) { return !p.dead && !p.away && !(p.down > 0); }).concat(S.mobs.filter(function (m) { return !m.dead && !(m.down > 0) && !m.flying; }), S.kids, S.allies, S.units.filter(function (u) { return !u.dead && !(u.down > 0); }));
     for (var i = 0; i < all.length; i++) for (var j = i + 1; j < all.length; j++) {
       var a = all[i], b = all[j], dx = b.x - a.x, dz = b.z - a.z, r = (a.radius || 0.34) + (b.radius || 0.34);
       if (Math.abs(dx) > r || Math.abs(dz) > r) continue;

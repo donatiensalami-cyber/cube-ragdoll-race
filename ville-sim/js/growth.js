@@ -7,7 +7,7 @@
   add('grenier', 'Grenier', -57, 24, 8, 7, 'e', 2, 80, 55, 'réserves doublées, vivres en continu', 9);
   add('scierie', 'Scierie', 56, 24, 9, 7, 'w', 2, 95, 60, 'bois et pierre +35 %');
   add('enquete', 'Bureau d\'enquête', 34, 33, 8, 6, 'w', 3, 110, 65, 'trois enquêteurs, enquêtes plus courtes', 8);
-  add('chapelle', 'Chapelle', -57, -10, 7, 10, 'e', 3, 130, 75, 'la corruption recule, le deuil s\'apaise', 6);
+  add('chapelle', 'Temple du Regard', -57, -10, 7, 10, 'e', 3, 130, 75, 'la corruption recule, le deuil s\'apaise', 6);
   add('caserne', 'Caserne', 34, -31, 9, 7, 'w', 3, 150, 85, 'les défenseurs frappent 20 % plus fort', 8);
   add('bibliotheque', 'Bibliothèque', -34, 33, 8, 6, 'e', 3, 150, 80, 'expérience +50 %', 8);
   add('fonderie', 'Fonderie', 56, -6, 9, 8, 'w', 4, 210, 105, 'minerai doublé, forge moins chère', 6);

@@ -169,10 +169,11 @@
   C.fallen = function (p, by) {
     var w = C.wave, lone = C.alive().length <= 1;
     var deadly = !lone && Math.random() < (C.built.hopital === true ? 0.15 : 0.35) && !(w && w.deaths >= w.maxDeaths);
+    if (deadly && by && by.clan) { C.warDead = (C.warDead || []).filter(function (t) { return S.t - t < 240; }); if (C.warDead.length >= 2) deadly = false; else C.warDead.push(S.t); } // entre humains, on finit par reculer
     if (!deadly) { p.hp = 3; p.down = Math.max(p.down || 0, 3.5); p.hurtT = S.t; p.safeUntil = S.t + 12; VS.news(p.name + ' a de graves blessures', 'bad'); VS.knock(p, rand(-2, 2), 3, rand(-2, 2), 3.5); return; }
     if (w) w.deaths++;
     p.dead = true; p.hp = 0; VS.endForm(p); VS.knock(p, rand(-3, 3), 4, rand(-3, 3), 99); p.deadT = S.t; if (p.carry) { VS.scene.remove(p.carry); p.carry = null; }
-    C.vibe(-8, 'mort de ' + p.name); VS.sfx('bell'); VS.news(p.name + ' a succombé' + (by ? ' sous les coups ' + (by.nem ? 'de ' + by.nem.name : 'd\'' + VS.un(by.D)) : ''), 'bad');
+    C.vibe(-8, 'mort de ' + p.name); VS.sfx('bell'); VS.news(p.name + ' a succombé' + (by ? ' sous les coups ' + (by.clan ? 'de ' + by.name + ', ' + by.clan.d : by.nem ? 'de ' + by.nem.name : by.D ? 'd\'' + VS.un(by.D) : 'de ' + by.name) : ''), 'bad');
     S.people.forEach(function (q) {
       if (q === p || q.dead) return;
       var close = q.spouse === p || q.bff === p || VS.aff(q, p) > 0.45;
@@ -180,12 +181,12 @@
       if (dist(q, p) < 18 && by) q.seenKill = true;
     });
     // le meurtrier repart avec sa victoire : il devient un némésis connu des témoins
-    if (by && !by.dead && !by.boss && by.mode !== 'camp' && Math.random() < 0.75) {
+    if (by && !by.dead && !by.clan && by.isMob && !by.boss && by.mode !== 'camp' && Math.random() < 0.75) {
       var camp = W.CAMPS.filter(function (c) { return !c.dead; })[0];
       if (camp) { by.retreat = camp; by.hurtSomeone = true; by.seen = S.people.filter(function (q) { return !q.dead && (dist(q, p) < 18 || q.avenge === by); }); }
     }
     if (C.mayor === p) C.mayor = null;
-    VS.noteDanger(p.x, p.z, 2.5); VS.hordeFeast(p);
+    VS.noteDanger(p.x, p.z, 2.5); if (!by || !by.clan) VS.hordeFeast(p);
     C.deadQueue.push(p);
   };
   C.afterWave = function () { if (C.deadQueue.length) startFuneral(); };
@@ -244,7 +245,9 @@
       if (!p.bff) { var best = null, bv = 0.7; alive.forEach(function (q) { if (q !== p && q !== p.spouse && !q.bff && VS.aff(p, q) > bv) { bv = VS.aff(p, q); best = q; } }); if (best) { p.bff = best; best.bff = p; VS.news(p.name + ' et ' + best.name + ' scellent un pacte d\'amitié', 'good'); C.vibe(2, 'pacte d\'amitié'); } }
     });
     // maire
-    if (!C.mayor && alive.length >= 3 && C.built.mairie === true) { C.mayor = alive.slice().sort(function (a, b) { return b.xp + b.money * 0.1 - a.xp - a.money * 0.1; })[0]; VS.redress(C.mayor); VS.stage('maire', C.mayor); VS.news(C.mayor.name + ' remporte l\'élection à la mairie', 'good'); C.vibe(5, 'élection'); }
+    // d'abord un chef que l'on suit sans l'avoir choisi, puis, la mairie bâtie, un maire que l'on élit
+    if (!C.mayor && alive.length >= 2 && C.built.mairie !== true) { C.elected = false; C.mayor = alive.filter(function (p) { return !p.monster; }).sort(function (a, b) { function k(p) { return p.xp + (has(p, 'courageux') ? 3 : 0) + (has(p, 'sociable') ? 2 : 0) + (has(p, 'généreux') ? 1.5 : 0) - (has(p, 'peureux') ? 3 : 0) - (has(p, 'solitaire') ? 2 : 0) - (p.priest ? 5 : 0); } return k(b) - k(a); })[0] || null; if (C.mayor) { VS.news(C.mayor.name + ' prend les choses en main : le groupe a un chef', 'good'); if (!VS.silent) VS.card('Le groupe a un chef', C.mayor.name, 'On l\'écoute, sans avoir voté', C.mayor); } }
+    if ((!C.mayor || !C.elected) && alive.length >= 3 && C.built.mairie === true) { C.elected = true; C.mayor = alive.slice().sort(function (a, b) { return b.xp + b.money * 0.1 - a.xp - a.money * 0.1; })[0]; VS.redress(C.mayor); VS.stage('maire', C.mayor); VS.news(C.mayor.name + ' remporte l\'élection à la mairie', 'good'); C.vibe(5, 'élection'); }
   }
 
   var LAWS = [{ t: 'Travaux d\'intérêt commun', e: { work: 1.3 } }, { t: 'Corvée des récoltes', e: { yield: 1.15 } }, { t: 'Aide aux familles', e: { birth: 1.8 } }, { t: 'Impôt de guerre', e: { tax: 1.3 }, mood: -4 }, { t: 'Repas partagés', e: {}, mood: 6 }, { t: 'Accueil des voyageurs', e: { newcomers: 1.6 } }];

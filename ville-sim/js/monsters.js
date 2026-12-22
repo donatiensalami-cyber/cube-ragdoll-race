@@ -34,6 +34,7 @@
   VS.removeMob = function (m) { m.gone = true; m.rig.dispose(); m.bar.dispose(); if (m.tag) VS.scene.remove(m.tag); var i = S.mobs.indexOf(m); if (i >= 0) S.mobs.splice(i, 1); };
 
   VS.hurtMob = function (m, dmg, fx, fz, force, by) {
+    if (m.clan) return VS.hurtUnit(m, dmg, fx, fz, force, by); if (!m.D) return; // rentré en ville entre-temps
     if (m.dead || m.gone) return;
     if (m.born && m.D.wreck && !m.smash) { dmg *= 0.3; force *= 0.3; } // carapace de miasme : ne cède qu'après le premier bâtiment abattu
     VS.strike(m, dmg, fx, fz, force);
@@ -73,7 +74,7 @@
   }
 
   // ---------- comportement ----------
-  function targets(m) { return S.people.filter(function (p) { return !p.dead && !p.away; }).concat(S.allies.filter(function (a) { return !a.dead; })); }
+  function targets(m) { return S.people.filter(function (p) { return !p.dead && !p.away; }).concat(S.allies.filter(function (a) { return !a.dead; }), S.units.filter(function (u) { return !u.dead && !u.lost && !u.ko && VS.hostile(m, u); })); }
   function attack(m, t) {
     var D = m.D; m.cd = D.cd * rand(0.9, 1.3);
     var hit = D.boss ? 0.62 : D.fly ? 0.45 : D.mass > 1.5 ? 0.48 : 0.34; m.rig.attack(null, hit * 2, hit); if (Math.random() < 0.45) VS.effort(m, 'coup');
@@ -115,6 +116,7 @@
         else { VS.face(m, t.x, t.z, dt); if (m.cd <= 0) attack(m, t); }
       } else if (D.wreck && VS.stepWreck(m, dt)) {}
       else if (m.post) { if (VS.move(m, m.post.x, m.post.z, D.spd * 0.9, dt, 1.5)) VS.face(m, 0, m.z, dt); }
+      else if (m.mode === 'guerre') VS.stepWarMob(m, dt);
       else if (m.mode === 'cite') VS.stepCite(m, dt);
       else if (m.mode === 'wave') VS.move(m, W.FIRE.x, W.FIRE.z, D.spd * 0.8, dt, 3);
       else {

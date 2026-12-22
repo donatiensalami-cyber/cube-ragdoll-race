@@ -19,7 +19,7 @@
   var view = VS.view = { x: 1, z: 6, dist: 46, yaw: 0, pitch: 0.92, follow: null };
   var keys = {};
   addEventListener('keydown', function (e) {
-    keys[e.code] = true;
+    keys[e.code] = true; if (['Space', 'Escape'].indexOf(e.code) < 0) VS.regie.touch();
     if (VS.cine.on && (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); VS.cine.stop(); return; }
     if (e.code === 'Escape') select(null);
     if (e.code === 'Space') { e.preventDefault(); setSpeed(speed ? 0 : 1); }
@@ -41,7 +41,7 @@
   function find(id) { return pts.filter(function (p) { return p.id === id; })[0]; }
   ['contextmenu', 'gesturestart', 'touchmove'].forEach(function (n) { cv.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
   cv.addEventListener('pointerdown', function (e) {
-    VS.audioStart(); if (e.isPrimary) letGo(); if (find(e.pointerId)) return; VS.stopGlide();
+    VS.audioStart(); VS.regie.touch(); if (e.isPrimary) letGo(); if (find(e.pointerId)) return; VS.stopGlide();
     pts.push({ id: e.pointerId, x: e.clientX, y: e.clientY }); if (pts.length === 1) drag = { sx: e.clientX, sy: e.clientY, t: performance.now(), slack: e.pointerType === 'touch' ? 12 : 6, rot: e.button === 2, moved: false, turn: 0 }; else if (drag) { drag.moved = true; drag.turn = 0; }
     ref = hold(); try { cv.setPointerCapture(e.pointerId); } catch (err) { }
   });
@@ -64,12 +64,12 @@
   }
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture', up);
   addEventListener('blur', function () { letGo(); keys = {}; }); document.addEventListener('visibilitychange', function () { if (document.hidden) letGo(); });
-  cv.addEventListener('wheel', function (e) { e.preventDefault(); view.dist = VS.clamp(view.dist * Math.exp(e.deltaY * 0.001), 9, 120); }, { passive: false });
+  cv.addEventListener('wheel', function (e) { e.preventDefault(); VS.regie.touch(); view.dist = VS.clamp(view.dist * Math.exp(e.deltaY * 0.001), 9, 120); }, { passive: false });
   var v3 = new T.Vector3();
   function screenPos(x, y, z) { v3.set(x, y, z).project(VS.camera); return { x: (v3.x + 1) / 2 * innerWidth, y: (1 - v3.y) / 2 * innerHeight, front: v3.z < 1 }; }
   function click(mx, my) {
     var best = null, bd = 46;
-    C.alive().concat(S.allies, S.mobs).forEach(function (p) { if (p.dead) return; var a = screenPos(p.x, 1.1, p.z); if (!a.front) return; var d = Math.hypot(a.x - mx, a.y - my); if (d < bd) { bd = d; best = p; } });
+    C.alive().concat(S.allies, S.units, S.mobs).forEach(function (p) { if (p.dead) return; var a = screenPos(p.x, 1.1, p.z); if (!a.front) return; var d = Math.hypot(a.x - mx, a.y - my); if (d < bd) { bd = d; best = p; } });
     if (!best) { var h = VS.houseAt(mx, my); if (h) { view.follow = null; VS.stopGlide(); view.x = h.x; view.z = h.z; view.dist = Math.min(view.dist, 15); view.pitch = Math.max(view.pitch, 0.85); VS.openHouse(h); drawCard(); return; } }
     select(best);
   }
@@ -93,6 +93,7 @@
     if (keys.KeyQ) view.yaw += dt * 1.5; if (keys.KeyE) view.yaw -= dt * 1.5;
     if (f) { var u = Math.min(1, dt * 6); view.x += (f.x - view.x) * u; view.z += (f.z - view.z) * u; }
     if (!drag && (vel.x || vel.z)) { if (f) VS.stopGlide(); var v = Math.hypot(vel.x, vel.z), top = view.dist * 2.2, kv = v > top ? top / v : 1; vel.x *= kv; vel.z *= kv; view.x += vel.x * dt; view.z += vel.z * dt; var fr = Math.exp(-5.5 * dt); vel.x *= fr; vel.z *= fr; if (v < view.dist * 0.01) VS.stopGlide(); }
+    if (drag || mx || mz || keys.KeyQ || keys.KeyE) VS.regie.touch(); VS.regie.step(dt);
     view.x = VS.clamp(view.x, -75, 135); view.z = VS.clamp(view.z, -86, 84);
     var h = Math.cos(view.pitch) * view.dist, cam = VS.camera;
     cam.position.set(view.x + Math.sin(view.yaw) * h, Math.sin(view.pitch) * view.dist, view.z + Math.cos(view.yaw) * h);
@@ -120,11 +121,11 @@
   function setSpeed(v) { speed = VS.speed = v; Array.prototype.forEach.call(document.querySelectorAll('[data-speed]'), function (b) { b.classList.toggle('on', +b.dataset.speed === v); }); }
   VS.sim = function (dt) {
     S.t += dt;
-    C.step(dt); VS.stepWeather(dt); VS.stepEvents(dt); VS.stepStories(dt); VS.stepRank(dt); VS.stepWaves(dt); VS.stepRoam(dt); VS.stepRaid(dt); VS.stepTactics(dt); VS.stepMind(dt); VS.stepHorde(dt); VS.stepAllies(dt); VS.stepLegends(dt);
+    C.step(dt); VS.stepWeather(dt); VS.stepEvents(dt); VS.stepStories(dt); VS.stepRank(dt); VS.stepWaves(dt); VS.stepRoam(dt); VS.stepRaid(dt); VS.stepTactics(dt); VS.stepMind(dt); VS.stepHorde(dt); VS.stepAllies(dt); VS.stepLegends(dt); VS.stepFaith(dt); VS.stepRealms(dt);
     for (var i = S.people.length - 1; i >= 0; i--) { var p = S.people[i]; if (!p) continue; if (p.dead) { if (p.rig.doll) p.rig.animate(dt, {}); } else VS.stepPerson(p, dt); }
     for (var k = S.kids.length - 1; k >= 0; k--) VS.stepKid(S.kids[k], dt);
     for (var j = S.mobs.length - 1; j >= 0; j--) if (S.mobs[j]) VS.stepMob(S.mobs[j], dt);
-    VS.separate(); VS.stepShots(dt);
+    VS.stepUnits(dt); VS.separate(); VS.stepShots(dt);
     VS.world.step(1 / 60, dt, 3);
     W.stepNodes(dt);
     W.animals.forEach(function (a) {
@@ -143,8 +144,8 @@
   var tags = {};
   function overlay(dt) {
     var seen = {};
-    S.people.forEach(function (p) {
-      var fighting = p.task && (p.task.k === 'defend' || p.task.k === 'raid' || p.task.k === 'brawl');
+    S.people.concat(S.units.filter(function (u) { return !u.isMob; })).forEach(function (p) {
+      var fighting = p.clan ? p.anim && p.anim.combat : p.task && (p.task.k === 'defend' || p.task.k === 'raid' || p.task.k === 'brawl');
       var top = p.form ? 2.6 : p.down > 0 ? 1.2 : p.monster ? 2.8 : 2.2;
       p.bar.set(p.x, top + (p.carry ? 0.7 : 0), p.z, p.hp / p.maxHp, !p.dead && !p.away && (p.hp < p.maxHp - 0.5 || fighting || p === view.follow) && !VS.cine.on, dt);
       if (p.dead || p.away) return;
@@ -156,12 +157,12 @@
       el.style.transform = 'translate(-50%,-100%) translate(' + a.x.toFixed(1) + 'px,' + a.y.toFixed(1) + 'px)';
       var txt = esc(p.name) + (view.dist < 24 || p === view.follow ? '<small>' + esc(p.thought) + '</small>' : '');
       if (el._h !== txt) { el._h = txt; el.innerHTML = txt; }
-      el.classList.toggle('sel', p === view.follow);
+      el.classList.toggle('sel', p === view.follow); var cc = p.clan ? '#' + new T.Color(p.clan.col).lerp(new T.Color(0xffffff), 0.45).getHexString() : ''; if (el._c !== cc) { el._c = cc; el.style.color = cc; }
     });
     for (var id in tags) if (!seen[id]) { tags[id].remove(); delete tags[id]; }
-    S.mobs.concat(S.allies).forEach(function (m) {
+    S.mobs.concat(S.allies, S.units.filter(function (u) { return u.isMob; })).forEach(function (m) {
       var y = VS.headHeight(m) + 0.45;
-      m.bar.set(m.x, y, m.z, m.hp / m.maxHp, !m.dead && !VS.cine.on && (m.mode !== 'cite' && m.mode !== 'ville' || m.hp < m.maxHp * 0.98 || m === view.follow), dt);
+      m.bar.set(m.x, y, m.z, m.hp / m.maxHp, !m.dead && !VS.cine.on && (m.mode !== 'cite' && m.mode !== 'ville' && m.mode !== 'clan' || m.hp < m.maxHp * 0.98 || m === view.follow), dt);
       if (m.tag) { m.tag.position.set(m.x, y + 0.7, m.z); m.tag.visible = !m.dead && !VS.cine.on; }
     });
   }
@@ -173,7 +174,8 @@
     b.style.display = q && !cin && a.front && view.dist < 60 ? 'block' : 'none'; if (!q || cin) return;
     if (b._t !== q.txt) { b._t = q.txt; b.textContent = q.txt; } b.style.transform = 'translate(-50%,-100%) translate(' + a.x.toFixed(1) + 'px,' + (a.y - 26).toFixed(1) + 'px)';
   }
-  VS.cine.enabled = true; $('cinebtn').onclick = function () { VS.cine.enabled = !VS.cine.enabled; $('cinebtn').textContent = VS.cine.enabled ? 'Cinématiques' : 'Sans cinématiques'; $('cinebtn').classList.toggle('on', VS.cine.enabled); };
+  VS.cine.enabled = true; $('cinebtn').onclick = function () { VS.cine.enabled = !VS.cine.enabled; $('cinebtn').classList.toggle('on', VS.cine.enabled); };
+  $('autobtn').onclick = function () { VS.regie.on = !VS.regie.on; VS.regie.idle = 99; if (VS.regie.on) select(null); };
   $('bars').addEventListener('pointerdown', function () { VS.audioStart(); VS.cine.stop(); });
 
   // ---------- tableau de bord ----------
@@ -188,7 +190,8 @@
     var wd = VS.weather.def; h += '<div class="sky"><b>' + C.rankName() + '</b>, jour ' + C.day() + '<br>' + wd.n + (wd.info ? ' <small>' + wd.info + '</small>' : '') + (nr ? '<u><i style="width:' + Math.min(100, C.score() / nr[0] * 100) + '%"></i></u><small>Prochain rang : ' + nr[1] + '</small>' : '') + '</div>';
     h += '<div class="mood"><div class="row"><span>Moral : ' + C.moodName() + '</span><b>' + Math.round(C.mood) + '</b></div><i style="width:' + C.mood + '%;background:' + (C.mood >= 75 ? '#8fcf6a' : C.mood >= 50 ? '#d9c58a' : C.mood >= 25 ? '#d8903c' : '#c8462e') + '"></i><small>' + (C.whyT > S.t ? esc(C.why) : '&nbsp;') + '</small></div>';
     h += row('Caisse', Math.floor(C.gold) + ' pièces', 'gold') + row('Nourriture', Math.floor(C.food)) + row('Bois', Math.floor(C.wood)) + row('Pierre', Math.floor(C.stone)) + row('Minerai précieux', Math.floor(C.ore), 'ore');
-    h += '<hr>' + row('Habitants', al.length + ' / ' + C.capacity()) + row('Armés', armed + ' / ' + al.length) + row('Bâtiments', pubs + ' / ' + C.pubTotal) + row('Maisons', bricks + C.district.filter(function (d) { return d.done; }).length + ' / ' + (C.houses.length + 18)) + (ru ? row('En ruine', ru, 'bad') : '') + row('Maire', C.mayor ? esc(C.mayor.name) : 'aucun');
+    h += '<hr>' + row('Habitants', al.length + ' / ' + C.capacity()) + row('Armés', armed + ' / ' + al.length) + row('Bâtiments', pubs + ' / ' + C.pubTotal) + row('Maisons', bricks + C.district.filter(function (d) { return d.done; }).length + ' / ' + (C.houses.length + 18)) + (ru ? row('En ruine', ru, 'bad') : '') + row(C.elected ? 'Maire' : 'Chef', C.mayor ? esc(C.mayor.name) : 'aucun') + row('Foi en toi', C.foiT ? C.foiName() : 'aucune');
+    if (VS.realms.clans.length) h += '<hr>' + VS.realms.clans.map(function (c) { var s = VS.realms.stance(c, VS.realms.ville); return row(esc(c.n.replace(/^(la |le |les |l')/, '')), c.units.length + ', ' + s, s === 'guerre' || s === 'tension' ? 'bad' : s === 'alliance' ? 'good' : ''); }).join('');
     h += '<hr>' + row('Couples, amitiés', couples + ', ' + pacts) + row('Enfants', S.kids.length) + row('Loyauté', Math.round(loy * 100) + ' %');
     h += '<hr>' + row('Corruption', C.corrName(), C.corrLevel() > 1 ? 'bad' : '') + (C.inqName() === 'aucune' ? '' : row('Enquête', esc(C.inqName())));
     var hi = C.horde.info(), kn = C.alive().some(function (p) { return Object.keys(p.knows).length; }); h += '<hr>' + (C.horde.fallen ? row('La Horde', 'tombée', 'good') : row(esc(hi.n), hi.r, 'bad') + row('Terreur', Math.round(hi.t) + ' %') + (kn ? row('Tyran', esc(hi.ty || 'aucun')) + row('Leurs forces', hi.pop + ', ' + hi.b + ' ouvrages') : '')) + (S.allies.length ? row('Ralliés', S.allies.length) : '') + (C.wave && C.wave.tac ? row('Notre plan', VS.TACS[C.wave.tac].replace(/^(la |le |l')/, '')) : '') + (C.wave && C.wave.charge ? row('Le leur', VS.PLANS[C.wave.plan]) : '');
@@ -200,15 +203,21 @@
   function drawCard() {
     var p = view.follow, c = $('card');
     document.body.classList.toggle('carded', !!p); if (!p) { c.style.display = 'none'; return; }
-    c.style.display = 'block'; if (p.isMob) return mobCard(p, c);
+    c.style.display = 'block'; if (p.clan) return unitCard(p, c); if (p.isMob) return mobCard(p, c);
     var rel = C.alive().filter(function (q) { return q !== p; }).sort(function (a, b) { return Math.abs(VS.aff(p, b)) - Math.abs(VS.aff(p, a)); }).slice(0, 3).map(function (q) { var f = VS.aff(p, q); return esc(q.name) + ' : ' + (p.spouse === q ? 'en couple' : p.bff === q ? 'meilleur ami (pacte)' : f > 0.45 ? 'proche' : f > 0.15 ? 'ami' : f < -0.25 ? 'ennemi' : 'connaissance'); });
     var knows = Object.keys(p.knows).map(function (i) { return W.CAMPS[i].name; });
     var tale = C.stories.filter(function (s) { return s.a === p || s.b === p; }).map(function (s) { return s.arc.n + ' (avec ' + (s.a === p ? s.b : s.a).name + ', chapitre ' + (s.i + 1) + ')'; })[0];
     var foes = C.nemeses.filter(function (n) { return !n.dead && p.grudge[n.id]; }).map(function (n) { return n.name; });
-    c.innerHTML = '<button id="close" aria-label="Fermer">x</button><h2>' + esc(p.name) + '</h2><p class="sub">' + esc(VS.rankName(p)) + (C.mayor === p ? ', maire' : '') + (p.job ? ', ' + p.job : '') + '<br>' + p.traits.join(' et ') + '</p><p class="act">' + esc(p.down > 0 ? 'à terre' : p.thought) + '</p>' +
+    c.innerHTML = '<button id="close" aria-label="Fermer">x</button><h2>' + esc(p.name) + '</h2><p class="sub">' + esc(VS.rankName(p)) + (C.mayor === p ? C.elected ? ', maire' : ', chef du groupe' : p.priest ? ', voix du Regard' : '') + (p.job ? ', ' + p.job : '') + '<br>' + p.traits.join(' et ') + '</p><p class="act">' + esc(p.down > 0 ? 'à terre' : p.thought) + '</p>' +
       bar('Vie ' + Math.ceil(Math.max(0, p.hp)) + '/' + p.maxHp, p.hp / p.maxHp, '#74c255') + bar('Faim', p.hunger, '#d8903c') + bar('Besoin social', p.social, '#6f9fd0') + bar('Colère', p.anger, '#c8462e') + bar('Loyauté', p.loy, '#d9c58a') + (p.known ? bar('Corruption', p.corr / 100, '#9a62c8') : '') + (C.corrHint(p) ? '<p class="act">' + C.corrHint(p) + '</p>' : '') +
       '<p>Arme : ' + (p.weapon ? VS.WEAPONS[p.weapon].n + (p.off ? ' et ' + VS.OFF[p.off].n : '') + '<br><small>' + VS.WEAPONS[p.weapon].info + '</small>' : 'poings nus') + (p.armor ? ', armure' + (p.armor === 2 ? ' de cristal' : '') : '') + '<br>Pouvoir : ' + (p.power ? VS.POWERS[p.power].n : 'aucun') + '<br>Bourse : ' + Math.floor(p.money) + ' pièces · ' + p.kills + ' monstre(s) abattu(s)</p>' +
       (rel.length ? '<p>' + rel.join('<br>') + '</p>' : '') + (tale ? '<p class="act">Histoire en cours : ' + esc(tale) + '</p>' : '') + '<p>Camps connus : ' + (knows.length ? knows.join(', ') : 'aucun') + (foes.length ? '<br><em>Veut se venger de ' + foes.map(esc).join(', ') + '</em>' : '') + '</p>';
+    $('close').onclick = function () { select(null); };
+  }
+  function unitCard(u, c) {
+    var k = u.clan, R = VS.realms, N = { ville: 'La ville', horde: 'La Horde' };
+    c.innerHTML = '<button id="close" aria-label="Fermer">x</button><h2>' + esc(u.name) + '</h2><p class="sub">' + (k.chief === u ? 'Chef ' : 'Membre ') + esc(k.d) + '<br>' + (u.traits ? u.traits.join(' et ') : u.D.n) + '</p><p class="act">' + esc(u.down > 0 ? 'à terre' : u.thought) + '</p>' + bar('Vie ' + Math.ceil(Math.max(0, u.hp)) + '/' + Math.round(u.maxHp), u.hp / u.maxHp, u.isMob ? '#d8862c' : '#74c255') + bar('Réserves du royaume', k.stock / 160, '#d9c58a') +
+      '<p>' + esc(k.why) + '.</p><p>' + R.all().filter(function (r) { return r !== k; }).map(function (r) { return esc(N[r.id] || r.n.charAt(0).toUpperCase() + r.n.slice(1)) + ' : ' + R.stance(k, r); }).join('<br>') + '</p><p>Chef ' + R.temper(k).n + (u.weapon ? '<br>Arme : ' + VS.WEAPONS[u.weapon].n : '') + '</p>';
     $('close').onclick = function () { select(null); };
   }
   function mobCard(m, c) {
@@ -224,7 +233,7 @@
   }
   $('people').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var p = S.people.filter(function (q) { return q.id === +b.dataset.id; })[0]; if (p) select(p); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-speed]'), function (b) { b.onclick = function () { VS.audioStart(); setSpeed(+b.dataset.speed); }; });
-  $('sound').onclick = function () { VS.audioStart(); VS.muted = !VS.muted; $('sound').textContent = VS.muted ? 'Son coupé' : 'Son actif'; };
+  $('sound').onclick = function () { VS.audioStart(); VS.muted = !VS.muted; $('sound').classList.toggle('on', !VS.muted); };
   $('toggle').onclick = function () { document.body.classList.toggle('compact'); };
   if (innerWidth < 760) document.body.classList.add('compact');
 
@@ -243,7 +252,7 @@
     sky(); VS.weatherSky(real, VS.scene.background); VS.stepCards(real); if (!VS.cine.on) VS.stepChoice(real * (speed ? 1 : 0)); speech(total); VS.stepLamps();
     VS.stepFx(total); VS.stepFlash(total); VS.stepHomes(total); VS.stepVoices(total); VS.flushBlocks(total);
     overlay(total);
-    hudT -= real; if (hudT <= 0) { hudT = 0.3; drawHud(); if (view.follow) drawCard(); if (VS.journalDirty) drawJournal(); }
+    hudT -= real; if (hudT <= 0) { hudT = 0.3; $('autobtn').classList.toggle('on', VS.regie.on && !view.follow); document.body.classList.toggle('regie', VS.regie.active()); drawHud(); if (view.follow) drawCard(); if (VS.journalDirty) drawJournal(); }
     if (bannerT > 0) { bannerT -= real; if (bannerT <= 0) $('banner').classList.remove('on'); }
     VS.renderer.render(VS.scene, VS.camera);
   }

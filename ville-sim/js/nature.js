@@ -61,7 +61,7 @@
 
   // ---------- où semer ----------
   var ROADS = [[-51, -7.5, 51, -4.5], [-51, 10.5, 51, 13.5], [-28, -40, -25, 48], [25, -40, 28, 48], [-50, -39, 50, -36], [-2.5, -36, 2.5, 48], [-90, -1.5, -46, 11.5], [46, -1.5, 90, 11.5], [-76, 35, 76, 48]];
-  var KEEP = [[W.FIRE.x, W.FIRE.z, 21], [W.MONUMENT.x, W.MONUMENT.z, 7], [W.GRAVES.x + 4, W.GRAVES.z - 4, 12], [W.LANDMARK.x, W.LANDMARK.z, 10], [O.x, O.z, 40], [O.x, O.z + 42, 11], [O.x - 31, O.z, 11], [56.5, 83, 5]].concat(W.TOWERS.map(function (q) { return [q[0], q[1], 4]; }), W.WALLS ? [] : []);
+  var KEEP = [[W.FIRE.x, W.FIRE.z, 21], [-14, 32, 8.5], [W.MONUMENT.x, W.MONUMENT.z, 7], [W.GRAVES.x + 4, W.GRAVES.z - 4, 12], [W.LANDMARK.x, W.LANDMARK.z, 10], [O.x, O.z, 40], [O.x, O.z + 42, 11], [O.x - 31, O.z, 11], [56.5, 83, 5]].concat(W.SEATS.h.concat(W.SEATS.m).map(function (q) { return [q[0], q[1], 12]; }), W.TOWERS.map(function (q) { return [q[0], q[1], 4]; }), W.WALLS ? [] : []);
   function free(x, z, m) {
     if (x < B.x0 + 5 || x > B.x1 - 6 || z < B.z0 + 6 || z > B.z1 - 6 || W.h(x, z) > 0.25 || Math.abs(z - W.rz(x)) < 6.5 + m) return false; if ((Math.abs(x - 64) < 4 || Math.abs(x + 66) < 4) && z > -42 && z < 38) return false;
     var i; for (i = 0; i < ROADS.length; i++) { var q = ROADS[i]; if (x > q[0] - m - 1 && x < q[2] + m + 1 && z > q[1] - m - 1 && z < q[3] + m + 1) return false; } for (i = 0; i < KEEP.length; i++) if (Math.hypot(x - KEEP[i][0], z - KEEP[i][1]) < KEEP[i][2] + m) return false;

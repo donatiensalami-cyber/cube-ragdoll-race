@@ -40,7 +40,7 @@ body.carded #journal{display:none}
 #stage{position:fixed;left:50%;bottom:64px;z-index:7;transform:translate(-50%,24px);opacity:0;pointer-events:none;transition:opacity .35s,transform .5s cubic-bezier(.2,.9,.3,1);text-align:center;background:rgba(24,20,18,.9);border-radius:6px;padding:10px 26px 12px;min-width:240px;max-width:min(440px,90vw);--c:#d9c58a}
 #stage.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}#stage.red{--c:#e07a5e}#stage.rose{--c:#e8a0ae}#stage.blue{--c:#8fb8d8}#stage.violet{--c:#c3a0f0}#stage.grey{--c:#b8b4ac}
 #stage span,#ctitle span{display:block;color:var(--c);font-size:12px}#stage b{display:block;font:600 21px/1.25 Georgia,serif}#stage i,#ctitle i{display:block;height:1px;background:var(--c);margin:6px auto;width:0}#stage.on i{width:100%;transition:width 1s .25s}#stage small{opacity:.8;font-size:12px}#stage button{margin-left:10px;padding:1px 9px;font-size:12px}
-#choice{left:50%;top:92px;transform:translate(-50%,-12px);width:min(360px,92vw);padding:14px 18px;opacity:0;pointer-events:none;transition:.35s;z-index:9}#choice.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}#choice h3{margin:0 0 4px;font:600 18px Georgia,serif}#choice p{margin:0 0 10px}#choice div{display:flex;gap:8px}#choice button{flex:1;padding:8px}#choice button:first-child{background:#d9c58a;color:#1c1613}#choice button:disabled{opacity:.4;cursor:default}#choice small{display:block;opacity:.6;margin-top:8px;font-size:11px}#choice i{display:block;height:2px;background:#d9c58a;margin-top:6px}
+
 #bubble{position:absolute;left:0;top:0;display:none;z-index:4;pointer-events:none;background:#efe8da;color:#1c1613;border-radius:6px;padding:5px 10px;max-width:230px;font-size:12px;text-align:center}
 #bars{position:fixed;inset:0;z-index:20;pointer-events:none;--c:#d9c58a}#bars:before,#bars:after{content:"";position:absolute;left:0;right:0;height:11%;background:#0c0a09;transition:transform .45s}#bars:before{top:0;transform:translateY(-100%)}#bars:after{bottom:0;transform:translateY(100%)}#bars>small{position:absolute;right:18px;bottom:12px;opacity:0;font-size:11px;z-index:1}
 body.cine #bars{pointer-events:auto;cursor:pointer}body.cine #bars:before,body.cine #bars:after{transform:none}body.cine #bars>small{opacity:.5}body.cine .panel,body.cine #people,body.cine #help,body.cine #tags,body.cine #stage,body.cine #banner{opacity:0!important;pointer-events:none!important}
@@ -63,15 +63,14 @@ body.compact #card{width:220px}
 <div id="top" class="panel">
   <button id="toggle">Infos</button>
   <button data-speed="0">Pause</button><button data-speed="1">x1</button><button data-speed="3">x3</button><button data-speed="8">x8</button>
-  <button id="cinebtn" class="on">Cinématiques</button><button id="sound">Son actif</button>
+  <button id="autobtn" class="on" title="La caméra suit les événements">Auto</button><button id="cinebtn" class="on" title="Cinématiques">Ciné</button><button id="sound" class="on">Son</button>
 </div>
-<div id="help">Clic sur un habitant : le suivre. Glisser ou ZQSD : se déplacer. Molette : zoom. Clic droit ou A / E : tourner. Tab : habitant suivant. Espace : pause.</div>
+<div id="help">Tu regardes, sans pouvoir agir. Glisser ou zoomer : reprendre la caméra. Clic : suivre quelqu'un. Espace : pause.</div>
 <div id="journal" class="panel"></div>
 <div id="card" class="panel"></div>
 <div id="people"></div>
 <div id="banner"></div>
 <div id="stage"></div>
-<div id="choice" class="panel"></div>
 <div id="bubble"></div>
 <div id="bars"><div id="ctitle"></div><div id="csub"></div><small>Cliquer pour passer</small></div>
 <script src="vendor/three.min.js"></script>
@@ -99,6 +98,9 @@ body.compact #card{width:220px}
 <script src="js/corruption.js"></script>
 <script src="js/horde.js"></script>
 <script src="js/legendes.js"></script>
+<script src="js/royaumes.js"></script>
+<script src="js/religion.js"></script>
+<script src="js/regie.js"></script>
 <script src="js/voix_data.js"></script>
 <script src="js/voix.js"></script>
 <script src="js/main.js"></script>

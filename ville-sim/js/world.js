@@ -30,6 +30,7 @@
   shuffle(W.PLOTS); for (var dr = 0; dr < 3; dr++) { var rw = shuffle(W.DISTRICT.slice(dr * 6, dr * 6 + 6)); for (var dk = 0; dk < 6; dk++) W.DISTRICT[dr * 6 + dk] = rw[dk]; }
 
   // ---------- sol peint ----------
+  W.SEATS = { h: [[-36, 65], [22, 66]], m: [[112, 64], [86, 66]] }; // où d'autres royaumes pourront s'installer
   var BOUNDS = W.BOUNDS = { x0: -90, x1: 145, z0: -95, z1: 95 };
   var PX = 6, cv = document.createElement('canvas');
   cv.width = (BOUNDS.x1 - BOUNDS.x0) * PX; cv.height = (BOUNDS.z1 - BOUNDS.z0) * PX;
@@ -336,7 +337,7 @@
   // ---------- biome des monstres : arbres morts, ossements, camps de niveau croissant ----------
   (function biome() {
     for (var i = 0; i < 90; i++) {
-      var x = rand(76, BOUNDS.x1 - 3), z = rand(BOUNDS.z0 + 3, BOUNDS.z1 - 6), r = Math.random(); if (Math.hypot(x - 114, z + 24) < 36 && Math.random() < 0.85 || Math.abs(z - W.rz(x)) < 5) continue;
+      var x = rand(76, BOUNDS.x1 - 3), z = rand(BOUNDS.z0 + 3, BOUNDS.z1 - 6), r = Math.random(); if (Math.hypot(x - 114, z + 24) < 36 && Math.random() < 0.85 || Math.abs(z - W.rz(x)) < 5 || W.SEATS.m.some(function (q) { return Math.hypot(x - q[0], z - q[1]) < 12; })) continue;
       if (r < 0.5) { var h = rand(2, 4.5); block({ s: [0.4, h, 0.4], p: [x, h / 2, z], c: 0x241a1a, t: 'plank' }); block({ s: [1.4, 0.18, 0.18], p: [x + 0.5, h * 0.75, z], c: 0x241a1a, rz: 0.6 }); block({ s: [1.1, 0.16, 0.16], p: [x - 0.4, h * 0.6, z], c: 0x241a1a, rz: -0.7 }); }
       else if (r < 0.75) block({ s: [rand(0.6, 2), rand(0.5, 2.4), rand(0.6, 2)], p: [x, 0.5, z], c: 0x3f3338, ry: rand(0, 3), rz: rand(-0.3, 0.3) });
       else for (var k = 0; k < 3; k++) block({ s: [0.8, 0.12, 0.14], p: [x + rand(-0.8, 0.8), 0.08, z + rand(-0.8, 0.8)], c: 0xcfc6ae, ry: rand(0, 3) });

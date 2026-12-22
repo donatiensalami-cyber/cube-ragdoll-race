@@ -25,15 +25,17 @@
       g.rig.root.position.set(g.x, 0, g.z); g.rig.root.rotation.y = g.yaw; g.rig.animate(dt, Object.assign({ speed: g.spd }, arr ? g.st : null)); if (g.tag) g.tag.position.set(g.x, 2.7, g.z); }
   }
 
-  // ---------- choix proposés au joueur ----------
-  var ask = null;
-  function choice(o) { // {t, d, a:[texte, fn], b:[texte, fn], def}
-    if (VS.silent) { (Math.random() < 0.6 ? o.a : o.b)[1](); return; }
-    if (ask) decide(ask.def || 1); ask = o; o.left = 22; var el = $('choice'); el.innerHTML = '<h3></h3><p></p><div><button></button><button></button></div><small></small><i></i>'; el.querySelector('h3').textContent = o.t; el.querySelector('p').textContent = o.d; var b = el.querySelectorAll('button'); b[0].textContent = o.a[0]; b[1].textContent = o.b[0]; b[0].disabled = o.can && !o.can(); b[0].onclick = function () { decide(0); }; b[1].onclick = function () { decide(1); }; el.className = 'panel on'; VS.sfx('page');
+  // ---------- décisions : c'est le chef qui tranche, selon son tempérament ; celui qui regarde n'a pas voix au chapitre ----------
+  var ask = null, GOOD = { 'généreux': 0.3, 'doux': 0.25, 'sociable': 0.15, 'loyal': 0.1, 'cupide': -0.25, 'peureux': -0.2, 'colérique': -0.3, 'solitaire': -0.1 };
+  function will(o) { var m = C.mayor, k = 0.55; if (m) m.traits.forEach(function (t) { k += GOOD[t] || 0; }); if (o.hard) k = 1 - k; return !(o.can && !o.can()) && Math.random() < VS.clamp(k, 0.12, 0.92); }
+  function choice(o) { // {t, d, can, a:[texte, fn], b:[texte, fn], hard : le premier choix est le plus dur}
+    if (VS.silent) { (will(o) ? o.a : o.b)[1](); return; }
+    if (ask) decide(); ask = o; o.left = 4.5; VS.news(o.t.toLowerCase().replace(/ \?$/, '') + ' : ' + (C.mayor ? C.mayor.name + ' réfléchit' : 'la ville hésite'));
   }
   VS.choice = choice;
-  function decide(i) { var o = ask; if (!o) return; ask = null; $('choice').className = 'panel'; (i || (o.can && !o.can()) ? o.b : o.a)[1](); }
-  VS.stepChoice = function (dt) { if (!ask) return; ask.left -= dt; $('choice').querySelector('i').style.width = Math.max(0, ask.left / 22 * 100) + '%'; $('choice').querySelector('small').textContent = 'Sans réponse, ' + (C.mayor ? C.mayor.name : 'la ville') + ' tranchera dans ' + Math.ceil(ask.left) + ' s'; if (ask.left <= 0) decide(Math.random() < 0.5 ? 0 : 1); };
+  function decide() { var o = ask, m = C.mayor; if (!o) return; ask = null; var yes = will(o), r = yes ? o.a : o.b; r[1](); if (VS.silent) return; if (m && !m.dead) { m.anim && (m.chat = 3); VS.say(m, pick(yes !== !!o.hard ? VS.CHEFS.oui : VS.CHEFS.non), 3); } VS.card(o.t, r[0], (m ? m.name + ' a tranché' : 'La ville a tranché') + '. ' + o.d, m, yes ? 'gold' : 'grey'); }
+  VS.CHEFS = { oui: ['C\'est d\'accord. Laissez faire.', 'J\'ai décidé. On les aide.'], non: ['Non. Pas cette fois.', 'J\'ai décidé. C\'est non.'] };
+  VS.stepChoice = function (dt) { if (ask && (ask.left -= dt) <= 0) decide(); };
 
   // ---------- incendie ----------
   var FLAME = new T.LatheGeometry([[0, -0.5], [0.34, -0.42], [0.5, -0.2], [0.42, 0.05], [0.2, 0.3], [0, 0.62]].map(function (q) { return new T.Vector2(q[0], q[1]); }), 7);

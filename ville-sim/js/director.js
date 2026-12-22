@@ -30,12 +30,12 @@
 
   // ---------- cartes d'étape ----------
   var queue = [], shown = 0;
-  function card(kick, title, sub, at, tone) { if (VS.silent) return; if (queue.length > 3) queue.splice(1, 1); queue.push({ k: kick, t: title, s: sub || '', at: at, c: tone || 'gold' }); }
+  function card(kick, title, sub, at, tone) { if (VS.silent) return; if (VS.onCard) VS.onCard(kick, at, tone); if (queue.length > 3) queue.splice(1, 1); queue.push({ k: kick, t: title, s: sub || '', at: at, c: tone || 'gold' }); }
   VS.card = card;
   VS.stepCards = function (real) {
     if (cine.on) return; shown -= real; if (shown > 0) return; var el = $('stage'); if (el.className) { el.className = ''; shown = 0.35; return; } var q = queue.shift(); if (!q) return;
-    el.innerHTML = '<span>' + esc(q.k) + '</span><b>' + esc(q.t) + '</b><i></i>' + (q.s ? '<small>' + esc(q.s) + '</small>' : '') + (q.at ? '<button>Voir</button>' : ''); el.className = 'on ' + q.c; shown = 4.4; VS.sfx('page');
-    if (q.at) el.querySelector('button').onclick = function () { if (q.at.traits && !q.at.dead && !q.at.gone) VS.select(q.at); else { VS.select(null); VS.view.x = q.at.x; VS.view.z = q.at.z; VS.view.dist = Math.min(VS.view.dist, 26); } };
+    el.innerHTML = '<span>' + esc(q.k) + '</span><b>' + esc(q.t) + '</b><i></i>' + (q.s ? '<small>' + esc(q.s) + '</small>' : '') + (q.at && !(VS.regie && VS.regie.active()) ? '<button>Voir</button>' : ''); el.className = 'on ' + q.c; shown = 4.4; VS.sfx('page');
+    if (el.querySelector('button')) el.querySelector('button').onclick = function () { if (q.at.traits && !q.at.dead && !q.at.gone) VS.select(q.at); else { VS.select(null); VS.view.x = q.at.x; VS.view.z = q.at.z; VS.view.dist = Math.min(VS.view.dist, 26); } };
   };
   function cheer(at, r, t) { S.people.forEach(function (p) { if (!p.dead && !p.away && dist(p, at) < r) p.cheerT = t + rand(-0.4, 0.4); }); }
   function rise(text, x, y, z) { if (VS.silent) return; var s = VS.textSprite(text, 'rgba(24,20,18,0.85)', 5.5); s.position.set(x, y, z); VS.effect(s, 3.6, function (f, dt) { var u = 1 - f.life / f.max; s.position.y = y + ease(Math.min(1, u * 1.6)) * 2.2; s.material.opacity = Math.min(1, u * 8, (1 - u) * 4); }); }
@@ -62,7 +62,7 @@
     if (VS.silent) return; var t;
     if (k === 'bati') {
       var y = 5; VS.ring(a.x, a.z, Math.max(a.w, a.d), 0xffd98a); VS.ring(a.x, a.z, Math.max(a.w, a.d) * 1.5, 0xfff0c8); VS.puff(a.x, 0.6, a.z, 0xc8b490, 26, 5, 0.24); rise(cap(a.name) + ' : terminé', a.x, y, a.z); cheer(a, 11, 3.2); VS.sfx('bell', a);
-      var first = !C.firstShown || ['le monument', 'mairie', 'théâtre', 'observatoire', 'chapelle', 'la grande flèche'].indexOf(a.name) >= 0; C.firstShown = C.firstShown || C.firstBuilding; card('Chantier terminé', cap(a.name), C.sites.length + ' chantier(s) en cours', a);
+      var first = !C.firstShown || ['le monument', 'mairie', 'théâtre', 'observatoire', 'temple du regard', 'la grande flèche'].indexOf(a.name) >= 0; C.firstShown = C.firstShown || C.firstBuilding; card('Chantier terminé', cap(a.name), C.sites.length + ' chantier(s) en cours', a);
       if (first && C.firstBuilding) { var tall = a.plan.reduce(function (m, b) { return Math.max(m, b.p[1]); }, 4), rr = 9 + tall; t = clearAngle(a.x, a.z, rr, 7, 0.4); cine.play({ shots: [orbit({ t: a, d: 4.8, a: t - 0.35, da: 0.8, r: rr, r2: rr * 1.35, y: 3, y2: 4 + tall * 0.7, ly: tall * 0.42, fov: 44 })], kick: 'Une étape de franchie', title: cap(a.name), sub: 'Bâti par les habitants, pierre après pierre' }); }
     } else if (k === 'rang') { VS.ring(a.x, a.z, 2.2, 0xffd98a); a.cheerT = 2.2; if (VS.rank(a) >= 2) card('Montée en grade', a.name, VS.rankName(a), a); else rise(VS.rankName(a), a.x, 2.6, a.z); }
     else if (k === 'pouvoir') {

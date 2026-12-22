@@ -98,7 +98,7 @@
     r.fat = r.morph.fat * 0.09; r.ik = { L: { w: 0 }, R: { w: 0 } }; if (!P._o) P._o = { stride: P.stride, bounce: P.bounce, sway: P.sway, armOut: P.armOut, hunch: P.hunch };
     KEY.forEach(function (k) { P[k] = lerp(P._o[k], 1, 0.45) * mix(k, A, 1) * (b ? mix(k, b, 0.3) : 1); }); P.armK = A.p.arms * (b ? mix('arms', b, 0.3) : 1); P.elbow = A.p.elbow + (b ? (b.p.elbow - A.p.elbow) * 0.2 : 0); P.armOut = P._o.armOut + A.p.out; P.lift = A.p.lift; P.narrow = A.p.narrow; P.roll = A.p.roll; P.runAt = A.p.runAt; P.hunch = P._o.hunch * (A.p.hunch == null ? 1 : A.p.hunch); P.chatK = A.chat;
     P.more = function (r, st, m, c, s, t) {
-      var ph = r.ph * TAU, busy = st.work || st.carry || st.cheer || r.up > 0, w = busy ? 0.15 : st.combat ? 0.35 : st.sit ? 0.4 : 1; r.tw = r.tw == null ? w : r.tw + (w - r.tw) * 0.08; r.hurry = (r.hurry || 0) + ((st.hurry ? 1 : 0) - (r.hurry || 0)) * 0.08;
+      var ph = r.ph * TAU, busy = st.work || st.pray || st.carry || st.cheer || r.up > 0, w = busy ? 0.15 : st.combat ? 0.35 : st.sit ? 0.4 : 1; r.tw = r.tw == null ? w : r.tw + (w - r.tw) * 0.08; r.hurry = (r.hurry || 0) + ((st.hurry ? 1 : 0) - (r.hurry || 0)) * 0.08;
       layer(r, A, r.tw, m, ph, t); if (b) layer(r, b, r.tw * 0.28, m, ph, t);
       var h = null; if (!busy && !st.combat && !st.sit && !st.guard && !r.two && !r.atk && !(r.stun > 0) && !(st.chat && !A.keep) && A.hands) h = A.hands(t, m, r.run, r.k0, r.hurry); if (h && (r.held || st.light)) h = { L: st.light ? null : h.L, R: r.held ? null : h.R }; r.want = h;
     };

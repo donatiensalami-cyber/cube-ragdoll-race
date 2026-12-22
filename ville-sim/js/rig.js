@@ -180,6 +180,7 @@
       for (i = 0; i < this.bones.length; i++) { b = this.bones[i]; if (!b.leg) { this.spring(b, h); fk(b); } }
       this.stepLegs(h);
     }
+    if (!this.def.p.beast && (LOW[this.held] || this.lowW > 0)) this.gripLow(dt, st);
     if (this.two && !st.carry && !st.sit && !st.cheer) this.gripLeft();
     if (this.def.late) this.def.late(this, st, dt);
     if (this.up > 0) { // se relève : du corps effondré vers la pose vivante
@@ -202,6 +203,21 @@
     gD.copy(gW).sub(S); var D = clamp(gD.length(), Math.abs(l1 - l2) + 0.03, (l1 + l2) * 0.995); gD.normalize(); var ca = clamp((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1), sa = Math.sqrt(1 - ca * ca);
     gE.set(0.75, -0.75, -0.25).applyQuaternion(U.par.mq); gE.addScaledVector(gD, -gE.dot(gD)).normalize(); gE.multiplyScalar(sa * l1).addScaledVector(gD, ca * l1); var end = gW.clone(), elb = gE.clone(); aimBone(U, L, elb); L.mp.copy(L.off).applyQuaternion(U.mq).add(U.mp); aimBone(L, W, end.sub(L.mp));
     gX.crossVectors(gN, gA).normalize(); W.mq.setFromRotationMatrix(gM.makeBasis(gX, gN, gA)); W.g.quaternion.multiplyQuaternions(gI.copy(L.mq).invert(), W.mq); W.mp.copy(W.off).applyQuaternion(L.mq).add(L.mp); store(W); this.gripS = s;
+  };
+  // armes uniques et légendaires : trop lourdes pour être brandies. Le manche en travers des hanches, les deux bras tendus vers le bas,
+  // la lame part derrière (celle des épées vers le ciel, celle des haches vers le sol), et sa pointe traîne au sol. [ce qui dépasse sous l'axe, à la pointe]
+  // [ce qui dépasse sous l'axe à la pointe, glissement du manche dans les mains, écart de la main gauche, 1 : tranchant vers le sol]
+  var LOW = { espadon: [0.272, 0, -0.36], epee_2m: [0.05, 0, -0.2], cathedrale: [0.05, 0, -0.27], grande_hache: [0.4, 0, -0.34, 1], masse2: [0.12, 0, -0.36] };
+  function mixBone(b, from, w) { b.g.quaternion.slerpQuaternions ? b.g.quaternion.slerpQuaternions(from, b.g.quaternion.clone(), w) : b.g.quaternion.copy(from.clone().slerp(b.g.quaternion, w)); b.mq.multiplyQuaternions(b.par.mq, b.g.quaternion); b.mp.copy(b.off).applyQuaternion(b.par.mq).add(b.par.mp); store(b); }
+  Rig.prototype.gripLow = function (dt, st) {
+    var U = this.b.armUR, L = this.b.armLR, W = this.b.handR; if (!U || !W) return; var K = LOW[this.held], on = K && !this.atk && !st.carry && !st.sit && !st.cheer && !st.pray && !st.work && !(this.stun > 0); this.lowW = clamp((this.lowW || 0) + (on ? dt * 3.2 : -dt * 9), 0, 1); var g = this.gear && this.gear[0], w = smooth(this.lowW); if (g && K) { if (this.lowK !== this.held) { this.lowK = this.held; this.two0 = this.two; this.gz = g.position.z; } g.rotation.z = K[3] ? 0 : Math.PI * w; g.position.z = this.gz + K[1] * w; this.two = w > 0.3 ? K[2] : this.two0; } else if (!K) { this.lowW = 0; this.lowK = null; return; } if (w <= 0) return;
+    var l1 = L.off.length(), l2 = W.off.length(), S = U.mp, k = 0.1, dr = K[0], m = this.mv, q0 = U.g.quaternion.clone(), q1a = L.g.quaternion.clone(), q2a = W.g.quaternion.clone(), pull = Math.sin(this.ph * TAU) * 0.03 * m;
+    gP.set(S.x * 0.92 + 0.02, S.y - (l1 + l2) * 0.86 - k, S.z + 0.2 - 0.05 * m + pull); var len = (this.tip || 1.4) + K[1], back = 0.42 + 0.5 * m, sn = clamp((gP.y - dr - 0.03) / len + (st.combat ? -0.1 : 0), -0.2, 0.75), cs = Math.sqrt(1 - sn * sn);
+    gA.set(-Math.cos(back) * cs, -sn, -Math.sin(back) * cs); gN.set(0, 1, 0.12).addScaledVector(gA, -gN.dot(gA)); gN.addScaledVector(gA, -gN.dot(gA)).normalize(); gX.crossVectors(gN, gA).normalize(); gO.copy(gX).multiplyScalar(0.022).addScaledVector(gN, -k).addScaledVector(gA, 0.004); gW.copy(gP).sub(gO);
+    gD.copy(gW).sub(S); var D = clamp(gD.length(), Math.abs(l1 - l2) + 0.03, (l1 + l2) * 0.99); gD.normalize(); var ca = clamp((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1), sa = Math.sqrt(1 - ca * ca), ax = gA.clone(), nn = gN.clone(); gE.set(-0.7, -0.1, -0.7); gE.addScaledVector(gD, -gE.dot(gD)).normalize(); gE.multiplyScalar(sa * l1).addScaledVector(gD, ca * l1);
+    var end = gD.clone().multiplyScalar(D).add(S), elb = gE.clone(); aimBone(U, L, elb); L.mp.copy(L.off).applyQuaternion(U.mq).add(U.mp); aimBone(L, W, end.sub(L.mp)); gX.crossVectors(nn, ax).normalize(); W.mq.setFromRotationMatrix(gM.makeBasis(gX, nn, ax)); W.g.quaternion.multiplyQuaternions(gI.copy(L.mq).invert(), W.mq);
+    if (w < 1) { mixBone(U, q0, w); mixBone(L, q1a, w); mixBone(W, q2a, w); } else { W.mp.copy(W.off).applyQuaternion(L.mq).add(L.mp); store(W); }
+    if (w > 0.9 && this.sp > 1.2 && Math.random() < dt * 7) { var R = this.root, sc = R.scale.x; gW.copy(ax).multiplyScalar(len).add(W.mp).applyQuaternion(R.quaternion).multiplyScalar(sc).add(R.position); if (gW.y < 0.3) VS.puff(gW.x, 0.08, gW.z, 0xb09a72, 1, 0.6, 0.09); }
   };
   // sillage de l'arme pendant la frappe
   var trailMat = new T.MeshBasicMaterial({ color: 0xfff4dc, transparent: true, opacity: 0.2, side: T.DoubleSide, depthWrite: false });
@@ -308,6 +324,10 @@
     if (st.sit) {
       r.o[1] = -(r.hip.off.y - 0.33); r.o[2] = -0.1; r.legs.forEach(function (l) { l.off[2] = 0.36; }); var bite = Math.max(0, Math.sin(t * 2.2));
       r.set('spine', 0.18); r.set('chest', 0.14 + bite * 0.08); r.set('armUL', -0.75, 0, 0.12); r.set('armLL', -0.9); r.set('armUR', -0.7 - bite * 0.55, 0, -0.1); r.set('armLR', -1 - bite * 1.15); r.add('head', bite * 0.18);
+    }
+    if (st.pray) { // à genoux, mains jointes, le visage levé vers celui qui regarde ; debout et bras ouverts pour qui parle au nom des autres
+      if (st.pray > 0.5) { r.o[1] = -(r.hip.off.y - 0.46); r.o[2] = 0.04; r.legs.forEach(function (l) { l.off[2] = -0.4; }); r.set('spine', 0.1 + br * 0.01); r.set('chest', 0.04); r.set('armUL', -0.95, 0, -0.16); r.set('armUR', -0.95, 0, 0.16); r.set('armLL', -1.55, 0, -0.3); r.set('armLR', -1.55, 0, 0.3); r.set('neck', -0.24); r.set('head', -0.42 + Math.sin(t * 0.4) * 0.05); }
+      else { r.set('armUL', -1.5 + br * 0.05, 0, 0.75); r.set('armUR', -1.5 + br * 0.05, 0, -0.75); r.set('armLL', -0.5); r.set('armLR', -0.5); r.set('neck', -0.25); r.set('head', -0.4); r.set('chest', -0.12); }
     }
     if (st.combat) {
       var pul = Math.sin(t * 5.2) * 0.03; r.o[1] -= 0.07 + pul * 0.5; if (!st.sit) r.legs.forEach(function (l) { l.off[2] = (l.s === 'L' ? 0.17 : -0.17) * (1 - m); l.off[0] = (l.s === 'L' ? 0.05 : -0.05); });
