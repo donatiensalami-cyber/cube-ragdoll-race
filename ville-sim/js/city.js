@@ -36,7 +36,7 @@
   // ---------- économie ----------
   function tax(p, amount) { var t = amount * 0.3 * (C.built.marche === true ? 1.4 : 1) * (C.lawK.tax || 1); p.money += amount - t; C.gold += t; }
   C.deliver = function (p, res) {
-    var k = C.yieldK(), n;
+    var k = C.yieldK() * (p.richK || 1), n;
     if (res === 'farm' || res === 'hunt') { n = Math.max(1, Math.round((res === 'hunt' ? 6 : 5 * (VS.weatherFarm || 1)) * k)); C.food += n; }
     else if (res === 'wood') { n = Math.round(9 * k * (C.built.scierie === true ? 1.35 : 1)); C.wood += n; }
     else if (res === 'stone') { n = Math.round(8 * k * (C.built.scierie === true ? 1.35 : 1)); C.stone += n; }
@@ -139,13 +139,12 @@
     var cand = list.filter(function (p) { return !p.power; })[0];
     if (cand && free.length && C.ore >= Math.round(8 * k) && C.firstBuilding) { C.ore -= Math.round(8 * k); cand.power = pick(free); VS.stage('pouvoir', cand); VS.news('la forge confie un pouvoir unique à ' + cand.name + ' : ' + VS.POWERS[cand.power].n.toLowerCase(), 'good'); VS.sfx('bell'); VS.puff(cand.x, 1.4, cand.z, 0xb07ae8, 26, 4); return; }
     var un = list.filter(function (p) { return !p.weapon; })[0];
-    if (un) {
-      var w = pick(['epee', 'lance', 'marteau', 'arc']), D = VS.WEAPONS[w];
-      if (C.mat() >= D.mat * k + (C.sites.length ? 6 : 16) && spend(D.mat * k, 0)) { un.weapon = w; VS.news(un.name + ' reçoit : ' + D.n); VS.sfx('stone', un); }
-      return;
-    }
-    var up = list.filter(function (p) { return p.weapon !== 'cristal' && VS.rank(p) >= 2; })[0];
-    if (up && C.ore >= 5 && spend(6 * k, 0, 3)) { up.weapon = 'cristal'; VS.news(up.name + ' manie désormais une épée de cristal', 'good'); return; }
+    function arm(p) { var w = VS.weaponFor(p), D = w && VS.WEAPONS[w]; if (!D || C.mat() < D.mat * k + (C.sites.length ? 6 : 16) || !spend(D.mat * k, D.t > 2 ? 12 : 0, D.ore)) return false; p.weapon = w; if (p.off && VS.OFF[p.off].block && D.hands === 2) p.off = null; VS.news(p.name + ' reçoit : ' + D.n); if (D.t >= 3) VS.card('Sortie de la forge', D.n.charAt(0).toUpperCase() + D.n.slice(1), 'Pour ' + p.name + ' : ' + D.info, p); VS.sfx('stone', p); return true; }
+    if (un) { arm(un); return; }
+    var no = list.filter(function (p) { return !p.off && p.weapon; })[0], of = no && VS.offFor(no); if (of && Math.random() < 0.6 && spend(VS.OFF[of].mat * k, 0)) { no.off = of; VS.news(no.name + ' s\'équipe : ' + VS.OFF[of].n); return; }
+    if (Math.random() < 0.5) { var bt = list.filter(function (p) { return p.weapon !== 'cristal'; }).slice(0, 8); if (bt.length && arm(pick(bt))) return; }
+    var up = list.filter(function (p) { return p.weapon !== 'cristal' && VS.WEAPONS[p.weapon].t < 3 && VS.rank(p) >= 2; })[0];
+    if (up && Math.random() < 0.3 && C.ore >= 5 && spend(6 * k, 0, 3)) { up.weapon = 'cristal'; VS.news(up.name + ' manie désormais une épée de cristal', 'good'); return; }
     var bare = list.filter(function (p) { return !p.armor; })[0];
     if (bare) { if (C.mat() > 30 && C.ore >= 1 && spend(10 * k, 0, 1)) { bare.armor = 1; VS.redress(bare); VS.news(bare.name + ' enfile une armure'); } return; }
     var a2 = list.filter(function (p) { return p.armor === 1 && VS.rank(p) >= 2; })[0];
@@ -154,7 +153,7 @@
 
   // ---------- savoirs, morts, vengeance ----------
   C.share = function (a, b) {
-    [[a, b], [b, a]].forEach(function (q) { for (var i in q[0].knows) if (!q[1].knows[i] && Math.random() < 0.45) { q[1].knows[i] = true; VS.news(q[0].name + ' révèle à ' + q[1].name + ' l\'emplacement d\'un camp'); } });
+    [[a, b], [b, a]].forEach(function (q) { for (var i in q[0].knows) if (!q[1].knows[i] && Math.random() < 0.45) { q[1].knows[i] = true; VS.news(q[0].name + ' révèle à ' + q[1].name + ' où se cache un quartier de la Horde'); } });
   };
   C.killNemesis = function (n, by) {
     n.dead = true;
@@ -181,6 +180,7 @@
       if (camp) { by.retreat = camp; by.hurtSomeone = true; by.seen = S.people.filter(function (q) { return !q.dead && (dist(q, p) < 18 || q.avenge === by); }); }
     }
     if (C.mayor === p) C.mayor = null;
+    VS.noteDanger(p.x, p.z, 2.5); VS.hordeFeast(p);
     C.deadQueue.push(p);
   };
   C.afterWave = function () { if (C.deadQueue.length) startFuneral(); };

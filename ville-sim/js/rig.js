@@ -177,7 +177,7 @@
       for (i = 0; i < this.bones.length; i++) { b = this.bones[i]; if (!b.leg) { this.spring(b, h); fk(b); } }
       this.stepLegs(h);
     }
-    if (this.two && !st.carry && !st.sit && (st.combat || st.work || this.atk)) this.gripLeft();
+    if (this.two && !st.carry && !st.sit && !st.cheer) this.gripLeft();
     if (this.def.late) this.def.late(this, st, dt);
     if (this.up > 0) { // se relève : du corps effondré vers la pose vivante
       this.up = Math.max(0, this.up - dt * 1.25); var w = smooth(this.up);
@@ -187,12 +187,18 @@
     if (this.atk && this.held && this.mesh) this.swoosh();
   };
   // la main gauche vient saisir le manche
+  // prise exacte : le poing gauche se referme sur l'axe du manche, dans le sens du manche ; trop court, il glisse vers la main droite
+  var gA = new T.Vector3(), gP = new T.Vector3(), gN = new T.Vector3(), gW = new T.Vector3(), gX = new T.Vector3(), gD = new T.Vector3(), gE = new T.Vector3(), gO = new T.Vector3(), gM = new T.Matrix4(), gQ = new T.Quaternion(), gI = new T.Quaternion();
+  function aimBone(b, child, to) { gQ.setFromUnitVectors(gX.copy(child.off).applyQuaternion(b.par.mq).normalize(), gD.copy(to).normalize()); b.mq.multiplyQuaternions(gQ, b.par.mq); b.g.quaternion.multiplyQuaternions(gI.copy(b.par.mq).invert(), b.mq); b.mp.copy(b.off).applyQuaternion(b.par.mq).add(b.par.mp); store(b); }
+  function store(b) { e1.setFromQuaternion(b.g.quaternion, 'XYZ'); b.r[0] = e1.x; b.r[1] = e1.y; b.r[2] = e1.z; b.v[0] = b.v[1] = b.v[2] = 0; }
   Rig.prototype.gripLeft = function () {
-    var h = this.b.handR, U = this.b.armUL, L = this.b.armLL, W = this.b.handL; if (!h) return;
-    v2.set(0, -0.09, this.two).applyQuaternion(h.mq).add(h.mp); v2.y += 0.05;
-    var l1 = Math.abs(L.off.y), l2 = Math.abs(W.off.y) + 0.05;
-    solve(U, l1, l2, 0, 0, -1, v2.x, v2.y, v2.z);
-    var k = 0.85; U.r[0] = lerp(U.r[0], ik[0], k); U.r[1] *= 0.3; U.r[2] = lerp(U.r[2], ik[1], k); L.r[0] = lerp(L.r[0], ik[2], k); U.v[0] = U.v[2] = L.v[0] = 0; fk(U); fk(L); W.r[0] = -0.3; fk(W);
+    var h = this.b.handR, U = this.b.armUL, L = this.b.armLL, W = this.b.handL; if (!h || !W) return; var l1 = L.off.length(), l2 = W.off.length(), S = U.mp, s = this.two, i, k = 0.1;
+    gA.set(0, 0, 1).applyQuaternion(h.mq); gO.set(0.022, -k, 0.004).applyQuaternion(h.mq).add(h.mp);
+    for (i = 0; i < 9; i++) { gP.copy(gA).multiplyScalar(s).add(gO); gN.copy(S).sub(gP); gN.y -= 0.12; gN.x += 0.12; gN.addScaledVector(gA, -gN.dot(gA)); if (gN.lengthSq() < 1e-4) gN.set(1, 0, 0); gN.normalize(); gX.crossVectors(gN, gA); gW.copy(gP).addScaledVector(gN, k).addScaledVector(gX, 0.022); if (gW.distanceTo(S) < (l1 + l2) * 0.985) break; s += ((this.two < 0 ? -0.115 : 0.115) - s) * 0.28; }
+    // coude : vers l'extérieur et le bas
+    gD.copy(gW).sub(S); var D = clamp(gD.length(), Math.abs(l1 - l2) + 0.03, (l1 + l2) * 0.995); gD.normalize(); var ca = clamp((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1), sa = Math.sqrt(1 - ca * ca);
+    gE.set(0.75, -0.75, -0.25).applyQuaternion(U.par.mq); gE.addScaledVector(gD, -gE.dot(gD)).normalize(); gE.multiplyScalar(sa * l1).addScaledVector(gD, ca * l1); var end = gW.clone(), elb = gE.clone(); aimBone(U, L, elb); L.mp.copy(L.off).applyQuaternion(U.mq).add(U.mp); aimBone(L, W, end.sub(L.mp));
+    gX.crossVectors(gN, gA).normalize(); W.mq.setFromRotationMatrix(gM.makeBasis(gX, gN, gA)); W.g.quaternion.multiplyQuaternions(gI.copy(L.mq).invert(), W.mq); W.mp.copy(W.off).applyQuaternion(L.mq).add(L.mp); store(W); this.gripS = s;
   };
   // sillage de l'arme pendant la frappe
   var trailMat = new T.MeshBasicMaterial({ color: 0xfff4dc, transparent: true, opacity: 0.2, side: T.DoubleSide, depthWrite: false });
@@ -302,8 +308,9 @@
       var pul = Math.sin(t * 5.2) * 0.03; r.o[1] -= 0.07 + pul * 0.5; if (!st.sit) r.legs.forEach(function (l) { l.off[2] = (l.s === 'L' ? 0.17 : -0.17) * (1 - m); l.off[0] = (l.s === 'L' ? 0.05 : -0.05); });
       r.add('spine', 0.08 + pul); r.add('chest', 0.06, H === 'arc' ? -0.5 : -0.16);
       if (H === 'arc') { r.set('armUL', -1.4, 0, 0.3); r.set('armLL', -0.15); r.set('armUR', -1.0, 0, -0.5); r.set('armLR', -1.7); r.add('head', 0, 0.5); }
-      else if (H === 'lance') { r.set('armUR', 0.15, 0, -0.35); r.set('armLR', -1.35); }
-      else if (r.two) { r.set('armUR', -0.55, 0.1, -0.12); r.set('armLR', -1.35); }
+      else if (H === 'espadon' || H === 'grande_hache' || H === 'cathedrale') { r.set('armUR', -0.62, 0.1, 0.22); r.set('armLR', -1.3); r.set('handR', 0.15); r.add('chest', 0.02, -0.3); }
+      else if (H === 'lance' || H === 'hast' || H === 'hallebarde' || H === 'baton' || H === 'crosse') { r.set('armUR', 0.15, 0, -0.35); r.set('armLR', -1.35); }
+      else if (r.two) { r.set('armUR', -0.62, 0.1, 0.24); r.set('armLR', -1.2); r.add('chest', 0, -0.22); }
       else if (H) { r.set('armUR', -0.6 + pul, 0, -0.3); r.set('armLR', -1.35); r.set('armUL', -0.55, 0, 0.3); r.set('armLL', -1.4); }
       else if (p.beast) { r.set('armUL', -0.45 + pul * 3, 0, 0.5); r.set('armUR', -0.45 - pul * 3, 0, -0.5); r.set('armLL', -1.0); r.set('armLR', -1.0); }
       else { r.set('armUL', -0.95 + pul, 0, 0.12); r.set('armUR', -0.75 - pul, 0, -0.12); r.set('armLL', -1.9); r.set('armLR', -2.05); }
@@ -312,6 +319,8 @@
     if (st.chat && !st.combat && !st.sit) { var g1 = Math.sin(t * 2.7) * Math.sin(t * 0.8), g2 = Math.sin(t * 3.1 + 1) * Math.sin(t * 0.6 + 2); r.add('armUR', -0.35 - g1 * 0.4, 0, -0.1); r.add('armLR', -0.9 - g1 * 0.6); r.add('armUL', Math.min(0, -g2 * 0.6)); r.add('armLL', Math.min(0, -g2)); r.add('head', Math.sin(t * 4) * 0.07); }
     if (st.carry) { r.set('armUL', -2.85, 0, 0.22); r.set('armUR', -2.85, 0, -0.22); r.set('armLL', -0.3); r.set('armLR', -0.3); r.add('chest', -0.1); r.o[1] -= 0.04; }
     if (st.cheer) { var hop = Math.abs(Math.sin(t * 6)); r.o[1] += hop * 0.1; r.set('armUL', -2.75 + hop * 0.3, 0, 0.45); r.set('armUR', -2.75 - hop * 0.3, 0, -0.45); r.set('armLL', -0.4 - hop * 0.6); r.set('armLR', -0.4 - (1 - hop) * 0.6); r.add('head', -0.25); }
+    if (st.light) { r.set('armUL', -1.15 + br * 0.04, 0, 0.32); r.set('armLL', -0.85); }
+    if (st.guard) { r.set('armUL', st.block ? -1.25 : -0.95, 0, -0.12); r.set('armLL', st.block ? -0.9 : -1.25); if (st.block) r.o[1] -= 0.06; }
     if (p.more) p.more(r, st, m, c, s, t);
   };
   // quadrupèdes : échine souple, trot puis galop

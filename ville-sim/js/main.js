@@ -8,6 +8,7 @@
   // ---------- journal et bandeau ----------
   var journal = [];
   VS.news = function (text, type) {
+    if (journal[0] && journal[0].t === text) return;
     journal.unshift({ t: text.charAt(0).toUpperCase() + text.slice(1), type: type || '', at: S.t }); if (journal.length > 60) journal.pop();
     VS.journalDirty = true;
   };
@@ -49,7 +50,7 @@
   function screenPos(x, y, z) { v3.set(x, y, z).project(VS.camera); return { x: (v3.x + 1) / 2 * innerWidth, y: (1 - v3.y) / 2 * innerHeight, front: v3.z < 1 }; }
   function click(mx, my) {
     var best = null, bd = 46;
-    C.alive().forEach(function (p) { var a = screenPos(p.x, 1.1, p.z); if (!a.front) return; var d = Math.hypot(a.x - mx, a.y - my); if (d < bd) { bd = d; best = p; } });
+    C.alive().concat(S.allies, S.mobs).forEach(function (p) { if (p.dead) return; var a = screenPos(p.x, 1.1, p.z); if (!a.front) return; var d = Math.hypot(a.x - mx, a.y - my); if (d < bd) { bd = d; best = p; } });
     select(best);
   }
   function select(p) {
@@ -65,10 +66,10 @@
     if (mx || mz) { view.follow = f = null; var c = Math.cos(view.yaw), s = Math.sin(view.yaw), k = view.dist * 0.8 * dt; view.x += (mx * c + mz * s) * k; view.z += (-mx * s + mz * c) * k; }
     if (keys.KeyQ) view.yaw += dt * 1.5; if (keys.KeyE) view.yaw -= dt * 1.5;
     if (f) { var u = Math.min(1, dt * 6); view.x += (f.x - view.x) * u; view.z += (f.z - view.z) * u; }
-    view.x = VS.clamp(view.x, -75, 135); view.z = VS.clamp(view.z, -86, 82);
+    view.x = VS.clamp(view.x, -75, 135); view.z = VS.clamp(view.z, -86, 84);
     var h = Math.cos(view.pitch) * view.dist, cam = VS.camera;
     cam.position.set(view.x + Math.sin(view.yaw) * h, Math.sin(view.pitch) * view.dist, view.z + Math.cos(view.yaw) * h);
-    cam.lookAt(view.x, 0.8, view.z);
+    cam.position.y = Math.max(cam.position.y, W.h(cam.position.x, cam.position.z) + 2.2); cam.lookAt(view.x, 0.8, view.z);
     VS.sun.target.position.set(view.x, 0, view.z); VS.sun.position.set(view.x + sunDir.x * 80, sunDir.y * 80, view.z + sunDir.z * 80);
     VS.scene.fog.near = view.dist + 60; VS.scene.fog.far = view.dist + 240;
   }
@@ -78,9 +79,10 @@
   var DAY = new T.Color(0x9db2bd), DUSK = new T.Color(0xb98a68), NIGHT = new T.Color(0x222b45);
   function sky() {
     var a = (S.t / 300 + 0.12) % 1, e = Math.sin(a * TAU), day = VS.clamp(e * 2.2 + 0.55, 0, 1), dusk = VS.clamp(1 - Math.abs(e + 0.1) * 3, 0, 1);
-    var col = VS.scene.background; col.copy(NIGHT).lerp(DAY, day).lerp(DUSK, dusk * 0.6); VS.scene.fog.color.copy(col);
+    VS.nightK = 1 - day; var col = VS.scene.background; col.copy(NIGHT).lerp(DAY, day).lerp(DUSK, dusk * 0.6); VS.scene.fog.color.copy(col);
     VS.sun.intensity = 0.3 + day * 0.5; VS.sun.color.setHex(day > 0.6 ? 0xffe9c8 : dusk > 0.3 ? 0xffb070 : 0x9fb4e8);
     VS.hemi.intensity = 0.56 + day * 0.1;
+    W.water.offset.x = -S.t * 0.09 % 1;
     sunDir.set(Math.cos(a * TAU) * 0.6, 0.45 + Math.abs(e) * 0.5, 0.35).normalize();
     W.fireLight.intensity = (1.6 - day) * (0.9 + Math.sin(S.t * 13) * 0.12);
     W.flames.forEach(function (m, i) { m.scale.y = (0.7 - i * 0.1) * (0.85 + Math.sin(S.t * (9 + i * 4) + i) * 0.22); m.rotation.y = S.t * (1 + i); });
@@ -91,7 +93,7 @@
   function setSpeed(v) { speed = VS.speed = v; Array.prototype.forEach.call(document.querySelectorAll('[data-speed]'), function (b) { b.classList.toggle('on', +b.dataset.speed === v); }); }
   VS.sim = function (dt) {
     S.t += dt;
-    C.step(dt); VS.stepWeather(dt); VS.stepEvents(dt); VS.stepStories(dt); VS.stepRank(dt); VS.stepWaves(dt); VS.stepRoam(dt); VS.stepRaid(dt);
+    C.step(dt); VS.stepWeather(dt); VS.stepEvents(dt); VS.stepStories(dt); VS.stepRank(dt); VS.stepWaves(dt); VS.stepRoam(dt); VS.stepRaid(dt); VS.stepTactics(dt); VS.stepMind(dt); VS.stepHorde(dt); VS.stepAllies(dt); VS.stepLegends(dt);
     for (var i = S.people.length - 1; i >= 0; i--) { var p = S.people[i]; if (!p) continue; if (p.dead) { if (p.rig.doll) p.rig.animate(dt, {}); } else VS.stepPerson(p, dt); }
     for (var k = S.kids.length - 1; k >= 0; k--) VS.stepKid(S.kids[k], dt);
     for (var j = S.mobs.length - 1; j >= 0; j--) if (S.mobs[j]) VS.stepMob(S.mobs[j], dt);
@@ -99,8 +101,9 @@
     VS.world.step(1 / 60, dt, 3);
     W.nodes.forEach(function (n) { if (n.hp <= 0 && S.t > n.regrow) { n.hp = n.hp0; n.m.visible = true; } if (n.shake > 0) { n.shake -= dt; n.m.rotation.z = Math.sin(n.shake * 60) * n.shake * 0.25; } });
     W.animals.forEach(function (a) {
-      if (a.dead) { if (S.t > a.back) { a.dead = false; a.hp = 2; a.rig.root.visible = true; a.x = VS.rand(W.ZONES.hunt.x0 + 2, W.ZONES.hunt.x1 - 2); a.z = VS.rand(W.ZONES.hunt.z0 + 2, W.ZONES.hunt.z1 - 2); } return; }
-      var sp = 0, Z = W.ZONES.hunt, hunter = S.people.filter(function (p) { return p.task && p.task.k === 'hunt' && VS.dist(p, a) < 6; })[0];
+      if (a.dead) { if (S.t > a.back) { a.dead = false; a.hp = 2; a.rig.root.visible = true; a.home = null; } else return; }
+      if (!a.home) { var R = Math.random(), Hh = W.ZONES.hunt; a.home = R < 0.6 ? Hh : R < 0.8 ? { x0: -80, x1: -64, z0: -40, z1: 30 } : { x0: 60, x1: 80, z0: 50, z1: 76 }; a.x = VS.rand(a.home.x0 + 2, a.home.x1 - 2); a.z = VS.rand(a.home.z0 + 2, a.home.z1 - 2); W.pushOut(a, 0.5); }
+      var sp = 0, Z = a.home, hunter = S.people.filter(function (p) { return p.task && p.task.k === 'hunt' && VS.dist(p, a) < 6; })[0];
       if (hunter) { var dx = a.x - hunter.x, dz = a.z - hunter.z, d = Math.hypot(dx, dz) || 1; a.tx = a.x + dx / d * 4; a.tz = a.z + dz / d * 4; sp = 2.6; }
       else if ((a.wait -= dt) < 0) { a.wait = VS.rand(4, 9); a.tx = VS.rand(Z.x0 + 2, Z.x1 - 2); a.tz = VS.rand(Z.z0 + 2, Z.z1 - 2); }
       var ex = a.tx - a.x, ez = a.tz - a.z, l = Math.hypot(ex, ez), mv = 0;
@@ -129,9 +132,9 @@
       el.classList.toggle('sel', p === view.follow);
     });
     for (var id in tags) if (!seen[id]) { tags[id].remove(); delete tags[id]; }
-    S.mobs.forEach(function (m) {
+    S.mobs.concat(S.allies).forEach(function (m) {
       var y = VS.headHeight(m) + 0.45;
-      m.bar.set(m.x, y, m.z, m.hp / m.maxHp, !m.dead && !VS.cine.on, dt);
+      m.bar.set(m.x, y, m.z, m.hp / m.maxHp, !m.dead && !VS.cine.on && (m.mode !== 'cite' && m.mode !== 'ville' || m.hp < m.maxHp * 0.98 || m === view.follow), dt);
       if (m.tag) { m.tag.position.set(m.x, y + 0.7, m.z); m.tag.visible = !m.dead && !VS.cine.on; }
     });
   }
@@ -158,9 +161,10 @@
     var wd = VS.weather.def; h += '<div class="sky"><b>' + C.rankName() + '</b>, jour ' + C.day() + '<br>' + wd.n + (wd.info ? ' <small>' + wd.info + '</small>' : '') + (nr ? '<u><i style="width:' + Math.min(100, C.score() / nr[0] * 100) + '%"></i></u><small>Prochain rang : ' + nr[1] + '</small>' : '') + '</div>';
     h += '<div class="mood"><div class="row"><span>Moral : ' + C.moodName() + '</span><b>' + Math.round(C.mood) + '</b></div><i style="width:' + C.mood + '%;background:' + (C.mood >= 75 ? '#8fcf6a' : C.mood >= 50 ? '#d9c58a' : C.mood >= 25 ? '#d8903c' : '#c8462e') + '"></i><small>' + (C.whyT > S.t ? esc(C.why) : '&nbsp;') + '</small></div>';
     h += row('Caisse', Math.floor(C.gold) + ' pièces', 'gold') + row('Nourriture', Math.floor(C.food)) + row('Bois', Math.floor(C.wood)) + row('Pierre', Math.floor(C.stone)) + row('Minerai précieux', Math.floor(C.ore), 'ore');
-    h += '<hr>' + row('Habitants', al.length + ' / ' + C.capacity()) + row('Maisons en briques', bricks + ' / ' + C.houses.length) + row('Bâtiments publics', pubs + ' / ' + C.pubTotal) + row('Quartier neuf', C.district.filter(function (d) { return d.done; }).length + ' / 18') + row('Tours et remparts', C.towers.filter(function (t) { return t.done; }).length + ' + ' + C.walls.filter(function (w) { return w.done; }).length) + (ru ? row('En ruine', ru, 'bad') : '') + row('Monstres errants', roam) + row('Maire', C.mayor ? esc(C.mayor.name) : 'aucun');
-    h += '<hr>' + row('Couples', couples) + row('Pactes d\'amitié', pacts) + row('Enfants', S.kids.length) + row('Armés', armed + ' / ' + al.length) + row('Loyauté', Math.round(loy * 100) + ' %');
-    h += '<hr>' + row('Corruption', C.corrName(), C.corrLevel() > 1 ? 'bad' : '') + row('Enquête', esc(C.inqName()));
+    h += '<hr>' + row('Habitants', al.length + ' / ' + C.capacity()) + row('Armés', armed + ' / ' + al.length) + row('Bâtiments', pubs + ' / ' + C.pubTotal) + row('Maisons', bricks + C.district.filter(function (d) { return d.done; }).length + ' / ' + (C.houses.length + 18)) + (ru ? row('En ruine', ru, 'bad') : '') + row('Maire', C.mayor ? esc(C.mayor.name) : 'aucun');
+    h += '<hr>' + row('Couples, amitiés', couples + ', ' + pacts) + row('Enfants', S.kids.length) + row('Loyauté', Math.round(loy * 100) + ' %');
+    h += '<hr>' + row('Corruption', C.corrName(), C.corrLevel() > 1 ? 'bad' : '') + (C.inqName() === 'aucune' ? '' : row('Enquête', esc(C.inqName())));
+    var hi = C.horde.info(), kn = C.alive().some(function (p) { return Object.keys(p.knows).length; }); h += '<hr>' + (C.horde.fallen ? row('La Horde', 'tombée', 'good') : row(esc(hi.n), hi.r, 'bad') + row('Terreur', Math.round(hi.t) + ' %') + (kn ? row('Tyran', esc(hi.ty || 'aucun')) + row('Leurs forces', hi.pop + ', ' + hi.b + ' ouvrages') : '')) + (S.allies.length ? row('Ralliés', S.allies.length) : '') + (C.wave && C.wave.tac ? row('Notre plan', VS.TACS[C.wave.tac].replace(/^(la |le |l')/, '')) : '') + (C.wave && C.wave.charge ? row('Le leur', VS.PLANS[C.wave.plan]) : '');
     if (s) h += '<div class="site">Chantier : ' + esc(s.name) + ' <b>' + Math.round(s.n / s.plan.length * 100) + ' %</b></div>';
     $('stats').innerHTML = h;
     $('people').innerHTML = al.map(function (p) { return '<button data-id="' + p.id + '" class="' + (p === view.follow ? 'on' : '') + '">' + esc(p.name) + '<i style="width:' + Math.round(100 * p.hp / p.maxHp) + '%"></i></button>'; }).join('');
@@ -169,20 +173,27 @@
   function drawCard() {
     var p = view.follow, c = $('card');
     document.body.classList.toggle('carded', !!p); if (!p) { c.style.display = 'none'; return; }
-    c.style.display = 'block';
+    c.style.display = 'block'; if (p.isMob) return mobCard(p, c);
     var rel = C.alive().filter(function (q) { return q !== p; }).sort(function (a, b) { return Math.abs(VS.aff(p, b)) - Math.abs(VS.aff(p, a)); }).slice(0, 3).map(function (q) { var f = VS.aff(p, q); return esc(q.name) + ' : ' + (p.spouse === q ? 'en couple' : p.bff === q ? 'meilleur ami (pacte)' : f > 0.45 ? 'proche' : f > 0.15 ? 'ami' : f < -0.25 ? 'ennemi' : 'connaissance'); });
     var knows = Object.keys(p.knows).map(function (i) { return W.CAMPS[i].name; });
     var tale = C.stories.filter(function (s) { return s.a === p || s.b === p; }).map(function (s) { return s.arc.n + ' (avec ' + (s.a === p ? s.b : s.a).name + ', chapitre ' + (s.i + 1) + ')'; })[0];
     var foes = C.nemeses.filter(function (n) { return !n.dead && p.grudge[n.id]; }).map(function (n) { return n.name; });
     c.innerHTML = '<button id="close" aria-label="Fermer">x</button><h2>' + esc(p.name) + '</h2><p class="sub">' + esc(VS.rankName(p)) + (C.mayor === p ? ', maire' : '') + (p.job ? ', ' + p.job : '') + '<br>' + p.traits.join(' et ') + '</p><p class="act">' + esc(p.down > 0 ? 'à terre' : p.thought) + '</p>' +
       bar('Vie ' + Math.ceil(Math.max(0, p.hp)) + '/' + p.maxHp, p.hp / p.maxHp, '#74c255') + bar('Faim', p.hunger, '#d8903c') + bar('Besoin social', p.social, '#6f9fd0') + bar('Colère', p.anger, '#c8462e') + bar('Loyauté', p.loy, '#d9c58a') + (p.known ? bar('Corruption', p.corr / 100, '#9a62c8') : '') + (C.corrHint(p) ? '<p class="act">' + C.corrHint(p) + '</p>' : '') +
-      '<p>Arme : ' + (p.weapon ? VS.WEAPONS[p.weapon].n : 'poings nus') + (p.armor ? ', armure' + (p.armor === 2 ? ' de cristal' : '') : '') + '<br>Pouvoir : ' + (p.power ? VS.POWERS[p.power].n : 'aucun') + '<br>Bourse : ' + Math.floor(p.money) + ' pièces · ' + p.kills + ' monstre(s) abattu(s)</p>' +
+      '<p>Arme : ' + (p.weapon ? VS.WEAPONS[p.weapon].n + (p.off ? ' et ' + VS.OFF[p.off].n : '') + '<br><small>' + VS.WEAPONS[p.weapon].info + '</small>' : 'poings nus') + (p.armor ? ', armure' + (p.armor === 2 ? ' de cristal' : '') : '') + '<br>Pouvoir : ' + (p.power ? VS.POWERS[p.power].n : 'aucun') + '<br>Bourse : ' + Math.floor(p.money) + ' pièces · ' + p.kills + ' monstre(s) abattu(s)</p>' +
       (rel.length ? '<p>' + rel.join('<br>') + '</p>' : '') + (tale ? '<p class="act">Histoire en cours : ' + esc(tale) + '</p>' : '') + '<p>Camps connus : ' + (knows.length ? knows.join(', ') : 'aucun') + (foes.length ? '<br><em>Veut se venger de ' + foes.map(esc).join(', ') + '</em>' : '') + '</p>';
+    $('close').onclick = function () { select(null); };
+  }
+  function mobCard(m, c) {
+    var K = VS.known(m.k), h = C.horde, at = VS.duelText(m.k), al = S.allies.indexOf(m) >= 0;
+    c.innerHTML = '<button id="close" aria-label="Fermer">x</button><h2>' + esc(m.name || (m.nem && m.nem.name) || m.born || m.D.n) + '</h2><p class="sub">' + m.D.n + (al ? (m.guard ? ', gardien de la ville' : ', rallié à la ville') : m.job ? ', ' + m.job + ' de ' + esc(h.name) : m.mode === 'wave' ? ', en guerre' : '') + '</p>' + (m.thought && m.mode !== 'wave' ? '<p class="act">' + esc(m.thought) + '</p>' : '') +
+      bar('Vie ' + Math.ceil(Math.max(0, m.hp)) + '/' + Math.round(m.maxHp), m.hp / m.maxHp, '#d8862c') + (!al && m.foi > 25 ? bar('Foi en l\'humain', m.foi / 100, '#c3a0f0') : '') +
+      '<p>Son atout : ' + (at ? at.atout : 'inconnu') + '</p><p>' + (K.good.length ? 'La ville a appris qu\'il craint ' + K.good.join(' et ') + '.' : 'La ville ne sait pas encore ce qu\'il craint.') + (K.bad.length ? ' ' + K.bad.join(' et ').replace(/^l/, 'L') + ' l\'entament mal.' : '') + '</p>' + (al && m.sign ? '<p class="act">Il ' + esc(m.sign) + '</p>' : '') + (al && m.friend && !m.friend.gone ? '<p>Premier ami : ' + esc(m.friend.name) + '</p>' : '');
     $('close').onclick = function () { select(null); };
   }
   function drawJournal() {
     VS.journalDirty = false;
-    $('journal').innerHTML = '<h3>Journal de la ville</h3>' + journal.slice(0, 8).map(function (j) { return '<p class="' + j.type + '">' + esc(j.t) + '</p>'; }).join('') + (C.tales.length ? '<small>Dernière histoire : ' + esc(C.tales[0]) + '</small>' : '') + (C.laws.length ? '<small>Lois : ' + C.laws.map(function (l) { return l.t; }).join(', ') + '</small>' : '');
+    $('journal').innerHTML = '<h3>Journal de la ville</h3>' + journal.slice(0, 8).map(function (j) { return '<p class="' + j.type + '">' + esc(j.t) + '</p>'; }).join('') + (C.tales.length ? '<small>Dernière histoire : ' + esc(C.tales[0]) + '</small>' : '') + (C.legends.length ? '<small>Légendes : ' + C.legends.length + (C.legends.some(function (l) { return l.v; }) ? ', la plus vieille a traversé ' + (1 + Math.max.apply(null, C.legends.map(function (l) { return l.v; }))) + ' villes' : '') + '</small>' : '') + (C.laws.length ? '<small>Lois : ' + C.laws.map(function (l) { return l.t; }).join(', ') + '</small>' : '');
   }
   $('people').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var p = S.people.filter(function (q) { return q.id === +b.dataset.id; })[0]; if (p) select(p); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-speed]'), function (b) { b.onclick = function () { VS.audioStart(); setSpeed(+b.dataset.speed); }; });
@@ -191,7 +202,7 @@
   if (innerWidth < 760) document.body.classList.add('compact');
 
   // ---------- boucle ----------
-  C.start(); setSpeed(1);
+  C.start(); C.horde.found(true); setSpeed(1);
   var prev = performance.now(), hudT = 0;
   function frame(now) {
     requestAnimationFrame(frame);
@@ -199,7 +210,7 @@
     var total = real * (VS.cine.on ? VS.cine.slow : speed), n = Math.ceil(total / 0.034);
     for (var i = 0; i < n; i++) VS.sim(total / n);
     if (!VS.cine.step(real)) stepCamera(real); else { var lk = VS.cine.look; VS.sun.target.position.set(lk.x, 0, lk.z); VS.sun.position.set(lk.x + sunDir.x * 80, sunDir.y * 80, lk.z + sunDir.z * 80); }
-    sky(); VS.weatherSky(real, VS.scene.background); VS.stepCards(real); if (!VS.cine.on) VS.stepChoice(real * (speed ? 1 : 0)); speech(total);
+    sky(); VS.weatherSky(real, VS.scene.background); VS.stepCards(real); if (!VS.cine.on) VS.stepChoice(real * (speed ? 1 : 0)); speech(total); VS.stepLamps();
     VS.stepFx(total); VS.stepFlash(total); VS.flushBlocks(total);
     overlay(total);
     hudT -= real; if (hudT <= 0) { hudT = 0.3; drawHud(); if (view.follow) drawCard(); if (VS.journalDirty) drawJournal(); }

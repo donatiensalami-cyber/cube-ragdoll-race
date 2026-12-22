@@ -3,7 +3,7 @@
   'use strict';
   var VS = window.VS, W = VS.W, TAU = Math.PI * 2;
   var rand = VS.rand, pick = VS.pick, clamp = VS.clamp, dist = VS.dist;
-  var S = VS.S = { t: 0, people: [], kids: [], mobs: [], shots: [], aff: {}, nextId: 1 };
+  var S = VS.S = { t: 0, people: [], kids: [], mobs: [], allies: [], shots: [], aff: {}, nextId: 1 };
 
   // ---------- acteurs (habitants et monstres) ----------
   VS.move = function (a, tx, tz, speed, dt, stopAt) {
@@ -116,7 +116,7 @@
       skin: pick([0xe8bd96, 0xd9a27a, 0xc08862, 0x9a6a48, 0x74503a, 0xf0cba8]), hair: pick([0x1c1410, 0x3a2617, 0x6a4526, 0xa57a44, 0x8a3a24, 0x55504c]), hairStyle: VS.irand(0, 2), stubble: Math.random() < 0.7,
       rag: pick([0x6d6355, 0x5e594c, 0x74604a, 0x575c50, 0x665058]), ragP: pick([0x4a4236, 0x3f3b33, 0x55483a]), color: pick([0x9a3f34, 0x3c5c80, 0x4f7048, 0x8a6a2c, 0x6a4a78, 0x2f6a68, 0xa8603a, 0x7a3050]),
       tier: 0, hp: 16, maxHp: 16, hunger: rand(0.1, 0.4), social: rand(0.1, 0.5), anger: 0, loy: rand(0.5, 0.7), money: rand(2, 8), xp: 0, kills: 0,
-      job: null, weapon: null, armor: 0, power: null, spouse: null, bff: null, knows: {}, grudge: {}, grief: 0, corr: 0, corrBy: null, cd: 0, powCd: 0, task: null, thought: '', thinkT: 0, away: false, dead: false
+      job: null, weapon: null, off: null, armor: 0, power: null, spouse: null, bff: null, knows: {}, grudge: {}, grief: 0, corr: 0, corrBy: null, cd: 0, powCd: 0, task: null, thought: '', thinkT: 0, away: false, dead: false
     };
     if (has(p, 'loyal')) p.loy += 0.2;
     p.morph = morph || VS.makeMorph(); p.rig = new VS.Humanoid(null, p.morph); p.body = function () { return p.form || p.rig; };
@@ -140,10 +140,12 @@
   VS.endForm = function (p) { if (!p.form) return; p.form.dispose(); p.form = null; p.rig.root.visible = true; };
 
   VS.hurtPerson = function (p, dmg, fx, fz, force, by) {
-    if (p.dead || p.away || S.t < p.safeUntil) return;
-    var red = (p.armor === 2 ? 0.55 : p.armor === 1 ? 0.7 : 1) * (p.form ? 0.6 : 1) * (1 - VS.rank(p) * 0.04) * VS.city.wallK();
+    if (p.isMob) return VS.hurtAlly(p, dmg, fx, fz, force, by);
+    if (p.dead || p.away || S.t < p.safeUntil) return; if (by && by.isMob) dmg *= VS.menace(by, p);
+    if (by && by.isMob && VS.dodges(p, by)) return;
+    var red = (p.armor === 2 ? 0.55 : p.armor === 1 ? 0.7 : 1) * (p.form ? 0.6 : 1) * (1 - VS.rank(p) * 0.04) * VS.city.wallK() * (by && by.isMob ? VS.guarded(p, by, fx, fz) : 1);
     VS.strike(p, dmg * red, fx, fz, force);
-    if (by && by.isMob) { by.hurtSomeone = true; p.lastBy = by; }
+    if (by && by.isMob) { by.hurtSomeone = true; p.lastBy = by; VS.notePrey(by, p, dmg * red); VS.noteDanger(p.x, p.z, 0.4); }
     VS.city.vibe(-0.12, 'habitant blessé');
     if (p.carry) { VS.scene.remove(p.carry); p.carry = null; p.task = null; }
     if (p.hp <= 0) VS.city.fallen(p, by);
@@ -151,14 +153,15 @@
 
   // ---------- combat ----------
   function power(p) { return p.power && POW[p.power]; }
-  VS.strength = function (p) { return 1.5 + (p.weapon ? 3 : 0) + p.armor * 1.5 + (p.power ? 5 : 0) + VS.rank(p); };
+  VS.strength = function (p) { return 1.5 + (p.weapon ? 2.2 + (WEAP[p.weapon].t || 0) * 0.7 : 0) + (p.off ? 0.6 : 0) + p.armor * 1.5 + (p.power ? 5 : 0) + VS.rank(p); };
   function dmgK(p, m) { return (1 + VS.rank(p) * 0.15) * (p.loy > 0.8 ? 1.15 : 1) * (m.nem && p.grudge[m.nem.id] ? 1.5 : 1) * (p.bff && !p.bff.dead && dist(p, p.bff) < 6 ? 1.25 : 1) * (has(p, 'courageux') ? 1.1 : 1) * (VS.city.built.caserne === true ? 1.2 : 1); }
-  function land(p, m, dmg, force) { if (m.dead || m.gone) return; VS.hurtMob(m, dmg * dmgK(p, m), p.x, p.z, force, p); }
+  VS.dmgK = dmgK;
+  function land(p, m, dmg, force) { if (m.dead || m.gone) return; var fam, e = VS.edge(p, m, fam = p.form ? 'mains' : p.weaponNow && p.weaponNow !== WEAP[p.weapon || 'poings'] ? 'magie' : null); fam = fam || VS.famOf(p); m.lastFam = fam; VS.noteHit(fam, m, e); dmg *= VS.hardened(fam); if (e > 1) { dmg *= e; VS.puff(m.x, 1.4, m.z, 0xffd060, 7, 4, 0.08); } else if (e < 1) { dmg *= e; VS.puff(m.x, 1.4, m.z, 0x9aa0a6, 3, 2, 0.07); } VS.hurtMob(m, dmg * dmgK(p, m), p.x, p.z, force, p); }
   function fight(p, m, dt) {
     var P = power(p), d = dist(p, m), extra = m.radius || 0.4;
     if (P && P.form) VS.startForm(p);
     if (P && !P.form && p.powCd <= 0 && d < P.reach + extra) {
-      p.powCd = P.cd; p.cd = 0.8; VS.face(p, m.x, m.z, 1); p.rig.attack(p.power === 'terre' ? 'slam' : 'cast', 0.85, 0.4); p.rig.hold(null);
+      p.powCd = P.cd; p.cd = 0.8; p.weaponNow = P; VS.face(p, m.x, m.z, 1); p.rig.attack(p.power === 'terre' ? 'slam' : 'cast', 0.85, 0.4); p.rig.hold(null);
       p.pending = { t: 0.4, f: function () { cast(p, m, P); } };
       return;
     }
@@ -166,20 +169,23 @@
     var w = p.weaponNow;
     if (!p.form) p.rig.hold(p.weapon);
     if (w.ranged && d < 4) { VS.move(p, p.x * 2 - m.x, p.z * 2 - m.z, 2.6, dt); return; }
-    if (d > w.reach + extra * 0.8 || (m.flying && !w.ranged && d > w.reach + 0.8)) { VS.move(p, m.x, m.z, p.form ? 5.6 : 3.9, dt); return; }
+    if (p.rl === 'pique' && d < 1.5 && p.cd > 0.2) { VS.strafe(p, m, 0.2, 1, 2.6, dt); return; }
+    if (p.cd > 0.35 && d < w.reach + extra && (p.rl === 'flanc' || p.rl === 'choc')) { VS.strafe(p, m, p.id % 2 ? 1 : -1, p.rl === 'choc' ? 0.45 : 0.1, 1.7, dt); return; }
+    if (p.foe === m && p.slot && !m.flying && !w.ranged && d > w.reach + extra * 0.8 && d < 9) { var sa = Math.atan2(p.x - m.x, p.z - m.z), wa = m.yaw + p.slot, da = Math.atan2(Math.sin(wa - sa), Math.cos(wa - sa)), sr = Math.min(d, w.reach + extra + 1.2); if (Math.abs(da) > 0.5) { sa += clamp(da, -0.9, 0.9); VS.move(p, m.x + Math.sin(sa) * sr, m.z + Math.cos(sa) * sr, (p.form ? 5.6 : 4.1) * (w.slow || 1), dt); return; } }
+    if (d > w.reach + extra * 0.8 || (m.flying && !w.ranged && d > w.reach + 0.8)) { VS.move(p, m.x, m.z, p.form ? 5.6 : 3.9 * (w.slow || 1), dt); return; }
     VS.face(p, m.x, m.z, dt);
     if (p.cd > 0) return;
     p.cd = w.cd * rand(0.9, 1.25);
     var style = w.style || 'claw'; if (style === 'jab') { p.combo = !p.combo; style = p.combo ? 'jab' : 'cross'; }
-    var hitT = style === 'slam' ? 0.44 : style === 'shoot' ? 0.42 : 0.32; if (style === 'slash' && (p.swing = !p.swing)) style = 'revers'; else if (style === 'cross' && Math.random() < 0.35) style = 'kick';
-    if (p.form) p.form.attack(null, 0.7, hitT); else p.rig.attack(style, hitT + 0.4, hitT);
+    var hitT = VS.HITT[style] || 0.32; if (style === 'slash' && (p.swing = !p.swing)) style = 'revers'; else if (style === 'cross' && Math.random() < 0.35) style = 'kick';
+    if (p.form) p.form.attack(null, 0.7, hitT); else p.rig.attack(style, hitT + (style === 'lourd' ? 0.6 : 0.4), hitT);
     p.pending = { t: hitT, f: function () {
       if (m.dead || m.gone || p.down > 0) return;
-      if (w.ranged) { VS.sfx('bow', p); VS.shoot(p, 1.4, m, 0xe8dcb0, 0.06, 28, function (t) { land(p, t, w.dmg, w.force); }); return; }
+      if (w.ranged) { VS.sfx('bow', p); VS.shoot(p, 1.4, m, w.magic || 0xe8dcb0, w.magic ? 0.2 : 0.06, w.magic ? 18 : 28, function (t) { land(p, t, w.dmg, w.force); }); return; }
       if (dist(p, m) > w.reach + extra + 0.6) return;
       VS.sfx('sword', p);
       if (w.aoe) { VS.ring(m.x, m.z, w.aoe + 0.6, 0xc8b490); S.mobs.forEach(function (o) { if (o !== m && dist(o, m) < w.aoe) land(p, o, w.dmg * 0.6, w.force); }); }
-      land(p, m, w.dmg, w.force);
+      land(p, m, w.dmg * (p.form ? 1 : VS.weaponHit(p, m, w)), w.force);
     } };
   }
   function cast(p, m, P) {
@@ -191,7 +197,7 @@
     else if (k === 'terre') { VS.sfx('crumble', p); VS.ring(p.x, p.z, P.reach + 1, 0x9a7a4a); VS.puff(p.x, 0.3, p.z, 0x8a6a42, 22, 4, 0.3); S.mobs.forEach(function (o) { if (!o.flying && dist(o, p) < P.reach + 0.6) land(p, o, P.dmg, 1.3); }); }
     VS.xp(p, 0.3);
   }
-  VS.nearestMob = function (a, range, filter) { var best = null, bd = range; S.mobs.forEach(function (m) { if (m.dead || m.gone || (filter && !filter(m))) return; var d = dist(a, m); if (d < bd) { bd = d; best = m; } }); return best; };
+  VS.nearestMob = function (a, range, filter) { var best = null, bd = range; S.mobs.forEach(function (m) { if (m.dead || m.gone || (filter && !filter(m))) return; var d = dist(a, m); if (m.mode === 'cite' && d > 13) return; if (d < bd) { bd = d; best = m; } }); return best; };
 
   // ---------- tâches ----------
   function door(o, side, off) { var w = o.w / 2 + off, d = o.d / 2 + off; return side === 'w' ? { x: o.x - w, z: o.z } : side === 'e' ? { x: o.x + w, z: o.z } : side === 'n' ? { x: o.x, z: o.z - d } : { x: o.x, z: o.z + d }; }
@@ -210,6 +216,7 @@
     var site = C.sites.length ? C.sites[0] : null, j = p.job;
     if (j === 'enquêteur') return VS.thinkInquiry(p);
     var need = C.need();
+    if (p.weapon && (j === 'policier' || p.kills > 1) && Math.random() < 0.55) { var esc = S.people.filter(function (q) { return q !== p && !q.dead && !q.away && q.task && q.task.k === 'gather' && q.task.phase === 0 && q.task.node && !q.weaponed && (VS.dangerAt(q.task.node.x, q.task.node.z) > 0.6 || q.task.node.x > 74) && !S.people.some(function (r) { return r.task && r.task.k === 'escorte' && r.task.who === q; }); })[0]; if (esc) return set(p, 'escorte', 'escorte ' + esc.name, { who: esc }); }
     if (j === 'constructeur' && site) return set(p, 'build', 'construit : ' + site.name, { site: pick(C.sites), dur: 25 });
     if (j === 'porteur' && site) return set(p, 'haul', 'porte des matériaux', { site: pick(C.sites), phase: 0 });
     if (j === 'policier') return set(p, 'police', 'patrouille', { i: VS.irand(0, 3), dur: 40 });
@@ -231,7 +238,7 @@
   function set(p, k, thought, o) { o = o || {}; o.k = k; o.tm = 0; p.task = o; p.thought = thought; return o; }
   VS.setTask = set;
 
-  var TOOL = { farm: 'faux', wood: 'hache', stone: 'pioche', ore: 'pioche' };
+  var TOOL = { farm: 'faux', wood: 'hache_b', stone: 'pioche', ore: 'pioche' };
   function carryMesh(p, res) {
     var g = new THREE.Group();
     if (res === 'wood') { VS.box(g, 1.2, 0.2, 0.2, 0x7d5a34, 0, 0, 0); VS.box(g, 1.2, 0.2, 0.2, 0x6b4a2a, 0, 0, 0.22); VS.box(g, 1.2, 0.2, 0.2, 0x8a6a40, 0, 0.2, 0.11); }
@@ -272,20 +279,20 @@
       }
       case 'gather': {
         if (T.phase === 0) {
-          if (!T.node || T.node.hp <= 0) { var best = null, bd = 1e9; W.nodes.forEach(function (n) { if (n.kind !== T.res || n.hp <= 0) return; var d = dist(p, n) + rand(0, 9); if (d < bd) { bd = d; best = n; } }); T.node = best; if (!best) { p.task = null; break; } }
+          if (!T.node || T.node.hp <= 0) { var best = null, bd = 1e9; best = VS.pickNode(p, T.res); T.node = best; T.rich = best && best.rich; if (!best) { p.task = null; break; } }
           var n = T.node;
           if (VS.move(p, n.x, n.z - 0.2, spd, dt, 1.5)) {
             VS.face(p, n.x, n.z, dt); p.rig.hold(TOOL[T.res]); st.work = true;
             if (p.cd <= 0) { p.cd = has(p, 'travailleur') ? 0.75 : 0.95; p.rig.attack('work', 0.72, 0.36); p.pending = { t: 0.36, f: function () { n.shake = 0.25; VS.sfx(T.res === 'stone' || T.res === 'ore' ? 'stone' : 'chop', p); VS.puff(n.x, 1, n.z, { farm: 0xd7b450, wood: 0x8a6a40, stone: 0xa8a296, ore: 0xb07ae8 }[T.res], 4, 2);
               if (++T.hits >= 4) { n.hp--; if (n.hp <= 0) { n.m.visible = false; n.regrow = S.t + 40; } T.phase = 1; p.rig.hold(null); carryMesh(p, T.res); } } }; }
           }
-          if (T.tm > 60) p.task = null;
-        } else { st.carry = true; if (VS.move(p, W.DEPOT.x - 1 + (p.id % 3), W.DEPOT.z, spd * 0.92, dt, 1.2) || T.tm > 120) deliver(p, T.res); }
+          if (T.tm > 95) p.task = null;
+        } else { st.carry = true; if (VS.move(p, W.DEPOT.x - 1 + (p.id % 3), W.DEPOT.z, spd * 0.92, dt, 1.2) || T.tm > 190) { p.richK = T.rich; deliver(p, T.res); p.richK = 1; } }
         break;
       }
       case 'hunt': {
         if (T.phase === 0) {
-          var an = null, ad = 1e9; W.animals.forEach(function (a) { if (a.dead) return; var d = dist(p, a); if (d < ad) { ad = d; an = a; } });
+          var an = null, ad = 1e9; W.animals.forEach(function (a) { if (a.dead) return; var d = dist(p, a) + VS.dangerAt(a.x, a.z) * 14; if (d < ad) { ad = d; an = a; } });
           if (!an) { p.task = null; break; }
           p.rig.hold('arc');
           if (ad > 7) VS.move(p, an.x, an.z, spd, dt); else { VS.face(p, an.x, an.z, dt); st.combat = true; if (p.cd <= 0) { p.cd = 1.5; p.rig.attack('shoot', 0.85, 0.42); p.pending = { t: 0.42, f: function () { VS.sfx('bow', p); VS.shoot(p, 1.4, an, 0xe8dcb0, 0.06, 24, function () { an.hp--; an.rig.react(an.x - p.x, an.z - p.z, 0.9); if (an.hp <= 0) { an.dead = true; an.back = S.t + 25; an.rig.root.visible = false; VS.puff(an.x, 0.7, an.z, 0x9a4a3a, 8, 2); if (p.task === T) { T.phase = 1; T.ax = an.x; T.az = an.z; } } }); } }; } }
@@ -293,6 +300,14 @@
         } else if (T.phase === 1) { p.rig.hold(null); if (VS.move(p, T.ax, T.az, spd, dt, 0.9)) { T.phase = 2; carryMesh(p, 'meat'); } }
         else { st.carry = true; if (VS.move(p, W.DEPOT.x, W.DEPOT.z, spd * 0.9, dt, 1.3) || T.tm > 140) deliver(p, 'hunt'); }
         break;
+      }
+      case 'conte': { // la veillée
+        if (T.who && (!T.who.task || T.who.task.k !== 'conte') || T.tm > 80) { p.task = null; break; } p.rig.hold(null);
+        if (VS.move(p, T.x, T.z, spd * 1.1, dt, 0.5)) { st.sit = true; VS.face(p, T.who ? T.who.x : W.FIRE.x, T.who ? T.who.z : W.FIRE.z - 9, dt); } break;
+      }
+      case 'escorte': { // un bras armé accompagne ceux qui récoltent loin
+        var q3 = T.who; if (!q3 || q3.dead || q3.away || !q3.task || (q3.task.k !== 'gather' && q3.task.k !== 'hunt') || T.tm > 150) { p.task = null; break; }
+        p.rig.hold(p.weapon); if (VS.move(p, q3.x + Math.sin(q3.yaw + 2) * 2.2, q3.z + Math.cos(q3.yaw + 2) * 2.2, spd * 1.05, dt, 1.4)) VS.face(p, q3.x + Math.sin(S.t * 0.5 + p.id) * 20, q3.z + Math.cos(S.t * 0.5 + p.id) * 20, dt); break;
       }
       case 'build': {
         var si = T.site; if (!si || si.done || T.tm > T.dur) { p.task = null; break; }
@@ -327,18 +342,19 @@
         break;
       }
       case 'defend': {
-        var m = VS.nearestMob(p, C.wave || C.alert ? 90 : 18);
+        var m = p.foe && !p.foe.dead && !p.foe.gone && dist(p, p.foe) < 70 ? p.foe : VS.nearestMob(p, C.wave || C.alert ? 90 : 18);
         st.combat = true; p.rig.hold(p.weapon);
         if (!m) { p.task = null; break; }
         if (p.hp < p.maxHp * (has(p, 'courageux') ? 0.15 : 0.3) && dist(p, m) < 6 && S.people.length > 2) { set(p, 'shelter', 'se replie, blessé', { x: W.FIRE.x + rand(-4, 4), z: W.FIRE.z + rand(-3, 5) }); break; }
-        // on tient la ville : au-delà de la zone de défense, on attend les monstres
+        if (C.wave && VS.holdLine(p, dt, st)) break;
+        if (C.wave && p.thought !== 'défend la ville') p.thought = 'défend la ville';
         if (C.wave && dist(m, W.FIRE) > 52 && dist(p, m) > 16) { VS.move(p, clamp(m.x, -32, 32) + (p.id % 5 - 2), clamp(m.z, -20, 20) + (p.id % 3 - 1) * 2, 3.4, dt, 1.5); break; }
         fight(p, m, dt);
         break;
       }
       case 'raid': {
         var R2 = C.raid; if (!R2) { p.task = null; break; }
-        var mm = VS.nearestMob(p, 16);
+        var mm = p.foe && !p.foe.dead && !p.foe.gone && dist(p, p.foe) < 18 ? p.foe : VS.nearestMob(p, 16);
         st.combat = !!mm; p.rig.hold(p.weapon);
         if (mm) fight(p, mm, dt); else VS.move(p, R2.camp.x - 3 + (p.id % 4) * 1.6, R2.camp.z + (p.id % 3) * 1.5, R2.home ? 3 : 3.5, dt, 1.5);
         break;
@@ -383,6 +399,7 @@
       var body = p.body(); body.root.position.set(p.x, 0, p.z); body.root.rotation.y = p.yaw;
       if (p.cheerT > 0) { p.cheerT -= dt; if (!p.spd && !(p.task && p.task.k === 'defend')) p.anim.cheer = true; }
       p.anim.speed = p.spd; p.anim.hurt = 1 - p.hp / p.maxHp; p.anim.sad = p.anim.sad || p.grief > 0.5; if (p.chat > 0 || (p.task && p.task.k === 'talk' && !p.spd)) p.anim.chat = true;
+      if (!p.form) VS.stepGear(p, p.anim, dt);
       body.animate(dt, p.anim);
     }
     if (p.carry) { p.carry.position.set(p.x, 2.25, p.z); p.carry.rotation.y = p.yaw; p.carry.visible = !down; }
@@ -408,17 +425,18 @@
   VS.stepKid = function (k, dt) {
     k.age += dt; k.spd = 0; k.ch = Math.min(1, k.ch + dt / 45); if (k.shield > 0) { k.shield -= dt; S.mobs.forEach(function (m) { if (!m.dead && dist(m, k) < 3.5) { m.kx = (m.x - k.x) * 3; m.kz = (m.z - k.z) * 3; } }); }
     var par = k.parents.filter(function (p) { return !p.dead && !p.away; }), wave = VS.city.wave;
-    var tx, tz;
-    if (wave || !par.length) { tx = -2 + (S.kids.indexOf(k) % 4) * 1.3; tz = -1.5; }
+    var tx, tz, sit = false;
+    if (k.conte && !wave) { tx = k.conte.x; tz = k.conte.z; sit = dist(k, k.conte) < 0.9; }
+    else if (wave || !par.length) { tx = -2 + (S.kids.indexOf(k) % 4) * 1.3; tz = -1.5; }
     else { var p = par[(k.age / 25 | 0) % par.length]; tx = p.x - Math.sin(p.yaw) * 1.2; tz = p.z - Math.cos(p.yaw) * 1.2; if (p.task && ['gather', 'hunt', 'defend', 'raid'].indexOf(p.task.k) >= 0) { tx = 4 * Math.sin(S.t * 0.15 + k.age); tz = 9 + 3 * Math.cos(S.t * 0.11 + k.age); } }
-    VS.move(k, tx, tz, wave ? 3.6 : 2.6, dt, 0.8); W.pushOut(k, 0.25); k.rig.root.position.set(k.x, 0, k.z); k.rig.root.rotation.y = k.yaw; k.rig.animate(dt, { speed: k.spd });
+    VS.move(k, tx, tz, wave ? 3.6 : 2.6, dt, 0.8); W.pushOut(k, 0.25); k.rig.root.position.set(k.x, 0, k.z); if (sit) VS.face(k, k.conte.p.x, k.conte.p.z, dt); k.rig.root.rotation.y = k.yaw; k.rig.animate(dt, { speed: k.spd, sit: sit });
     if (k.ch >= 1) {
       if (VS.nearestMob(k, 12)) kidPower(k, ' contre les monstres');
       else if (k.power === 'soin' && par.some(function (p) { return p.hp < p.maxHp * 0.5; })) kidPower(k, ' pour soigner ses parents');
       else if (Math.random() < dt * 0.008) kidPower(k, ' pour s\'amuser');
     }
     if (k.age > 420) { // devient adulte
-      var np = VS.makePerson(k.x, k.z, VS.makeMorph({ f: k.rig.morph.f, seed: k.rig.morph.seed })); np.name = k.name; np.skin = k.look.skin; np.hair = k.look.hair; np.sig = ''; VS.redress(np); np.xp = 6;
+      var np = VS.makePerson(k.x, k.z, VS.makeMorph({ f: k.rig.morph.f, seed: k.rig.morph.seed })); np.name = k.name; np.skin = k.look.skin; np.hair = k.look.hair; np.sig = ''; np.years = 17; np.legend = k.legend; VS.redress(np); np.xp = 6;
       k.parents.forEach(function (q) { VS.aff(np, q, 0.7); });
       k.rig.dispose(); S.kids.splice(S.kids.indexOf(k), 1); VS.news(np.name + ' a grandi et rejoint les adultes', 'good');
     }
@@ -426,7 +444,7 @@
 
   // les corps se bousculent
   VS.separate = function () {
-    var all = S.people.filter(function (p) { return !p.dead && !p.away && !(p.down > 0); }).concat(S.mobs.filter(function (m) { return !m.dead && !(m.down > 0) && !m.flying; }), S.kids);
+    var all = S.people.filter(function (p) { return !p.dead && !p.away && !(p.down > 0); }).concat(S.mobs.filter(function (m) { return !m.dead && !(m.down > 0) && !m.flying; }), S.kids, S.allies);
     for (var i = 0; i < all.length; i++) for (var j = i + 1; j < all.length; j++) {
       var a = all[i], b = all[j], dx = b.x - a.x, dz = b.z - a.z, r = (a.radius || 0.34) + (b.radius || 0.34);
       if (Math.abs(dx) > r || Math.abs(dz) > r) continue;

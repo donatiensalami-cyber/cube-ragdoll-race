@@ -309,6 +309,6 @@
     if (kind === 'arc') { var bow = VS.prop('arc', function (S) { var R = []; for (var i = 0; i < 13; i++) { var a = (i / 12 - 0.5) * 2; R.push([0, a * 0.62, -0.16 * Math.abs(a) * Math.abs(a) - (Math.abs(a) > 0.9 ? -0.05 : 0), 0.017 * (1.15 - Math.abs(a) * 0.65)]); } S.loft(R, { c: 0x7a4f28, b: 'o', t: M.leather, n: 7, tube: true }); S.loft([[0, -0.05, 0, 0.022], [0, 0.05, 0, 0.022]], { c: 0x3a2618, b: 'o', t: M.leather, n: 8 }); S.loft([[0, -0.6, -0.13, 0.0028], [0, 0, -0.14, 0.0028], [0, 0.6, -0.13, 0.0028]], { c: 0xe8e0d0, b: 'o', t: M.cloth, n: 4, tube: true }); }); bow.rotation.x = Math.PI / 2; bow.position.set(-0.02, y, 0); this.j.handL.add(bow); this.gear.push(bow); return; }
     var G = GEAR[kind], m = VS.prop(kind, G.f); m.position.set(0.022, y, 0.004); this.j.handR.add(m); this.gear.push(m); this.tip = G.tip; this.two = G.two || 0;
   }
-  VS.holdGear = hold;
+  VS.holdGear = hold; VS.GEAR = GEAR; VS.gearKit = { shaft: shaft, wrap: wrap, blade: blade };
   VS.humanHead = head;
 })();
