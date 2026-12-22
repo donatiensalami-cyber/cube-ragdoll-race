@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Ville Sim</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#222b45;color:#efe8da;font:13px/1.4 system-ui,'Segoe UI',sans-serif;user-select:none}
+#gl{position:fixed;inset:0;display:block;touch-action:none}
+.panel{position:fixed;background:rgba(24,20,18,.82);border:1px solid rgba(239,232,218,.14);border-radius:6px;z-index:5}
+#stats{left:10px;top:10px;width:212px;padding:10px 12px;max-height:calc(100% - 70px);overflow:auto}
+.wave{font:600 16px Georgia,serif;margin-bottom:8px}.wave.soon{color:#ffb45a}.wave.now{color:#ff6a50}
+.row{display:flex;justify-content:space-between;gap:8px}.row span{opacity:.72}.row b{font-weight:600;font-variant-numeric:tabular-nums}
+.gold b{color:#e8c670}.ore b{color:#c79bff}
+.mood{margin-bottom:6px}.mood i{display:block;height:5px;border-radius:3px;margin-top:2px}.mood small{display:block;opacity:.6;font-size:11px}
+hr{border:0;border-top:1px solid rgba(239,232,218,.16);margin:7px 0}
+.site{margin-top:8px;color:#d9c58a}
+#top{right:10px;top:10px;display:flex;gap:4px;padding:5px}
+button{font:inherit;color:inherit;background:rgba(239,232,218,.08);border:1px solid rgba(239,232,218,.18);border-radius:4px;padding:4px 10px;cursor:pointer}
+button:hover{background:rgba(239,232,218,.18)}button.on{background:#d9c58a;color:#1c1613;border-color:#d9c58a}
+button:focus-visible{outline:2px solid #d9c58a;outline-offset:1px}
+#journal{right:10px;bottom:52px;width:300px;padding:8px 12px;max-height:34%;overflow:hidden}
+#journal h3{margin:0 0 4px;font:600 13px Georgia,serif}#journal p{margin:3px 0;opacity:.88;font-size:12px}#journal p.good{color:#b5dc92}#journal p.bad{color:#f0a08a}#journal small{opacity:.6;display:block;margin-top:5px}
+#card{right:10px;top:54px;width:250px;padding:12px 14px;display:none;max-height:calc(100% - 110px);overflow:auto;z-index:8}
+#card h2{margin:0;font:600 20px Georgia,serif}#card p{margin:7px 0}#card .sub{opacity:.75;margin-top:2px}#card .act{color:#d9c58a}#card em{color:#f0a08a;font-style:normal}
+#close{position:absolute;right:8px;top:8px;padding:0 8px}
+.need{display:flex;align-items:center;gap:8px;margin:2px 0}.need span{width:96px;opacity:.75;font-size:12px}.need u{flex:1;height:6px;background:rgba(0,0,0,.45);border-radius:3px;overflow:hidden}.need i{display:block;height:100%}
+#people{position:fixed;left:10px;right:10px;bottom:10px;display:flex;gap:4px;overflow-x:auto;z-index:6;padding-bottom:2px}
+#people button{flex:none;background:rgba(24,20,18,.85);position:relative;padding:5px 10px 7px}#people button.on{background:#d9c58a}
+#people i{position:absolute;left:0;bottom:0;height:3px;background:#74c255;border-radius:2px}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.tag{position:absolute;left:0;top:0;white-space:nowrap;text-align:center;font:600 11px system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 3px #000}
+.tag small{display:block;font-weight:400;opacity:.85}.tag.sel{color:#ffdf8a;font-size:13px}
+#banner{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:7;pointer-events:none;font:600 24px Georgia,serif;letter-spacing:.5px;background:rgba(24,20,18,.88);border-top:2px solid #d9c58a;border-bottom:2px solid #d9c58a;padding:7px 26px;opacity:0;transition:opacity .4s;white-space:nowrap;max-width:96%;overflow:hidden}
+#banner.on{opacity:1}
+#help{position:fixed;left:232px;top:14px;font-size:11px;opacity:.75;text-shadow:0 1px 3px #000;z-index:3;pointer-events:none;max-width:calc(100% - 580px)}
+#toggle{display:none}
+body.compact #stats{width:auto;max-height:44%;font-size:11px;top:52px}
+body.compact #journal{display:none}
+body.compact #help{display:none}
+body.compact #card{width:220px}
+@media (max-width:760px){#toggle{display:block}body:not(.compact) #stats{top:52px}body.compact #stats .row,body.compact #stats hr,body.compact #stats .site{display:none}body.compact #stats .gold{display:flex}#banner{font-size:17px;top:110px}#card{top:auto;bottom:52px;max-height:46%}}
+</style>
+</head>
+<body>
+<div id="tags"></div>
+<div id="stats" class="panel"></div>
+<div id="top" class="panel">
+  <button id="toggle">Infos</button>
+  <button data-speed="0">Pause</button><button data-speed="1">x1</button><button data-speed="3">x3</button><button data-speed="8">x8</button>
+  <button id="sound">Son actif</button>
+</div>
+<div id="help">Clic sur un habitant : le suivre. Glisser ou ZQSD : se déplacer. Molette : zoom. Clic droit ou A / E : tourner. Tab : habitant suivant. Espace : pause.</div>
+<div id="journal" class="panel"></div>
+<div id="card" class="panel"></div>
+<div id="people"></div>
+<div id="banner"></div>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/cannon.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/rig.js"></script>
+<script src="js/world.js"></script>
+<script src="js/people.js"></script>
+<script src="js/monsters.js"></script>
+<script src="js/city.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
