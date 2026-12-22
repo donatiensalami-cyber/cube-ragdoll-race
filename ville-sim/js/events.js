@@ -31,13 +31,14 @@
     if (VS.silent) { (Math.random() < 0.6 ? o.a : o.b)[1](); return; }
     if (ask) decide(ask.def || 1); ask = o; o.left = 22; var el = $('choice'); el.innerHTML = '<h3></h3><p></p><div><button></button><button></button></div><small></small><i></i>'; el.querySelector('h3').textContent = o.t; el.querySelector('p').textContent = o.d; var b = el.querySelectorAll('button'); b[0].textContent = o.a[0]; b[1].textContent = o.b[0]; b[0].disabled = o.can && !o.can(); b[0].onclick = function () { decide(0); }; b[1].onclick = function () { decide(1); }; el.className = 'panel on'; VS.sfx('page');
   }
+  VS.choice = choice;
   function decide(i) { var o = ask; if (!o) return; ask = null; $('choice').className = 'panel'; (i || (o.can && !o.can()) ? o.b : o.a)[1](); }
   VS.stepChoice = function (dt) { if (!ask) return; ask.left -= dt; $('choice').querySelector('i').style.width = Math.max(0, ask.left / 22 * 100) + '%'; $('choice').querySelector('small').textContent = 'Sans réponse, ' + (C.mayor ? C.mayor.name : 'la ville') + ' tranchera dans ' + Math.ceil(ask.left) + ' s'; if (ask.left <= 0) decide(Math.random() < 0.5 ? 0 : 1); };
 
   // ---------- incendie ----------
   var FLAME = new T.LatheGeometry([[0, -0.5], [0.34, -0.42], [0.5, -0.2], [0.42, 0.05], [0.2, 0.3], [0, 0.62]].map(function (q) { return new T.Vector2(q[0], q[1]); }), 7);
   VS.startFire = function (why) {
-    if (C.fire || C.wave || C.houses.length < 2) return null; var h = pick(C.houses.filter(function (h) { return !h.busy; })); if (!h) return null;
+    if (C.fire || C.wave || C.houses.length < 2) return null; var h = pick(C.houses.filter(function (h) { return !h.busy && h.st && !h.st.ruin && !h.st.fixing; })); if (!h) return null;
     C.fire = { x: h.x, z: h.z, hp: 16, t: 0, h: h, m: [] }; if (!VS.silent) for (var i = 0; i < 16; i++) { var m = new T.Mesh(FLAME, VS.glowMat(i % 3 ? pick([0xf0641a, 0xff8a24]) : 0xffd070)); m.position.set(h.x + rand(-2.4, 2.4), (h.lvl ? 4 : 2.6) + rand(0, 1), h.z + rand(-1.8, 1.8)); VS.scene.add(m); C.fire.m.push(m); }
     VS.news((why || 'le feu prend dans ') + (h.lvl ? 'une maison' : 'une cabane'), 'bad'); if (!VS.silent) { VS.card('Incendie', h.lvl ? 'Une maison brûle' : 'Une cabane brûle', 'Les habitants courent éteindre les flammes', h, 'red'); VS.sfx('fire'); }
     var n = 0; C.alive().sort(function (a, b) { return dist(a, h) - dist(b, h); }).forEach(function (p) { if (n < 7 && !p.monster && !(p.task && ['raid', 'scene', 'defend'].indexOf(p.task.k) >= 0)) { var a = n++ * 0.9; if (p.carry) { VS.scene.remove(p.carry); p.carry = null; } p.rig.hold(null); VS.setTask(p, 'extinguish', 'éteint l\'incendie', { fire: C.fire, ox: Math.cos(a) * 4.8, oz: Math.sin(a) * 4.4 }); } }); return h;
@@ -45,7 +46,7 @@
   function stepFire(dt) {
     var f = C.fire; if (!f) return; f.t += dt; if (VS.weather.F.rain > 0.4) f.hp -= dt * 0.25;
     f.m.forEach(function (m, i) { var k = clamp(f.hp / 12, 0.15, 1) * (0.9 + Math.sin(S.t * (8 + i) + i) * 0.3); var w = i % 3 ? 1 : 0.6; m.scale.set(0.85 * k * w, 2.5 * k * w, 0.85 * k * w); m.rotation.z = Math.sin(S.t * 5 + i * 2) * 0.16; m.rotation.y += dt * 2; }); if (Math.random() < dt * 14) VS.puff(f.x + rand(-2, 2), f.h.lvl ? 5 : 3.4, f.z + rand(-1.5, 1.5), pick([0x3a3634, 0xff8a2a, 0x56504c]), 1, 1.6, 0.24);
-    if (f.hp <= 0 || f.t > 42) { var lost = f.hp > 0; f.out = true; f.m.forEach(function (m) { VS.scene.remove(m); }); C.fire = null; if (lost) { C.wood = Math.max(0, C.wood - 14); C.food = Math.max(0, C.food - 8); C.vibe(-7, 'incendie'); VS.news('le feu a tout emporté : bois et vivres perdus', 'bad'); } else { C.vibe(4, 'incendie maîtrisé'); VS.news('l\'incendie est maîtrisé', 'good'); } }
+    if (f.hp <= 0 || f.t > 42) { var lost = f.hp > 0; f.out = true; f.m.forEach(function (m) { VS.scene.remove(m); }); C.fire = null; if (lost) { if (f.h.st) C.hurtStruct(f.h.st, f.h.st.max * 0.55, 'ravagée par le feu'); C.wood = Math.max(0, C.wood - 14); C.food = Math.max(0, C.food - 8); C.vibe(-7, 'incendie'); VS.news('le feu a tout emporté : bois et vivres perdus', 'bad'); } else { C.vibe(4, 'incendie maîtrisé'); VS.news('l\'incendie est maîtrisé', 'good'); } }
   }
 
   // ---------- imprévus ----------
@@ -75,7 +76,7 @@
   var NEEDPOP = { fievre: 5, tournoi: 6, voleur: 4, incendie: 3, pourriture: 4 }, t = 48, recent = [];
   VS.fireEvent = function (k) { return EV[k](); };
   VS.stepEvents = function (dt) {
-    stepGuests(dt); stepFire(dt); t -= dt; if (t > 0 || C.wave || C.raid || ask || VS.cine.on || C.waveT - S.t < 26) return; t = 5; var pop = C.alive().length; if (!pop) return;
+    stepGuests(dt); stepFire(dt); t -= dt; if (t > 0 || C.wave || C.alert || C.hunt || C.raid || ask || VS.cine.on || C.waveT - S.t < 26) return; t = 5; var pop = C.alive().length; if (!pop) return;
     var l = Object.keys(EV).filter(function (k) { return recent.indexOf(k) < 0 && pop >= (NEEDPOP[k] || 1); }), k = pick(l); if (!k) return; if (EV[k]() === false) { recent.push(k); recent = recent.slice(-8); return; } recent.push(k); recent = recent.slice(-7); t = rand(38, 72);
   };
 })();

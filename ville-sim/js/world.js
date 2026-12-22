@@ -107,7 +107,7 @@
   };
 
   // ---------- plans de construction (listes de blocs, posés du bas vers le haut) ----------
-  function Plan() { this.p = []; }
+  function Plan() { this.p = []; } W.Plan = Plan;
   Plan.prototype.b = function (w, h, d, x, y, z, c, t, extra) { var o = { s: [w, h, d], p: [x, y, z], c: c, t: t }; if (extra) for (var k in extra) o[k] = extra[k]; this.p.push(o); return this; };
   // coque de murs en tronçons ; door = 'n' (-z), 's' (+z), 'e' (+x), 'w' (-x)
   Plan.prototype.walls = function (x, z, w, d, y0, rows, rh, c, t, door, win) {
@@ -227,6 +227,7 @@
 
   // ---------- camp de départ : feu, rondins, tentes, appentis, caisses, dépôt de bois ----------
   var block = VS.block;
+  W.tents = [];
   (function camp() {
     var fx = W.FIRE.x, fz = W.FIRE.z, i;
     for (i = 0; i < 10; i++) { var a = i / 10 * TAU; block({ s: [0.38, 0.24, 0.38], p: [fx + Math.sin(a) * 0.8, 0.12, fz + Math.cos(a) * 0.8], c: 0x6f6b64, ry: a }); }
@@ -236,9 +237,9 @@
     W.seats = [];
     for (i = 0; i < 6; i++) { var b = i / 6 * TAU + 0.3, sx = fx + Math.sin(b) * 2.7, sz = fz + Math.cos(b) * 2.7; block({ s: [1.5, 0.4, 0.45], p: [sx, 0.2, sz], c: 0x6d4d2e, t: 'plank', ry: b }); W.seats.push({ x: fx + Math.sin(b) * 2.55, z: fz + Math.cos(b) * 2.55, yaw: b + Math.PI }); }
     [[-13, 3, 0x8c7c5c], [-9, 10, 0x6f7558], [9, 11, 0x7d6c5a]].forEach(function (q) {
-      [-1, 1].forEach(function (s) { block({ s: [2.5, 0.08, 2.8], p: [q[0] + s * 0.68, 0.92, q[1]], c: q[2], rz: -s * 0.95 }); });
-      block({ s: [0.1, 1.9, 0.1], p: [q[0], 0.95, q[1] + 1.4], c: 0x4a3826, t: 'plank' });
-      W.addObstacle(q[0], q[1], 2.4, 2.6, 1.8);
+      var hs = [-1, 1].map(function (s) { return block({ s: [2.5, 0.08, 2.8], p: [q[0] + s * 0.68, 0.92, q[1]], c: q[2], rz: -s * 0.95 }); });
+      hs.push(block({ s: [0.1, 1.9, 0.1], p: [q[0], 0.95, q[1] + 1.4], c: 0x4a3826, t: 'plank' }));
+      W.tents.push({ hs: hs, obs: W.addObstacle(q[0], q[1], 2.4, 2.6, 1.8) });
     });
     // entrepôt : appentis en tôle, caisses, bois
     for (i = 0; i < 4; i++) block({ s: [1.45, 0.12, 3.6], p: [11.1 + i * 1.4, 2.5 - i * 0.04, -0.4], c: pick([0x8a7e70, 0x8d6248]), t: 'metal', rx: 0.1 });
@@ -250,6 +251,18 @@
     W.woodStack = [];
     W.stoneStack = [];
   })();
+  // le campement devient une place : pavés, bancs, bassins, puis bannières et braseros
+  W.plaza = function (lv) {
+    var i, a; function b(s, p, c, t, e) { VS.block(Object.assign({ s: s, p: p, c: c, t: t }, e), true); }
+    if (lv === 1) {
+      W.tents.forEach(function (q) { q.hs.forEach(function (h) { VS.puff(h.o.p[0], 1, h.o.p[2], h.o.c, 4, 2, 0.2); VS.unblock(h); }); W.removeObstacle(q.obs); });
+      var cx = gx(0), cz = gz(3); for (var r = 10; r > 0; r--) { g.fillStyle = r % 2 ? '#a59c8b' : '#b4ab99'; g.beginPath(); g.arc(cx, cz, r * PX * 0.98, 0, TAU); g.fill(); } g.strokeStyle = '#8b8374'; for (i = 0; i < 20; i++) { a = i / 20 * TAU; g.beginPath(); g.moveTo(cx + Math.cos(a) * 2 * PX, cz + Math.sin(a) * 2 * PX); g.lineTo(cx + Math.cos(a) * 9.8 * PX, cz + Math.sin(a) * 9.8 * PX); g.stroke(); } tex.needsUpdate = true;
+      for (i = 0; i < 4; i++) { a = i / 4 * TAU + 0.78; var x = Math.sin(a) * 8.6, z = 3 + Math.cos(a) * 8.6; if (x > 5 && z < 5) continue; b([2.4, 0.5, 0.9], [x, 0.25, z], 0x8f887a, 'plain', { ry: a }); b([2.1, 0.5, 0.6], [x, 0.65, z], 0x4d6b38, 'plain', { ry: a }); for (var k = -1; k < 2; k++) b([0.22, 0.22, 0.22], [x + Math.cos(a) * k * 0.6, 1, z - Math.sin(a) * k * 0.6], pick([0xd86a5a, 0xe8c860, 0xd8d0e8])); }
+    } else if (lv === 2) {
+      [[-13, 3]].forEach(function (q) { for (i = 0; i < 12; i++) { a = i / 12 * TAU; b([1.25, 0.7, 0.4], [q[0] + Math.sin(a) * 2.2, 0.35, q[1] + Math.cos(a) * 2.2], 0xb8b0a0, 'brick', { ry: a }); } b([3.6, 0.1, 3.6], [q[0], 0.45, q[1]], 0x6ab8d8, 'glow', { ry: 0.4 }); b([0.8, 2, 0.8], [q[0], 1, q[1]], 0xb8b0a0); b([1.9, 0.25, 1.9], [q[0], 2, q[1]], 0xa8a090, 'plain', { ry: 0.78 }); b([0.4, 0.9, 0.4], [q[0], 2.5, q[1]], 0xd0b050, 'metal'); W.addObstacle(q[0], q[1], 4, 4, 1); W.fountain = { x: q[0], z: q[1] }; });
+      for (i = 0; i < 8; i++) { var tx = (i % 4 - 1.5) * 15, tz = i < 4 ? -9.4 : 15.4; if (Math.abs(tx) < 4) continue; b([0.35, 2, 0.35], [tx, 1, tz], 0x5e4229, 'plank'); b([1.7, 1.5, 1.7], [tx, 2.7, tz], 0x587a3c); b([1.1, 0.9, 1.1], [tx, 3.8, tz], 0x6a8c48); }
+    } else [-30, -20, -10, 10, 20, 30].forEach(function (x) { [-3.6, 9.6].forEach(function (z) { b([0.16, 5.4, 0.16], [x, 2.7, z], 0x2c2622, 'metal'); b([0.08, 2.4, 0.95], [x, 3.9, z + 0.55], x % 20 ? 0x8a2a30 : 0x2f4a78); b([0.1, 0.3, 0.95], [x, 2.6, z + 0.55], 0xd8b04a, 'metal'); b([0.3, 0.3, 0.3], [x, 5.5, z], 0xd8b04a, 'metal'); }); });
+  };
   // piles visibles dans l'entrepôt, suivant le stock
   W.showStock = function (wood, stone) {
     function fill(arr, n, mk) { while (arr.length < n) arr.push(block(mk(arr.length))); while (arr.length > n) VS.unblock(arr.pop()); }

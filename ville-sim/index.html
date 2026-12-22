@@ -35,6 +35,8 @@ button:focus-visible{outline:2px solid #d9c58a;outline-offset:1px}
 #banner{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:7;pointer-events:none;font:600 24px Georgia,serif;letter-spacing:.5px;background:rgba(24,20,18,.88);border-top:2px solid #d9c58a;border-bottom:2px solid #d9c58a;padding:7px 26px;opacity:0;transition:opacity .4s;white-space:nowrap;max-width:96%;overflow:hidden}
 #banner.on{opacity:1}
 #stats .sky{margin:-3px 0 8px;opacity:.9}#stats .sky b{font-family:Georgia,serif}#stats .sky small{opacity:.65;font-size:11px}
+#stats .sky u{display:block;height:3px;background:#ffffff1c;margin:5px 0 2px;text-decoration:none}#stats .sky u i{display:block;height:3px;background:#d9c58a}#stats .bad b{color:#e58a72}
+body.carded #journal{display:none}
 #stage{position:fixed;left:50%;bottom:64px;z-index:7;transform:translate(-50%,24px);opacity:0;pointer-events:none;transition:opacity .35s,transform .5s cubic-bezier(.2,.9,.3,1);text-align:center;background:rgba(24,20,18,.9);border-radius:6px;padding:10px 26px 12px;min-width:240px;max-width:min(440px,90vw);--c:#d9c58a}
 #stage.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}#stage.red{--c:#e07a5e}#stage.rose{--c:#e8a0ae}#stage.blue{--c:#8fb8d8}#stage.violet{--c:#c3a0f0}#stage.grey{--c:#b8b4ac}
 #stage span,#ctitle span{display:block;color:var(--c);font-size:12px}#stage b{display:block;font:600 21px/1.25 Georgia,serif}#stage i,#ctitle i{display:block;height:1px;background:var(--c);margin:6px auto;width:0}#stage.on i{width:100%;transition:width 1s .25s}#stage small{opacity:.8;font-size:12px}#stage button{margin-left:10px;padding:1px 9px;font-size:12px}
@@ -50,7 +52,7 @@ body.compact #stats{width:auto;max-height:44%;font-size:11px;top:52px}
 body.compact #journal{display:none}
 body.compact #help{display:none}
 body.compact #card{width:220px}
-@media (max-width:760px){#toggle{display:block}body:not(.compact) #stats{top:52px}body.compact #stats .row,body.compact #stats hr,body.compact #stats .site{display:none}body.compact #stats .gold{display:flex}#banner{font-size:17px;top:110px}#card{top:auto;bottom:52px;max-height:46%}}
+@media (max-width:760px){#top{left:8px;right:8px;gap:3px;justify-content:space-between}#top button{padding:7px 6px;font-size:11px;white-space:nowrap}#toggle{display:block}body:not(.compact) #stats{top:56px}body.compact #stats{top:56px}body.compact #stats .row,body.compact #stats hr,body.compact #stats .site{display:none}body.compact #stats .gold{display:flex}#banner{font-size:17px;top:110px}#card{top:auto;bottom:52px;max-height:46%}}
 </style>
 </head>
 <body>
@@ -81,9 +83,11 @@ body.compact #card{width:220px}
 <script src="js/people.js"></script>
 <script src="js/monsters.js"></script>
 <script src="js/city.js"></script>
+<script src="js/growth.js"></script>
 <script src="js/weather.js"></script>
 <script src="js/director.js"></script>
 <script src="js/events.js"></script>
+<script src="js/corruption.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

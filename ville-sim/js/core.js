@@ -133,6 +133,10 @@
     }
   };
   VS.effect = function (mesh, life, update) { if (VS.silent) return; scene.add(mesh); fx.push({ m: mesh, life: life, max: life, up: update, own: true }); };
+  // fumée douce : volutes en dégradé, pour les miasmes
+  var soft = (function () { var cv = document.createElement('canvas'); cv.width = cv.height = 64; var g = cv.getContext('2d'); [[32, 32, 30, 0.5], [22, 36, 18, 0.35], [42, 26, 17, 0.35], [38, 42, 15, 0.3]].forEach(function (q) { var r = g.createRadialGradient(q[0], q[1], 0, q[0], q[1], q[2]); r.addColorStop(0, 'rgba(255,255,255,' + q[3] + ')'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }); return new T.CanvasTexture(cv); })();
+  VS.smokeSprite = function (color, op) { var s = new T.Sprite(new T.SpriteMaterial({ map: soft, color: color, transparent: true, opacity: op, depthWrite: false, rotation: Math.random() * 6 })); s.userData.op = op; return s; };
+  VS.smoke = function (x, y, z, color, n, size, spread) { if (VS.silent) return; for (var i = 0; i < n; i++) (function () { var s = VS.smokeSprite(color, 0.7), a = Math.random() * 6.3, v = VS.rand(0.3, 1) * (spread || 1), k = size * VS.rand(0.7, 1.4), up = VS.rand(0.3, 1.1); s.position.set(x, y, z); VS.effect(s, VS.rand(1.1, 2.2), function (f, dt) { var u = 1 - f.life / f.max; s.position.x += Math.cos(a) * v * dt * (1 - u); s.position.z += Math.sin(a) * v * dt * (1 - u); s.position.y += up * dt; s.scale.setScalar(k * (0.5 + u * 1.3)); s.material.opacity = 0.75 * Math.min(1, u * 8) * (1 - u); s.material.rotation += dt * 0.3; }); })(); };
   VS.bolt = function (a, b, color) {
     var pts = [], n = 7;
     for (var i = 0; i <= n; i++) { var u = i / n, j = (i === 0 || i === n) ? 0 : 0.5; pts.push(new T.Vector3(VS.lerp(a.x, b.x, u) + VS.rand(-j, j), VS.lerp(a.y, b.y, u) + VS.rand(-j, j), VS.lerp(a.z, b.z, u) + VS.rand(-j, j))); }

@@ -14,6 +14,7 @@
     if (C.mat() < mat || C.gold < gold || C.ore < (ore || 0)) return false;
     var k = mat ? mat / C.mat() : 0; C.wood -= C.wood * k; C.stone -= C.stone * k; C.gold -= gold; C.ore -= ore || 0; return true;
   }
+  C.spend = spend;
   C.vibe = function (d, why) {
     var h0 = C.mood; C.mood = clamp(C.mood + d, 0, 100);
     if (Math.abs(d) >= 0.9) { C.why = (d > 0 ? '+' : '') + Math.round(d) + ' ' + why; C.whyT = S.t + 8; }
@@ -21,8 +22,8 @@
     if (tier(h0) !== tier(C.mood)) VS.news(['la ville est en crise : grèves, vols et départs', 'les habitants sont mécontents', 'le calme revient', 'la ville est en euphorie'][tier(C.mood)], tier(C.mood) > tier(h0) ? 'good' : 'bad');
   };
   C.moodName = function () { return C.mood >= 75 ? 'euphorie' : C.mood >= 50 ? 'content' : C.mood >= 25 ? 'mécontent' : 'crise'; };
-  C.yieldK = function () { return (C.mood >= 75 ? 1.5 : C.mood >= 50 ? 1 : C.mood >= 25 ? 0.75 : 0.5) * (C.built.ecole ? 1.2 : 1) * (C.lawK.yield || 1) * (VS.weatherYield || 1); };
-  C.capacity = function () { return C.houses.reduce(function (a, h) { return a + (h.lvl ? 3 : 2); }, 0) + C.district.reduce(function (a, d) { return a + (d.done ? d.st.h : 0); }, 0); };
+  C.yieldK = function () { return (C.mood >= 75 ? 1.5 : C.mood >= 50 ? 1 : C.mood >= 25 ? 0.75 : 0.5) * (C.built.ecole === true ? 1.2 : 1) * (C.lawK.yield || 1) * (VS.weatherYield || 1); };
+  C.capacity = function () { return C.houses.reduce(function (a, h) { return a + (h.st && h.st.ruin ? 0 : h.lvl === 2 ? 5 : h.lvl ? 3 : 2); }, 0) + C.district.reduce(function (a, d) { return a + (d.done ? d.st.h : 0); }, 0); };
   C.alive = function () { return S.people.filter(function (p) { return !p.dead && !p.away; }); };
 
   C.need = function () {
@@ -33,26 +34,27 @@
   };
 
   // ---------- économie ----------
-  function tax(p, amount) { var t = amount * 0.3 * (C.built.marche ? 1.4 : 1) * (C.lawK.tax || 1); p.money += amount - t; C.gold += t; }
+  function tax(p, amount) { var t = amount * 0.3 * (C.built.marche === true ? 1.4 : 1) * (C.lawK.tax || 1); p.money += amount - t; C.gold += t; }
   C.deliver = function (p, res) {
     var k = C.yieldK(), n;
     if (res === 'farm' || res === 'hunt') { n = Math.max(1, Math.round((res === 'hunt' ? 6 : 5 * (VS.weatherFarm || 1)) * k)); C.food += n; }
-    else if (res === 'wood') { n = Math.round(9 * k); C.wood += n; }
-    else if (res === 'stone') { n = Math.round(8 * k); C.stone += n; }
-    else { n = Math.max(1, Math.round(k)); C.ore += n; }
-    C.food = Math.min(C.food, 300); C.wood = Math.min(C.wood, 300); C.stone = Math.min(C.stone, 300); C.ore = Math.min(C.ore, 60);
+    else if (res === 'wood') { n = Math.round(9 * k * (C.built.scierie === true ? 1.35 : 1)); C.wood += n; }
+    else if (res === 'stone') { n = Math.round(8 * k * (C.built.scierie === true ? 1.35 : 1)); C.stone += n; }
+    else { n = Math.max(1, Math.round(k)) * (C.built.fonderie === true ? 2 : 1); C.ore += n; }
+    var mx = C.stock(); C.food = Math.min(C.food, mx); C.wood = Math.min(C.wood, mx); C.stone = Math.min(C.stone, mx); C.ore = Math.min(C.ore, 60);
     tax(p, res === 'ore' ? 9 : 5); C.gold += 1.2; VS.sfx('coin', p); W.showStock(C.wood, C.stone);
   };
   C.sale = function (p) { tax(p, 4); C.gold += 1; VS.sfx('coin', p); };
 
   // ---------- chantiers ----------
   function site(o) { o.n = 0; o.prog = 0; o.blocks = []; o.done = false; C.sites.push(o); return o; }
+  C.site = site;
   C.buildHit = function (p, s, power) {
     if (s.done) return;
     s.prog += power * C.yieldK() * (C.lawK.work || 1) * (p.job === 'constructeur' ? 1.5 : 1);
     while (s.prog >= 1 && s.n < s.plan.length) { s.prog -= 1; var b = s.plan[s.n++]; s.blocks.push(VS.block(b, true)); if (s.n % 5 === 0) VS.puff(b.p[0], b.p[1], b.p[2], b.c, 2, 2); }
     tax(p, 0.25); VS.xp(p, 0.08);
-    if (s.n >= s.plan.length) { s.done = true; C.sites.splice(C.sites.indexOf(s), 1); W.showStock(C.wood, C.stone); s.onDone(s); VS.stage('bati', s); }
+    if (s.n >= s.plan.length) { s.done = true; C.sites.splice(C.sites.indexOf(s), 1); W.showStock(C.wood, C.stone); s.onDone(s); if (!s.repair && !s.quiet) VS.stage('bati', s); }
   };
   function firstDone() { if (C.firstBuilding) return; C.firstBuilding = true; W.paveStreets(); VS.news('premiers trottoirs et lampadaires', 'good'); }
   C.addShack = function (instant) {
@@ -60,49 +62,60 @@
     var x = W.PLOTS[i][0], z = W.PLOTS[i][1], door = z < 0 ? 's' : 'n';
     var h = { i: i, x: x, z: z, w: 6, d: 5, door: door, lvl: 0, blocks: [], busy: false };
     C.houses.push(h);
+    function ready() { h.st = C.addStruct({ name: 'une cabane', x: x, z: z, w: 5, d: 4.2, blocks: h.blocks, hp: 40, obs: W.addObstacle(x, z, 5, 4.2, 2.3), set: function () {} }); }
     var plan = W.shack(x, z, door, i);
-    if (instant) { h.blocks = plan.map(function (b) { return VS.block(b); }); h.obs = W.addObstacle(x, z, 5, 4.2, 2.3); }
-    else { h.busy = true; site({ name: 'une cabane', x: x, z: z, w: 5, d: 4.2, plan: plan, onDone: function (s) { h.blocks = s.blocks; h.busy = false; h.obs = W.addObstacle(x, z, 5, 4.2, 2.3); VS.news('une nouvelle cabane est montée'); } }); }
+    if (instant) { h.blocks = plan.map(function (b) { return VS.block(b); }); ready(); }
+    else { h.busy = true; site({ name: 'une cabane', x: x, z: z, w: 5, d: 4.2, plan: plan, onDone: function (s) { h.blocks = s.blocks; h.busy = false; ready(); VS.news('une nouvelle cabane est montée'); } }); }
     return true;
   };
+  function raze(st) { C.dropStruct(st); st.blocks.forEach(function (b) { VS.puff(b.o.p[0], b.o.p[1], b.o.p[2], b.o.c, 1, 3, 0.3); VS.unblock(b); }); if (st.obs) W.removeObstacle(st.obs); VS.sfx('crumble', st); }
   function renovate(h) {
-    h.busy = true;
-    h.blocks.forEach(function (b) { if (b) { VS.puff(b.o.p[0], b.o.p[1], b.o.p[2], b.o.c, 1, 3, 0.3); VS.unblock(b); } }); h.blocks = []; if (h.obs) W.removeObstacle(h.obs); h.obs = null; VS.sfx('crumble', h);
-    VS.news('une cabane est démolie : une maison en briques va la remplacer');
-    site({ name: 'une maison en briques', x: h.x, z: h.z, w: 6, d: 5, plan: W.house(h.x, h.z, h.door, h.i), onDone: function (s) { h.blocks = s.blocks; h.lvl = 1; h.busy = false; h.obs = W.addObstacle(h.x, h.z, 6, 5, 4); firstDone(); C.vibe(5, 'maison en briques'); VS.news('une maison en briques est terminée', 'good'); } });
+    h.busy = h.redo = true; raze(h.st); h.st = null; VS.news('une cabane est démolie : une maison en briques va la remplacer');
+    site({ name: 'une maison en briques', x: h.x, z: h.z, w: 6, d: 5, plan: W.house(h.x, h.z, h.door, h.i), onDone: function (s) { h.lvl = 1; h.busy = false; h.st = C.addStruct({ name: 'une maison en briques', x: h.x, z: h.z, w: 6, d: 5, blocks: s.blocks, hp: 75, obs: W.addObstacle(h.x, h.z, 6, 5, 4), set: function () {} }); firstDone(); C.vibe(5, 'maison en briques'); VS.news('une maison en briques est terminée', 'good'); } });
   }
+  C.upgradeHouse = function (h) {
+    h.busy = true; raze(h.st); h.st = null; VS.news('une maison en briques cède la place à une maison bourgeoise');
+    site({ name: 'une maison bourgeoise', x: h.x, z: h.z, w: 6.4, d: 5.4, plan: W.house2(h.x, h.z, h.door, h.i), onDone: function (s) { h.lvl = 2; h.busy = false; h.st = C.addStruct({ name: 'une maison bourgeoise', x: h.x, z: h.z, w: 6.4, d: 5.4, blocks: s.blocks, hp: 110, obs: W.addObstacle(h.x, h.z, 6.4, 5.4, 7), set: function () {} }); C.vibe(5, 'maison bourgeoise'); VS.news('une maison bourgeoise est terminée', 'good'); } });
+  };
   function publicSite(key) {
     var B = W.PUBLIC[key]; C.built[key] = 'site';
     VS.news('début du chantier : ' + B.n.toLowerCase());
-    site({ name: B.n.toLowerCase(), x: B.x, z: B.z, w: B.w, d: B.d, plan: W.publicPlan(key), onDone: function () { C.built[key] = true; W.addObstacle(B.x, B.z, B.w, B.d, 5); VS.sign(B.x, B.z, B.n.toUpperCase(), key === 'mairie' || key === 'ecole' || key === 'hopital' ? 10 : 7, 5.5); firstDone(); C.vibe(8, 'nouveau bâtiment'); VS.news(B.n + ' : ' + B.bonus, 'good'); } });
+    site({ name: B.n.toLowerCase(), x: B.x, z: B.z, w: B.w, d: B.d, plan: W.publicPlan(key), onDone: function (s) { C.built[key] = true; C.addStruct({ name: B.n.toLowerCase(), x: B.x, z: B.z, w: B.w, d: B.d, blocks: s.blocks, hp: B.own ? 150 : 120, obs: W.addObstacle(B.x, B.z, B.w, B.d, 5), set: function (v) { C.built[key] = v ? true : 'ruine'; } }); if (B.own) { var sg = VS.textSprite(B.n.toUpperCase(), null, 5.5); sg.position.set(B.x + (B.door === 'w' ? -1 : B.door === 'e' ? 1 : 0) * (B.w / 2 + 1.6), 3.7, B.z + (B.door === 's' ? B.d / 2 + 2.4 : 0)); VS.scene.add(sg); } else VS.sign(B.x, B.z, B.n.toUpperCase(), key === 'mairie' || key === 'ecole' || key === 'hopital' ? 10 : 7, 5.5); if (key === 'merveille') { C.vibe(25, 'la Grande Flèche'); C.festT = S.t * 0 + 3; } firstDone(); C.vibe(8, 'nouveau bâtiment'); VS.news(B.n + ' : ' + B.bonus, 'good'); } });
   }
+  C.publicSite = publicSite;
   function towerSite() {
     var q = W.TOWERS[C.towers.length], t = { x: q[0], z: q[1], cd: 0, done: false }; C.towers.push(t);
-    site({ name: 'une tour de guet', x: t.x, z: t.z, w: 3.2, d: 3.2, plan: W.towerPlan(t.x, t.z), onDone: function () { t.done = true; W.addObstacle(t.x, t.z, 2.4, 2.4, 6); C.vibe(4, 'tour de guet'); VS.news('une tour de guet veille sur la ville', 'good'); } });
+    site({ name: 'une tour de guet', x: t.x, z: t.z, w: 3.2, d: 3.2, plan: W.towerPlan(t.x, t.z), onDone: function (s) { t.done = true; t.st = C.addStruct({ name: 'une tour de guet', x: t.x, z: t.z, w: 2.4, d: 2.4, blocks: s.blocks, hp: 55, obs: W.addObstacle(t.x, t.z, 2.4, 2.4, 6), set: function (v) { t.done = v; } }); C.vibe(4, 'tour de guet'); VS.news('une tour de guet veille sur la ville', 'good'); } });
   }
-  function districtSite(st) {
-    var q = W.DISTRICT[C.district.length], d = { x: q.x, z: q.z, st: st, done: false }; C.district.push(d);
+  C.upgradeTower = function (t) {
+    raze(t.st); t.st = null; t.done = false;
+    site({ name: 'une tour de pierre', x: t.x, z: t.z, w: 3.2, d: 3.2, plan: W.towerPlan2(t.x, t.z), onDone: function (s) { t.done = true; t.lvl = 2; t.st = C.addStruct({ name: 'une tour de pierre', x: t.x, z: t.z, w: 3, d: 3, blocks: s.blocks, hp: 120, obs: W.addObstacle(t.x, t.z, 3, 3, 9), set: function (v) { t.done = v; } }); C.vibe(3, 'tour de pierre'); VS.news('une baliste veille en haut d\'une tour de pierre', 'good'); } });
+  };
+  C.upgradeDistrict = function (d, st) { raze(d.sr); d.sr = null; d.done = false; districtSite(st, d); };
+  function districtSite(st, d) {
+    if (!d) { var q0 = W.DISTRICT[C.district.length]; d = { x: q0.x, z: q0.z }; C.district.push(d); } var q = d; d.st = st; d.done = false; d.busy = true;
     VS.news('quartier neuf : chantier ' + st.n);
-    site({ name: st.n, x: q.x, z: q.z, w: 8.4, d: 8.4, plan: W.stylePlan(st.k, q.x, q.z), onDone: function () { d.done = true; W.addObstacle(q.x, q.z, 8, 8, 6); firstDone(); C.vibe(st.cost > 60 ? 6 : 3, st.n); VS.news(st.n + ' terminé dans le quartier neuf', 'good'); } });
+    site({ name: st.n, x: q.x, z: q.z, w: 8.4, d: 8.4, plan: W.stylePlan(st.k, q.x, q.z), onDone: function (s) { d.done = true; d.busy = false; d.sr = C.addStruct({ name: st.n, x: q.x, z: q.z, w: 8, d: 8, blocks: s.blocks, hp: 70 + st.cost * 0.3, obs: W.addObstacle(q.x, q.z, 8, 8, 6), set: function (v) { d.done = v; } }); firstDone(); C.vibe(st.cost > 60 ? 6 : 3, st.n); VS.news(st.n + ' terminé dans le quartier neuf', 'good'); } });
   }
   // plan d'urbanisme : la ville bâtit selon ses moyens
   var ORDER = ['house', 'boulangerie', 'house', 'tower', 'armurerie', 'house', 'mairie', 'tower', 'cafe', 'house', 'marche', 'tower', 'house', 'ecole', 'house', 'tower', 'hopital', 'monument', 'house', 'tower', 'house', 'tower', 'house'];
   function plan() {
-    var max = C.alive().length >= 9 ? 2 : 1;
+    var max = C.maxSites();
     var homeless = C.alive().length >= C.capacity() && C.houses.length < W.PLOTS.length;
     if (homeless && C.sites.length < 2 && spend(10, 0)) { C.addShack(false); return; }
+    if (C.growPlan()) return;
     if (C.sites.length >= max) return;
     var looked = 0, hc = 0, tc = 0;
     for (var i = 0; i < ORDER.length && looked < 3; i++) {
       var k = ORDER[i];
-      if (k === 'house') { hc++; if (C.houses.filter(function (h) { return h.lvl || (h.busy && h.blocks.length === 0 && h.obs === null); }).length >= hc) continue; var h = C.houses.filter(function (h) { return !h.lvl && !h.busy; })[0]; if (!h) continue; looked++; if (spend(24, 6)) { renovate(h); return; } }
+      if (k === 'house') { hc++; if (C.houses.filter(function (h) { return h.lvl || h.redo; }).length >= hc) continue; var h = C.houses.filter(function (h) { return !h.lvl && !h.busy && !(h.st && (h.st.ruin || h.st.fixing)); })[0]; if (!h) continue; looked++; if (spend(24, 6)) { renovate(h); return; } }
       else if (k === 'tower') { tc++; if (C.towers.length >= tc || C.waveN < 1) continue; looked++; if (spend(20, 10)) { towerSite(); return; } }
-      else if (k === 'monument') { if (C.monument) continue; looked++; if (spend(80, 70)) { C.monument = 'site'; VS.news('début du monument de la ville'); site({ name: 'le monument', x: W.MONUMENT.x, z: W.MONUMENT.z, w: 7, d: 7, plan: W.monumentPlan(), onDone: function () { C.monument = true; W.addObstacle(W.MONUMENT.x, W.MONUMENT.z, 7, 7, 4); C.vibe(20, 'monument'); C.festT = S.t + 2; } }); return; } }
+      else if (k === 'monument') { if (C.monument) continue; looked++; if (spend(80, 70)) { C.monument = 'site'; VS.news('début du monument de la ville'); site({ name: 'le monument', x: W.MONUMENT.x, z: W.MONUMENT.z, w: 7, d: 7, plan: W.monumentPlan(), onDone: function (s) { C.monument = true; C.addStruct({ name: 'le monument', x: W.MONUMENT.x, z: W.MONUMENT.z, w: 7, d: 7, blocks: s.blocks, hp: 160, obs: W.addObstacle(W.MONUMENT.x, W.MONUMENT.z, 7, 7, 4), set: function (v) { C.monument = v ? true : 'ruine'; } }); C.vibe(20, 'monument'); C.festT = S.t + 2; } }); return; } }
       else { if (C.built[k]) continue; looked++; var B = W.PUBLIC[k]; if (spend(B.mat, B.cost)) { publicSite(k); return; } }
     }
     var pubs = Object.keys(C.built).length;
     if (pubs >= 3 && C.district.length < W.DISTRICT.length && C.sites.length < max) {
-      var best = null; W.STYLES.forEach(function (st) { if (C.gold >= st.cost && C.mat() >= st.mat && C.ore >= st.ore) best = st; });
+      var best = C.styleFor(C.district.length, 0);
       if (best && spend(best.mat, best.cost, best.ore)) districtSite(best);
     }
   }
@@ -111,15 +124,16 @@
   function stepTowers(dt) {
     C.towers.forEach(function (t) {
       if (!t.done) return; t.cd -= dt; if (t.cd > 0) return;
-      var m = VS.nearestMob(t, 30); if (!m) return;
-      t.cd = 1.3; VS.sfx('bow', t); VS.shoot(t, 7, m, C.ore > 2 ? 0xc79bff : 0xffe2a0, 0.08, 30, function (mm) { VS.hurtMob(mm, C.ore > 2 ? 4.5 : 3.4, t.x, t.z, 0.35, null); });
+      var big = t.lvl === 2, m = VS.nearestMob(t, (big ? 36 : 30) + (C.built.observatoire === true ? 6 : 0)); if (!m) return;
+      t.cd = 1.3; VS.sfx('bow', t); VS.shoot(t, big ? 9.8 : 7, m, C.ore > 2 ? 0xc79bff : 0xffe2a0, big ? 0.14 : 0.08, 30, function (mm) { VS.hurtMob(mm, (C.ore > 2 ? 4.5 : 3.4) * (big ? 1.9 : 1), t.x, t.z, 0.35, null); });
     });
   }
 
   // ---------- forge : armes, armures, pouvoirs uniques ----------
   function forge() {
-    var k = C.built.armurerie === true ? 0.65 : 1, list = C.alive().filter(function (p) { return !p.monster; }).sort(function (a, b) { return b.xp + b.kills - a.xp - a.kills; });
+    var k = (C.built.armurerie === true ? 0.65 : 1) * (C.built.fonderie === true ? 0.75 : 1), list = C.alive().filter(function (p) { return !p.monster; }).sort(function (a, b) { return b.xp + b.kills - a.xp - a.kills; });
     if (!list.length || C.wave) return;
+    if (C.gold > 900 && C.ore < 24 && !C.sites.some(function (s) { return !s.repair; })) { C.gold -= 90; C.ore += 4; }
     var taken = {}; S.people.forEach(function (p) { if (p.power) taken[p.power] = true; });
     var free = Object.keys(VS.POWERS).filter(function (x) { return !taken[x]; });
     var cand = list.filter(function (p) { return !p.power; })[0];
@@ -154,7 +168,7 @@
     if (!deadly) { p.hp = 3; p.down = Math.max(p.down || 0, 3.5); p.hurtT = S.t; p.safeUntil = S.t + 12; VS.news(p.name + ' a de graves blessures', 'bad'); VS.knock(p, rand(-2, 2), 3, rand(-2, 2), 3.5); return; }
     if (w) w.deaths++;
     p.dead = true; p.hp = 0; VS.endForm(p); VS.knock(p, rand(-3, 3), 4, rand(-3, 3), 99); p.deadT = S.t; if (p.carry) { VS.scene.remove(p.carry); p.carry = null; }
-    C.vibe(-8, 'mort de ' + p.name); VS.sfx('bell'); VS.news(p.name + ' a succombé' + (by ? ' sous les coups de ' + (by.nem ? by.nem.name : by.D.n.toLowerCase()) : ''), 'bad');
+    C.vibe(-8, 'mort de ' + p.name); VS.sfx('bell'); VS.news(p.name + ' a succombé' + (by ? ' sous les coups ' + (by.nem ? 'de ' + by.nem.name : 'd\'' + VS.un(by.D)) : ''), 'bad');
     S.people.forEach(function (q) {
       if (q === p || q.dead) return;
       var close = q.spouse === p || q.bff === p || VS.aff(q, p) > 0.45;
@@ -188,7 +202,8 @@
   // ---------- société ----------
   function jobs(alive) {
     var n = alive.length, want = [];
-    if (n >= 3) want = ['constructeur', 'bûcheron', 'cueilleur', 'mineur', 'chasseur', 'constructeur', 'porteur', 'bûcheron', 'policier', 'commerçant', 'cueilleur', 'mineur', 'constructeur', 'porteur', 'chasseur', 'bûcheron', 'policier', 'mineur', 'cueilleur', 'commerçant'].slice(0, n);
+    if (n >= 3) want = ['constructeur', 'bûcheron', 'cueilleur', 'mineur', 'chasseur', 'constructeur', 'porteur', 'bûcheron', 'policier', 'commerçant', 'cueilleur', 'mineur', 'constructeur', 'porteur', 'chasseur', 'bûcheron', 'policier', 'mineur', 'cueilleur', 'commerçant', 'constructeur', 'porteur', 'bûcheron', 'mineur', 'constructeur', 'policier', 'chasseur', 'bûcheron', 'cueilleur', 'constructeur', 'mineur', 'porteur'].slice(0, n);
+    if (n >= 6 && (C.clueSeen || C.built.enquete === true)) for (var iq = C.built.enquete === true ? Math.min(3, 1 + (n / 8 | 0)) : 1; iq > 0; iq--) want.splice(5, 0, 'enquêteur'); want = want.slice(0, n);
     var pool = want.slice(), free = [];
     alive.forEach(function (p) { var i = pool.indexOf(p.job); if (i >= 0) pool.splice(i, 1); else free.push(p); });
     free.forEach(function (p) { p.job = pool.length ? pool.shift() : null; });
@@ -204,7 +219,7 @@
       if (p.loy < 0.12 && C.mood < 30 && alive.length > 3 && Math.random() < 0.02 && C.mayor !== p) { VS.news(p.name + ' déserte la ville', 'bad'); C.vibe(-4, 'désertion'); VS.removePerson(p); return; }
       // deuil : un chagrin trop lourd peut transformer
       if (p.grief >= 1 && !C.wave && !p.monster && (has(p, 'colérique') || has(p, 'solitaire')) && Math.random() < 0.012 && alive.length > 3) { p.monster = true; p.grief = 0; p.rig.setScale(1.35); p.rig.dress({ skin: 0x5a4a6a, fur: true }); p.sig = 'monstre'; VS.setTask(p, 'rampage', 'fou de chagrin', { dur: 30 }); VS.stage('sombre', p); VS.news(p.name + ', fou de chagrin, devient un monstre', 'bad'); C.vibe(-9, 'un des nôtres a sombré'); VS.sfx('growl'); }
-      else if (p.grief > 0) p.grief = Math.max(0, p.grief - 0.004);
+      else if (p.grief > 0) p.grief = Math.max(0, p.grief - (C.built.chapelle === true ? 0.012 : 0.004));
       // découverte : loin de la ville, certains sentent la présence des camps
       if (p.task && (p.task.res === 'ore' || p.task.res === 'stone' || p.task.k === 'hunt') && Math.random() < 0.004) { var i = W.CAMPS.map(function (c, i) { return i; }).filter(function (i) { return !p.knows[i]; })[0]; if (i != null && (i === 0 || VS.rank(p) >= i)) { p.knows[i] = true; VS.news(p.name + ' a flairé ' + W.CAMPS[i].name); } }
     });
@@ -245,14 +260,14 @@
     if (C.built.boulangerie === true) C.food += dt * 0.06;
     C.forgeT -= dt; if (C.forgeT <= 0) { C.forgeT = 9; forge(); }
     C.lawT -= dt; if (C.lawT <= 0) { C.lawT = 110; vote(); }
-    stepTowers(dt);
+    stepTowers(dt); C.stepGrowth(dt); VS.stepCorruption(dt);
     // nouveaux arrivants
     C.newT -= dt * (C.lawK.newcomers || 1);
     var pop = C.alive().length;
-    if (C.newT <= 0) { C.newT = pop < 5 ? 28 : 55; if (!C.wave && pop < Math.min(22, C.capacity()) && (C.food > pop || pop < 3) && (C.mood > 30 || pop < 5)) newcomer(); }
+    if (C.newT <= 0) { C.newT = pop < 5 ? 28 : 55; if (!C.wave && pop < Math.min(C.popCap(), Math.max(6, C.capacity())) && (C.food > pop || pop < 3) && (C.mood > 30 || pop < 5)) newcomer(); }
     // naissances
     C.birthT -= dt * (C.lawK.birth || 1);
-    if (C.birthT <= 0) { C.birthT = 50; var couples = C.alive().filter(function (p) { return p.spouse && p.id < p.spouse.id; }); if (couples.length && S.kids.length < 4 && pop + S.kids.length < 24 && C.food > pop * 1.5 && C.mood > 45 && !C.wave) { var c = pick(couples); VS.makeKid(c, c.spouse); } }
+    if (C.birthT <= 0) { C.birthT = 50; var couples = C.alive().filter(function (p) { return p.spouse && p.id < p.spouse.id; }); if (couples.length && S.kids.length < 4 && pop + S.kids.length < C.popCap() + 2 && C.food > pop * 1.5 && C.mood > 45 && !C.wave) { var c = pick(couples); VS.makeKid(c, c.spouse); } }
     // funérailles hors vague
     if (!C.wave && C.deadQueue.length && S.t - C.deadQueue[0].deadT > 7) startFuneral();
     // fêtes et cadeaux

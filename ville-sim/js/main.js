@@ -65,7 +65,7 @@
     if (mx || mz) { view.follow = f = null; var c = Math.cos(view.yaw), s = Math.sin(view.yaw), k = view.dist * 0.8 * dt; view.x += (mx * c + mz * s) * k; view.z += (-mx * s + mz * c) * k; }
     if (keys.KeyQ) view.yaw += dt * 1.5; if (keys.KeyE) view.yaw -= dt * 1.5;
     if (f) { var u = Math.min(1, dt * 6); view.x += (f.x - view.x) * u; view.z += (f.z - view.z) * u; }
-    view.x = VS.clamp(view.x, -75, 135); view.z = VS.clamp(view.z, -80, 82);
+    view.x = VS.clamp(view.x, -75, 135); view.z = VS.clamp(view.z, -86, 82);
     var h = Math.cos(view.pitch) * view.dist, cam = VS.camera;
     cam.position.set(view.x + Math.sin(view.yaw) * h, Math.sin(view.pitch) * view.dist, view.z + Math.cos(view.yaw) * h);
     cam.lookAt(view.x, 0.8, view.z);
@@ -79,8 +79,8 @@
   function sky() {
     var a = (S.t / 300 + 0.12) % 1, e = Math.sin(a * TAU), day = VS.clamp(e * 2.2 + 0.55, 0, 1), dusk = VS.clamp(1 - Math.abs(e + 0.1) * 3, 0, 1);
     var col = VS.scene.background; col.copy(NIGHT).lerp(DAY, day).lerp(DUSK, dusk * 0.6); VS.scene.fog.color.copy(col);
-    VS.sun.intensity = 0.3 + day * 0.65; VS.sun.color.setHex(day > 0.6 ? 0xffe9c8 : dusk > 0.3 ? 0xffb070 : 0x9fb4e8);
-    VS.hemi.intensity = 0.56 + day * 0.2;
+    VS.sun.intensity = 0.3 + day * 0.5; VS.sun.color.setHex(day > 0.6 ? 0xffe9c8 : dusk > 0.3 ? 0xffb070 : 0x9fb4e8);
+    VS.hemi.intensity = 0.56 + day * 0.1;
     sunDir.set(Math.cos(a * TAU) * 0.6, 0.45 + Math.abs(e) * 0.5, 0.35).normalize();
     W.fireLight.intensity = (1.6 - day) * (0.9 + Math.sin(S.t * 13) * 0.12);
     W.flames.forEach(function (m, i) { m.scale.y = (0.7 - i * 0.1) * (0.85 + Math.sin(S.t * (9 + i * 4) + i) * 0.22); m.rotation.y = S.t * (1 + i); });
@@ -153,13 +153,14 @@
     var armed = al.filter(function (p) { return p.weapon || p.power; }).length, loy = al.reduce(function (a, p) { return a + p.loy; }, 0) / Math.max(1, al.length);
     var roam = S.mobs.filter(function (m) { return m.mode === 'roam' && !m.dead; }).length, waveLeft = S.mobs.filter(function (m) { return m.mode === 'wave' && !m.dead; }).length;
     var bricks = C.houses.filter(function (h) { return h.lvl; }).length, pubs = Object.keys(C.built).filter(function (k) { return C.built[k] === true; }).length;
-    var s = C.sites[0];
+    var s = C.sites[0], ru = C.structs.filter(function (q) { return q.ruin; }).length, nr = C.nextRank();
     var h = '<div class="wave ' + (C.wave ? 'now' : C.waveT - S.t < 12 ? 'soon' : '') + '">' + (C.wave ? 'Vague ' + C.wave.n + ' : ' + waveLeft + ' monstres' : 'Vague ' + (C.waveN + 1) + ' dans ' + Math.max(0, Math.round(C.waveT - S.t)) + ' s') + '</div>';
-    var wd = VS.weather.def; h += '<div class="sky"><b>' + C.rankName() + '</b>, jour ' + C.day() + '<br>' + wd.n + (wd.info ? ' <small>' + wd.info + '</small>' : '') + '</div>';
+    var wd = VS.weather.def; h += '<div class="sky"><b>' + C.rankName() + '</b>, jour ' + C.day() + '<br>' + wd.n + (wd.info ? ' <small>' + wd.info + '</small>' : '') + (nr ? '<u><i style="width:' + Math.min(100, C.score() / nr[0] * 100) + '%"></i></u><small>Prochain rang : ' + nr[1] + '</small>' : '') + '</div>';
     h += '<div class="mood"><div class="row"><span>Moral : ' + C.moodName() + '</span><b>' + Math.round(C.mood) + '</b></div><i style="width:' + C.mood + '%;background:' + (C.mood >= 75 ? '#8fcf6a' : C.mood >= 50 ? '#d9c58a' : C.mood >= 25 ? '#d8903c' : '#c8462e') + '"></i><small>' + (C.whyT > S.t ? esc(C.why) : '&nbsp;') + '</small></div>';
     h += row('Caisse', Math.floor(C.gold) + ' pièces', 'gold') + row('Nourriture', Math.floor(C.food)) + row('Bois', Math.floor(C.wood)) + row('Pierre', Math.floor(C.stone)) + row('Minerai précieux', Math.floor(C.ore), 'ore');
-    h += '<hr>' + row('Habitants', al.length + ' / ' + C.capacity()) + row('Maisons en briques', bricks + ' / ' + C.houses.length) + row('Bâtiments publics', pubs + ' / 7') + row('Quartier neuf', C.district.filter(function (d) { return d.done; }).length + ' / 18') + row('Tours de guet', C.towers.filter(function (t) { return t.done; }).length) + row('Monstres errants', roam) + row('Maire', C.mayor ? esc(C.mayor.name) : 'aucun');
+    h += '<hr>' + row('Habitants', al.length + ' / ' + C.capacity()) + row('Maisons en briques', bricks + ' / ' + C.houses.length) + row('Bâtiments publics', pubs + ' / ' + C.pubTotal) + row('Quartier neuf', C.district.filter(function (d) { return d.done; }).length + ' / 18') + row('Tours et remparts', C.towers.filter(function (t) { return t.done; }).length + ' + ' + C.walls.filter(function (w) { return w.done; }).length) + (ru ? row('En ruine', ru, 'bad') : '') + row('Monstres errants', roam) + row('Maire', C.mayor ? esc(C.mayor.name) : 'aucun');
     h += '<hr>' + row('Couples', couples) + row('Pactes d\'amitié', pacts) + row('Enfants', S.kids.length) + row('Armés', armed + ' / ' + al.length) + row('Loyauté', Math.round(loy * 100) + ' %');
+    h += '<hr>' + row('Corruption', C.corrName(), C.corrLevel() > 1 ? 'bad' : '') + row('Enquête', esc(C.inqName()));
     if (s) h += '<div class="site">Chantier : ' + esc(s.name) + ' <b>' + Math.round(s.n / s.plan.length * 100) + ' %</b></div>';
     $('stats').innerHTML = h;
     $('people').innerHTML = al.map(function (p) { return '<button data-id="' + p.id + '" class="' + (p === view.follow ? 'on' : '') + '">' + esc(p.name) + '<i style="width:' + Math.round(100 * p.hp / p.maxHp) + '%"></i></button>'; }).join('');
@@ -167,14 +168,14 @@
   function bar(label, v, color) { return '<div class="need"><span>' + label + '</span><u><i style="width:' + Math.round(VS.clamp(v, 0, 1) * 100) + '%;background:' + color + '"></i></u></div>'; }
   function drawCard() {
     var p = view.follow, c = $('card');
-    if (!p) { c.style.display = 'none'; return; }
+    document.body.classList.toggle('carded', !!p); if (!p) { c.style.display = 'none'; return; }
     c.style.display = 'block';
     var rel = C.alive().filter(function (q) { return q !== p; }).sort(function (a, b) { return Math.abs(VS.aff(p, b)) - Math.abs(VS.aff(p, a)); }).slice(0, 3).map(function (q) { var f = VS.aff(p, q); return esc(q.name) + ' : ' + (p.spouse === q ? 'en couple' : p.bff === q ? 'meilleur ami (pacte)' : f > 0.45 ? 'proche' : f > 0.15 ? 'ami' : f < -0.25 ? 'ennemi' : 'connaissance'); });
     var knows = Object.keys(p.knows).map(function (i) { return W.CAMPS[i].name; });
     var tale = C.stories.filter(function (s) { return s.a === p || s.b === p; }).map(function (s) { return s.arc.n + ' (avec ' + (s.a === p ? s.b : s.a).name + ', chapitre ' + (s.i + 1) + ')'; })[0];
     var foes = C.nemeses.filter(function (n) { return !n.dead && p.grudge[n.id]; }).map(function (n) { return n.name; });
     c.innerHTML = '<button id="close" aria-label="Fermer">x</button><h2>' + esc(p.name) + '</h2><p class="sub">' + esc(VS.rankName(p)) + (C.mayor === p ? ', maire' : '') + (p.job ? ', ' + p.job : '') + '<br>' + p.traits.join(' et ') + '</p><p class="act">' + esc(p.down > 0 ? 'à terre' : p.thought) + '</p>' +
-      bar('Vie ' + Math.ceil(Math.max(0, p.hp)) + '/' + p.maxHp, p.hp / p.maxHp, '#74c255') + bar('Faim', p.hunger, '#d8903c') + bar('Besoin social', p.social, '#6f9fd0') + bar('Colère', p.anger, '#c8462e') + bar('Loyauté', p.loy, '#d9c58a') +
+      bar('Vie ' + Math.ceil(Math.max(0, p.hp)) + '/' + p.maxHp, p.hp / p.maxHp, '#74c255') + bar('Faim', p.hunger, '#d8903c') + bar('Besoin social', p.social, '#6f9fd0') + bar('Colère', p.anger, '#c8462e') + bar('Loyauté', p.loy, '#d9c58a') + (p.known ? bar('Corruption', p.corr / 100, '#9a62c8') : '') + (C.corrHint(p) ? '<p class="act">' + C.corrHint(p) + '</p>' : '') +
       '<p>Arme : ' + (p.weapon ? VS.WEAPONS[p.weapon].n : 'poings nus') + (p.armor ? ', armure' + (p.armor === 2 ? ' de cristal' : '') : '') + '<br>Pouvoir : ' + (p.power ? VS.POWERS[p.power].n : 'aucun') + '<br>Bourse : ' + Math.floor(p.money) + ' pièces · ' + p.kills + ' monstre(s) abattu(s)</p>' +
       (rel.length ? '<p>' + rel.join('<br>') + '</p>' : '') + (tale ? '<p class="act">Histoire en cours : ' + esc(tale) + '</p>' : '') + '<p>Camps connus : ' + (knows.length ? knows.join(', ') : 'aucun') + (foes.length ? '<br><em>Veut se venger de ' + foes.map(esc).join(', ') + '</em>' : '') + '</p>';
     $('close').onclick = function () { select(null); };

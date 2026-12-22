@@ -72,7 +72,7 @@
   var RANKS = { civ: ['Habitant', 'Apprenti', 'Compagnon', 'Maître', 'Notable'], mil: ['Recrue', 'Soldat', 'Sergent', 'Capitaine', 'Commandant'] }, RANK_XP = [0, 8, 25, 60, 120];
   VS.rank = function (p) { var r = 0; for (var i = 0; i < 5; i++) if (p.xp >= RANK_XP[i]) r = i; return r; };
   VS.rankName = function (p) { return RANKS[p.kills >= 3 ? 'mil' : 'civ'][VS.rank(p)]; };
-  VS.xp = function (p, n) { var r = VS.rank(p); p.xp += n; if (VS.rank(p) > r) { p.maxHp += 2; p.hp += 2; p.loy = Math.min(1, p.loy + 0.08); VS.news(p.name + ' passe au rang : ' + VS.rankName(p).toLowerCase(), 'good'); if (VS.stage) VS.stage('rang', p); } };
+  VS.xp = function (p, n) { var r = VS.rank(p); p.xp += n * (VS.city.built.bibliotheque === true ? 1.5 : 1); if (VS.rank(p) > r) { p.maxHp += 2; p.hp += 2; p.loy = Math.min(1, p.loy + 0.08); VS.news(p.name + ' passe au rang : ' + VS.rankName(p).toLowerCase(), 'good'); if (VS.stage) VS.stage('rang', p); } };
   VS.aff = function (a, b, d) { var k = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id; if (S.aff[k] == null) S.aff[k] = rand(-0.1, 0.3); if (d) S.aff[k] = clamp(S.aff[k] + d, -1, 1); return S.aff[k]; };
 
   var WEAP = VS.WEAPONS = {
@@ -93,8 +93,8 @@
   };
 
   function looks(p) {
-    return { skin: p.skin, hair: p.hair, hairStyle: p.hairStyle, stubble: p.stubble, tier: p.tier, job: p.job, armor: p.armor,
-      top: p.tier === 0 ? p.rag : p.tier === 1 ? VS.shade(p.color, 0.6) : p.color, pants: p.tier < 2 ? p.ragP : 0x3a3e4a, boots: p.tier < 2 ? 0x3a2c20 : 0x241a14 };
+    var cs = p.corrSt || 0; return { skin: cs > 1 ? VS.mix(p.skin, 0x6e6a80, cs === 2 ? 0.35 : 0.7) : p.skin, hair: p.hair, hairStyle: p.hairStyle, stubble: p.stubble, tier: p.tier, job: p.job, armor: p.armor,
+      top: p.job === 'enquêteur' ? 0x4a3d30 : p.tier === 0 ? p.rag : p.tier === 1 ? VS.shade(p.color, 0.6) : p.color, pants: p.tier < 2 ? p.ragP : 0x3a3e4a, boots: p.tier < 2 ? 0x3a2c20 : 0x241a14 };
   }
   VS.redress = function (p) {
     var t = p.tier, r = VS.rank(p);
@@ -103,7 +103,7 @@
     if (p.money >= 170 || r >= 3) t = Math.max(t, 3);
     if (r >= 4 || VS.city.mayor === p) t = 4;
     p.tier = t;
-    var sig = [t, p.job, p.armor].join();
+    var sig = [t, p.job, p.armor, p.corrSt > 1 ? p.corrSt : 0].join();
     if (sig !== p.sig) { p.sig = sig; p.rig.dress(looks(p)); }
   };
 
@@ -116,7 +116,7 @@
       skin: pick([0xe8bd96, 0xd9a27a, 0xc08862, 0x9a6a48, 0x74503a, 0xf0cba8]), hair: pick([0x1c1410, 0x3a2617, 0x6a4526, 0xa57a44, 0x8a3a24, 0x55504c]), hairStyle: VS.irand(0, 2), stubble: Math.random() < 0.7,
       rag: pick([0x6d6355, 0x5e594c, 0x74604a, 0x575c50, 0x665058]), ragP: pick([0x4a4236, 0x3f3b33, 0x55483a]), color: pick([0x9a3f34, 0x3c5c80, 0x4f7048, 0x8a6a2c, 0x6a4a78, 0x2f6a68, 0xa8603a, 0x7a3050]),
       tier: 0, hp: 16, maxHp: 16, hunger: rand(0.1, 0.4), social: rand(0.1, 0.5), anger: 0, loy: rand(0.5, 0.7), money: rand(2, 8), xp: 0, kills: 0,
-      job: null, weapon: null, armor: 0, power: null, spouse: null, bff: null, knows: {}, grudge: {}, grief: 0, cd: 0, powCd: 0, task: null, thought: '', thinkT: 0, away: false, dead: false
+      job: null, weapon: null, armor: 0, power: null, spouse: null, bff: null, knows: {}, grudge: {}, grief: 0, corr: 0, corrBy: null, cd: 0, powCd: 0, task: null, thought: '', thinkT: 0, away: false, dead: false
     };
     if (has(p, 'loyal')) p.loy += 0.2;
     p.morph = morph || VS.makeMorph(); p.rig = new VS.Humanoid(null, p.morph); p.body = function () { return p.form || p.rig; };
@@ -141,7 +141,7 @@
 
   VS.hurtPerson = function (p, dmg, fx, fz, force, by) {
     if (p.dead || p.away || S.t < p.safeUntil) return;
-    var red = (p.armor === 2 ? 0.55 : p.armor === 1 ? 0.7 : 1) * (p.form ? 0.6 : 1) * (1 - VS.rank(p) * 0.04);
+    var red = (p.armor === 2 ? 0.55 : p.armor === 1 ? 0.7 : 1) * (p.form ? 0.6 : 1) * (1 - VS.rank(p) * 0.04) * VS.city.wallK();
     VS.strike(p, dmg * red, fx, fz, force);
     if (by && by.isMob) { by.hurtSomeone = true; p.lastBy = by; }
     VS.city.vibe(-0.12, 'habitant blessé');
@@ -152,7 +152,7 @@
   // ---------- combat ----------
   function power(p) { return p.power && POW[p.power]; }
   VS.strength = function (p) { return 1.5 + (p.weapon ? 3 : 0) + p.armor * 1.5 + (p.power ? 5 : 0) + VS.rank(p); };
-  function dmgK(p, m) { return (1 + VS.rank(p) * 0.15) * (p.loy > 0.8 ? 1.15 : 1) * (m.nem && p.grudge[m.nem.id] ? 1.5 : 1) * (p.bff && !p.bff.dead && dist(p, p.bff) < 6 ? 1.25 : 1) * (has(p, 'courageux') ? 1.1 : 1); }
+  function dmgK(p, m) { return (1 + VS.rank(p) * 0.15) * (p.loy > 0.8 ? 1.15 : 1) * (m.nem && p.grudge[m.nem.id] ? 1.5 : 1) * (p.bff && !p.bff.dead && dist(p, p.bff) < 6 ? 1.25 : 1) * (has(p, 'courageux') ? 1.1 : 1) * (VS.city.built.caserne === true ? 1.2 : 1); }
   function land(p, m, dmg, force) { if (m.dead || m.gone) return; VS.hurtMob(m, dmg * dmgK(p, m), p.x, p.z, force, p); }
   function fight(p, m, dt) {
     var P = power(p), d = dist(p, m), extra = m.radius || 0.4;
@@ -206,12 +206,14 @@
       if (fr) return set(p, 'talk', 'discute avec ' + fr.name, { who: fr, dur: 5 });
     }
     if (has(p, 'paresseux') && Math.random() < 0.18) return set(p, 'stroll', 'flâne', { x: rand(-14, 14), z: rand(-8, 14), dur: 6 });
+    if (VS.thinkDoubt(p)) return;
     var site = C.sites.length ? C.sites[0] : null, j = p.job;
+    if (j === 'enquêteur') return VS.thinkInquiry(p);
     var need = C.need();
     if (j === 'constructeur' && site) return set(p, 'build', 'construit : ' + site.name, { site: pick(C.sites), dur: 25 });
     if (j === 'porteur' && site) return set(p, 'haul', 'porte des matériaux', { site: pick(C.sites), phase: 0 });
     if (j === 'policier') return set(p, 'police', 'patrouille', { i: VS.irand(0, 3), dur: 40 });
-    if (j === 'commerçant' && (C.built.marche || C.built.boulangerie)) { var b = W.PUBLIC[C.built.marche ? 'marche' : 'boulangerie'], dp = door(b, b.door, 2.2); return set(p, 'trade', 'tient son étal', { x: dp.x, z: dp.z + rand(-2, 2), dur: 20 }); }
+    if (j === 'commerçant' && (C.built.marche === true || C.built.boulangerie === true)) { var b = W.PUBLIC[C.built.marche === true ? 'marche' : 'boulangerie'], dp = door(b, b.door, 2.2); return set(p, 'trade', 'tient son étal', { x: dp.x, z: dp.z + rand(-2, 2), dur: 20 }); }
     var res = { cueilleur: 'farm', chasseur: 'hunt', 'bûcheron': 'wood', mineur: 'ore' }[j];
     if (j === 'constructeur') res = need === 'farm' || need === 'hunt' ? 'wood' : need;
     var plenty = C.food > S.people.length * 5 + 10;
@@ -318,14 +320,14 @@
       case 'stroll': case 'strike': if (VS.move(p, T.x, T.z, 1.8, dt, 0.6)) { T.dur -= dt; if (T.k === 'strike') { st.cheer = Math.sin(S.t * 3 + p.id) > 0.4; } if (T.dur <= 0) p.task = null; } if (T.tm > 30) p.task = null; break;
       case 'party': if (VS.move(p, T.x, T.z, spd, dt, 0.8)) { st.cheer = Math.sin(S.t * 2.5 + p.id * 2) > -0.2; p.yaw += dt * 1.2; } if (T.tm > T.dur) p.task = null; break;
       case 'funeral': if (VS.move(p, T.x, T.z, 2.4, dt, 0.5)) { st.sad = true; VS.face(p, T.fx, T.fz, dt); } if (T.tm > T.dur) p.task = null; break;
-      case 'shelter': if (VS.move(p, T.x, T.z, 3.8, dt, 1)) { st.sad = true; } if (!C.wave && !VS.nearestMob(p, 14)) p.task = null; break;
+      case 'shelter': if (VS.move(p, T.x, T.z, 3.8, dt, 1)) { st.sad = true; } if (!C.wave && !C.alert && !VS.nearestMob(p, 14)) p.task = null; break;
       case 'flee': {
         var th = VS.nearestMob(p, 18); if (!th || T.tm > 8) { p.task = null; break; }
         var dx = p.x - th.x, dz = p.z - th.z, l = Math.hypot(dx, dz) || 1; VS.move(p, p.x + dx / l * 6 - p.x * 0.15, p.z + dz / l * 6 - p.z * 0.15, 4.2, dt);
         break;
       }
       case 'defend': {
-        var m = VS.nearestMob(p, C.wave ? 90 : 18);
+        var m = VS.nearestMob(p, C.wave || C.alert ? 90 : 18);
         st.combat = true; p.rig.hold(p.weapon);
         if (!m) { p.task = null; break; }
         if (p.hp < p.maxHp * (has(p, 'courageux') ? 0.15 : 0.3) && dist(p, m) < 6 && S.people.length > 2) { set(p, 'shelter', 'se replie, blessé', { x: W.FIRE.x + rand(-4, 4), z: W.FIRE.z + rand(-3, 5) }); break; }
@@ -341,6 +343,7 @@
         if (mm) fight(p, mm, dt); else VS.move(p, R2.camp.x - 3 + (p.id % 4) * 1.6, R2.camp.z + (p.id % 3) * 1.5, R2.home ? 3 : 3.5, dt, 1.5);
         break;
       }
+      case 'doute': case 'preche': case 'sabotage': case 'indice': case 'interroge': case 'traque': case 'fuite': case 'mutation': VS.stepCorrTask(p, T, dt, st, spd); break;
       case 'scene': VS.stepScene(p, T, dt, st, spd); break;
       case 'extinguish': { var fr0 = T.fire; if (!fr0 || fr0.out) { p.task = null; break; } if (VS.move(p, fr0.x + T.ox, fr0.z + T.oz, 4.2, dt, 0.8)) { VS.face(p, fr0.x, fr0.z, dt); st.work = true; if (p.cd <= 0) { p.cd = 1; p.rig.attack('cast', 0.8, 0.35); p.pending = { t: 0.35, f: function () { fr0.hp -= 1; VS.puff((p.x + fr0.x) / 2, 1.6, (p.z + fr0.z) / 2, 0x9fd0e8, 7, 2, 0.12); VS.sfx('ice', p); } }; } } break; }
       case 'return': if (VS.move(p, T.x, T.z, 3.4, dt, 2) || T.tm > 60) p.task = null; break;
@@ -358,9 +361,9 @@
     if (p.away || p.dead) return;
     var C = VS.city;
     p.cd -= dt; p.powCd -= dt; if (p.chat > 0) p.chat -= dt;
-    p.hunger = Math.min(1, p.hunger + dt / 110); p.social = Math.min(1, p.social + dt / (has(p, 'sociable') ? 45 : 90)); p.anger = Math.max(0, p.anger - dt * (C.built.cafe ? 0.02 : 0.008));
+    p.hunger = Math.min(1, p.hunger + dt / 110); p.social = Math.min(1, p.social + dt / (has(p, 'sociable') ? 45 : 90)); p.anger = Math.max(0, p.anger - dt * (C.built.cafe === true ? 0.02 : 0.008));
     if (p.hunger > 0.9) p.anger = Math.min(1, p.anger + dt * 0.02);
-    if (S.t - p.hurtT > 8 || p.hurtT == null) p.hp = Math.min(p.maxHp, p.hp + dt * (C.built.hopital ? 0.55 : 0.25));
+    if (S.t - p.hurtT > 8 || p.hurtT == null) p.hp = Math.min(p.maxHp, p.hp + dt * (C.built.hopital === true ? 0.55 : 0.25));
     p.spd = 0; p.anim = { speed: 0 };
     if (p.pending) { p.pending.t -= dt; if (p.pending.t <= 0) { var f = p.pending.f; p.pending = null; if (!(p.down > 0)) f(); } }
     var down = VS.stepDown(p, dt);
@@ -370,8 +373,8 @@
         p.thinkT = 0.4;
         var k = p.task && p.task.k, m = VS.nearestMob(p, 10);
         var brave = p.weapon || p.power || has(p, 'courageux') || S.people.length <= 2 || !has(p, 'peureux') && p.hp > p.maxHp * 0.6;
-        if (C.wave) { if (k !== 'defend' && k !== 'shelter') { if (brave) VS.setTask(p, 'defend', 'défend la ville'); else VS.setTask(p, 'shelter', 'se met à l\'abri', { x: W.FIRE.x + rand(-5, 5), z: W.FIRE.z + rand(-2, 7) }); } }
-        else if (m && k !== 'defend' && k !== 'raid' && k !== 'flee' && k !== 'shelter' && !(k === 'scene' && VS.cine && VS.cine.on)) { if (p.carry) { VS.scene.remove(p.carry); p.carry = null; } if (brave) VS.setTask(p, 'defend', 'repousse un monstre'); else VS.setTask(p, 'flee', 'fuit un monstre'); }
+        if (C.wave || C.alert) { if (k !== 'defend' && k !== 'shelter' && k !== 'mutation' && !(C.alert && k === 'raid')) { if (brave) VS.setTask(p, 'defend', 'défend la ville'); else VS.setTask(p, 'shelter', 'se met à l\'abri', { x: W.FIRE.x + rand(-5, 5), z: W.FIRE.z + rand(-2, 7) }); } }
+        else if (m && k !== 'defend' && k !== 'raid' && k !== 'flee' && k !== 'shelter' && k !== 'mutation' && !(k === 'scene' && VS.cine && VS.cine.on)) { if (p.carry) { VS.scene.remove(p.carry); p.carry = null; } if (brave) VS.setTask(p, 'defend', 'repousse un monstre'); else VS.setTask(p, 'flee', 'fuit un monstre'); }
       }
       if (!p.task) VS.think(p);
       if (p.task) doTask(p, dt);

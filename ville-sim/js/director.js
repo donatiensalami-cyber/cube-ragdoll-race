@@ -43,9 +43,10 @@
   var KIND = {
     loup: 'Il chasse en meute et vise les blessés', gobelin: 'Petit, rapide, toujours une lame à la main', leopard: 'Il bondit avant qu\'on ne l\'entende', mutant: 'Un bras capable de renverser trois personnes', chauvesouris: 'Elle fond du ciel, les serres en avant', troll: 'Rien ne l\'arrête, sauf le nombre', demon: 'Il apporte le feu avec lui', cyclope: 'Un seul œil, une seule envie : écraser la ville', cosmique: 'Il vient d\'au-delà du ciel et ne marche pas'
   }, met = {}, bossSeen = 0;
-  var RANKS = [[0, 'Campement'], [11, 'Hameau'], [20, 'Village'], [33, 'Bourg'], [48, 'Ville'], [66, 'Cité']]; C.rank = 0;
+  var RANKS = [[0, 'Campement'], [11, 'Hameau'], [20, 'Village'], [33, 'Bourg'], [48, 'Ville'], [66, 'Cité'], [88, 'Métropole'], [112, 'Capitale'], [140, 'Cité éternelle']], PERK = ['', '', 'grenier et scierie autorisés', 'remparts, place pavée, maisons bourgeoises', 'tours de pierre, théâtre, banque', 'observatoire, bassin, quartiers rebâtis', 'quatre chantiers à la fois', 'la Grande Flèche peut s\'élever', 'plus rien ne l\'effacera']; 
   C.rankName = function () { return RANKS[C.rank][1]; };
-  function score() { var b = 0; for (var k in C.built) if (C.built[k] === true) b += 2; return C.alive().length + C.houses.filter(function (h) { return h.lvl; }).length + b + C.district.filter(function (d) { return d.done; }).length * 1.5 + C.towers.filter(function (t) { return t.done; }).length + (C.monument === true ? 3 : 0); }
+  function score() { var b = 0; for (var k in C.built) if (C.built[k] === true) b += 2; return C.alive().length + C.houses.filter(function (h) { return h.lvl; }).length + b + C.district.filter(function (d) { return d.done; }).length * 1.5 + C.towers.filter(function (t) { return t.done; }).length + (C.monument === true ? 3 : 0) + C.houses.filter(function (h) { return h.lvl === 2; }).length * 1.5 + C.towers.filter(function (t) { return t.done && t.lvl === 2; }).length + C.walls.filter(function (w) { return w.done; }).length + C.district.filter(function (d) { return d.done && d.st.cost > 100; }).length + (C.built.merveille === true ? 20 : 0); }
+  C.score = score; C.nextRank = function () { return RANKS[C.rank + 1]; };
   function face(m) { return m.yaw; }
 
   // entrée en scène d'un monstre : pieds, gueule, puis la ville au loin
@@ -61,8 +62,8 @@
     if (VS.silent) return; var t;
     if (k === 'bati') {
       var y = 5; VS.ring(a.x, a.z, Math.max(a.w, a.d), 0xffd98a); VS.ring(a.x, a.z, Math.max(a.w, a.d) * 1.5, 0xfff0c8); VS.puff(a.x, 0.6, a.z, 0xc8b490, 26, 5, 0.24); rise(cap(a.name) + ' : terminé', a.x, y, a.z); cheer(a, 11, 3.2); VS.sfx('bell', a);
-      var first = !C.firstShown || a.name === 'le monument' || a.name === 'mairie'; C.firstShown = C.firstShown || C.firstBuilding; card('Chantier terminé', cap(a.name), C.sites.length + ' chantier(s) en cours', a);
-      if (first && C.firstBuilding) { t = clearAngle(a.x, a.z, 17, 7, 0.4); cine.play({ shots: [orbit({ t: a, d: 4.4, a: t - 0.35, da: 0.8, r: 15, r2: 19, y: 3.5, y2: 9, ly: 2.6, fov: 42 })], kick: 'Une étape de franchie', title: cap(a.name), sub: 'Bâti par les habitants, pierre après pierre' }); }
+      var first = !C.firstShown || ['le monument', 'mairie', 'théâtre', 'observatoire', 'chapelle', 'la grande flèche'].indexOf(a.name) >= 0; C.firstShown = C.firstShown || C.firstBuilding; card('Chantier terminé', cap(a.name), C.sites.length + ' chantier(s) en cours', a);
+      if (first && C.firstBuilding) { var tall = a.plan.reduce(function (m, b) { return Math.max(m, b.p[1]); }, 4), rr = 9 + tall; t = clearAngle(a.x, a.z, rr, 7, 0.4); cine.play({ shots: [orbit({ t: a, d: 4.8, a: t - 0.35, da: 0.8, r: rr, r2: rr * 1.35, y: 3, y2: 4 + tall * 0.7, ly: tall * 0.42, fov: 44 })], kick: 'Une étape de franchie', title: cap(a.name), sub: 'Bâti par les habitants, pierre après pierre' }); }
     } else if (k === 'rang') { VS.ring(a.x, a.z, 2.2, 0xffd98a); a.cheerT = 2.2; if (VS.rank(a) >= 2) card('Montée en grade', a.name, VS.rankName(a), a); else rise(VS.rankName(a), a.x, 2.6, a.z); }
     else if (k === 'pouvoir') {
       t = clearAngle(a.x, a.z, 5, 3, a.yaw); if (!cine.play({ shots: [orbit({ t: a, d: 3.8, a: t - 0.7, da: 1.5, r: 3.6, r2: 5, y: 0.9, y2: 2.6, ly: 1.3, slow: 0.7, on: function () { a.rig.attack('cast', 1.6, 0.8); VS.ring(a.x, a.z, 5, VS.POWERS[a.power].color || 0xb07ae8); VS.puff(a.x, 1.4, a.z, VS.POWERS[a.power].color || 0xb07ae8, 40, 5, 0.2); } })], kick: 'La forge a parlé', title: a.name, sub: 'Pouvoir : ' + VS.POWERS[a.power].n })) card('Pouvoir unique', a.name, VS.POWERS[a.power].n, a, 'violet');
@@ -83,7 +84,7 @@
       else if (fresh.length) entrance(fresh[0], 'Première rencontre', fresh[0].D.n, KIND[fresh[0].k], false);
     } else if (k === 'mort') {
       var last = !S.mobs.some(function (m) { return m !== a && !m.dead && m.mode === a.mode; }), big = a.boss || a.nem;
-      if (big) { cine.shake = 0.8; t = clearAngle(a.x, a.z, 10, 3, Math.atan2(VS.camera.position.x - a.x, VS.camera.position.z - a.z)); cine.play({ force: VS.speed <= 3, shots: [orbit({ t: a, d: 2.6, a: t, da: 0.4, r: 12, r2: 9.5, y: 2.6, y2: 3.2, ly: 1.9, slow: 0.32 }), orbit(b && !b.dead ? { t: b, d: 2.2, a: clearAngle(b.x, b.z, 4, 2, b.yaw + 0.5), da: 0.5, r: 4.4, r2: 3.6, y: 0.9, y2: 1.6, ly: 1.4, slow: 0.5, on: function () { b.cheerT = 3; } } : { t: a, d: 1.6, a: t + 0.35, da: 0.3, r: 7, r2: 12, y: 1.8, y2: 5, ly: 0.8, slow: 0.5 })], kick: a.nem && b && b.grudge && b.grudge[a.nem.id] ? 'Vengeance' : 'Coup de grâce', title: a.nem ? a.nem.name : (a.k === 'cosmique' ? 'L\'Être cosmique' : 'Le Cyclope') + ' est tombé', sub: b ? 'abattu par ' + b.name : '' }); }
+      if (big) { cine.shake = 0.8; t = clearAngle(a.x, a.z, 10, 3, Math.atan2(VS.camera.position.x - a.x, VS.camera.position.z - a.z)); cine.play({ force: VS.speed <= 3, shots: [orbit({ t: a, d: 2.6, a: t, da: 0.4, r: 12, r2: 9.5, y: 2.6, y2: 3.2, ly: 1.9, slow: 0.32 }), orbit(b && !b.dead ? { t: b, d: 2.2, a: clearAngle(b.x, b.z, 4, 2, b.yaw + 0.5), da: 0.5, r: 4.4, r2: 3.6, y: 0.9, y2: 1.6, ly: 1.4, slow: 0.5, on: function () { b.cheerT = 3; } } : { t: a, d: 1.6, a: t + 0.35, da: 0.3, r: 7, r2: 12, y: 1.8, y2: 5, ly: 0.8, slow: 0.5 })], kick: a.nem && b && b.grudge && b.grudge[a.nem.id] ? 'Vengeance' : 'Coup de grâce', title: a.nem ? a.nem.name : a.born ? a.born + ' repose enfin' : (a.k === 'cosmique' ? 'L\'Être cosmique' : 'Le Cyclope') + ' est tombé', sub: b ? 'abattu par ' + b.name : '' }); }
       else if (a.mode === 'wave' && b && b.traits && (last || Math.random() < 0.06)) { t = clearAngle(a.x, a.z, 6, 2, b.yaw + 1.3); var mid = { get x() { return (a.x + b.x) / 2; }, get z() { return (a.z + b.z) / 2; } }; cine.play({ shots: [orbit({ t: mid, d: last ? 2.2 : 1.5, a: t, da: 0.4, r: 6.5, r2: 5.2, y: 1, y2: 1.6, ly: 1.1, slow: 0.2, lin: true })], kick: last ? 'Dernier debout' : '', title: last ? b.name : '', sub: last ? 'met fin à la vague' : '' }); }
     }
   };
@@ -124,10 +125,10 @@
       { t: 'La liste', l: [[0, 'J\'écris les noms de ceux que j\'ai connus.'], [1, 'Mets le mien. En dernier.']], g: 'sit', r: 'Un pacte est scellé', fx: function (a, b) { VS.aff(a, b, 0.35); if (!a.bff && !b.bff) { a.bff = b; b.bff = a; } } }] }
   ];
   C.stories = []; C.tales = []; var talT = 34, scene = null;
-  function free(p) { return p && !p.dead && !p.away && !p.gone && !p.monster && !(p.down > 0) && (!p.task || ['defend', 'raid', 'funeral', 'rampage', 'flee', 'extinguish', 'scene'].indexOf(p.task.k) < 0); }
+  function free(p) { return p && !p.dead && !p.away && !p.gone && !p.monster && !(p.down > 0) && (!p.task || ['defend', 'raid', 'funeral', 'rampage', 'flee', 'extinguish', 'scene', 'traque', 'fuite', 'mutation', 'indice', 'interroge'].indexOf(p.task.k) < 0); }
   VS.stepStories = function (dt) {
     if (scene) stepShow(dt);
-    talT -= dt; if (talT > 0 || C.wave || C.raid || scene || C.waveT - S.t < 24) return; talT = 6;
+    talT -= dt; if (talT > 0 || C.wave || C.alert || C.hunt || C.raid || scene || C.waveT - S.t < 24) return; talT = 6;
     C.stories = C.stories.filter(function (s) { return !s.a.gone && !s.b.gone && !s.a.dead && !s.b.dead; });
     var due = C.stories.filter(function (s) { return S.t >= s.next && free(s.a) && free(s.b); })[0];
     if (!due && C.stories.length < 3) {
@@ -184,7 +185,7 @@
 
   // ---------- paroles au-dessus des têtes ----------
   var CHAT = { bien: ['Le pain est encore chaud.', 'On a bien travaillé.', 'Tu dors mieux, toi ?', 'Ce toit tiendra l\'hiver.', 'On dirait presque une vraie ville.'], mal: ['On ne tiendra pas longtemps.', 'J\'ai entendu quelque chose, cette nuit.', 'Il faudrait partir.', 'Compte les absents.'], faim: ['Il ne reste presque rien.', 'Garde ta part, va.'], pluie: ['Au moins, les champs boivent.', 'Mes bottes prennent l\'eau.'], neige: ['Le puits est gelé.', 'Rentre du bois.'], orage: ['Éloigne-toi des arbres.'], canicule: ['Pas un souffle d\'air.'], brouillard: ['Je ne vois pas la tour.'] };
-  var talk = null;
+  var talk = null; VS.say = function (p, txt, t) { if (!VS.silent) talk = { p: p, txt: txt, t: t || 3.5 }; };
   VS.speech = function (dt) { // renvoie {p, txt} à afficher
     if (scene && scene.say && scene.who >= 0) return { p: scene.who ? scene.s.b : scene.s.a, txt: scene.say };
     if (talk) { talk.t -= dt; if (talk.t > 0 && !talk.p.dead && !talk.p.gone) return talk; talk = null; }
@@ -195,6 +196,6 @@
   // ---------- progression de la ville ----------
   var rk = 0; VS.stepRank = function (dt) {
     if ((rk -= dt) > 0) return; rk = 2; var n = RANKS[C.rank + 1]; if (!n || C.wave || scene || cine.on || score() < n[0]) return; C.rank++; C.gold += 10 * C.rank; C.vibe(6, 'la ville grandit'); VS.news('la ville devient : ' + n[1].toLowerCase(), 'good');
-    var c = { x: 0, z: 2 }; cine.play({ force: VS.speed <= 3, shots: [orbit({ t: W.FIRE, d: 2.4, a: 0.3, da: 0.3, r: 13, r2: 22, y: 4, y2: 9, ly: 1.5, fov: 44 }), orbit({ t: c, d: 4.6, a: 0.6, da: 0.8, r: 40, r2: 56, y: 15, y2: 30, ly: 1, fov: 44 })], kick: 'La ville grandit', title: n[1], sub: C.alive().length + ' habitants, jour ' + C.day(), sfx: 'bell' }) || card('La ville grandit', n[1], C.alive().length + ' habitants', W.FIRE);
+    var c = { x: 0, z: 2 }; cine.play({ force: VS.speed <= 3, shots: [orbit({ t: W.FIRE, d: 2.4, a: 0.3, da: 0.3, r: 13, r2: 22, y: 4, y2: 9, ly: 1.5, fov: 44 }), orbit({ t: c, d: 4.6, a: 0.6, da: 0.8, r: 40, r2: 56, y: 15, y2: 30, ly: 1, fov: 44 })], kick: 'La ville grandit', title: n[1], sub: PERK[C.rank] || C.alive().length + ' habitants, jour ' + C.day(), sfx: 'bell' }) || card('La ville grandit', n[1], PERK[C.rank] || C.alive().length + ' habitants', W.FIRE);
   };
 })();

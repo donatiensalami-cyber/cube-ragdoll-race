@@ -29,7 +29,7 @@
     var foes = S.mobs.filter(function (m) { return !m.dead; }), hit = foes.length && Math.random() < 0.45 ? VS.pick(foes) : null, x = hit ? hit.x : rand(-60, 70), z = hit ? hit.z : rand(-50, 50);
     if (!hit && !C.fire && Math.random() < 0.16 && C.houses.length > 2) { var h = VS.startFire('la foudre met le feu à '); if (h) { x = h.x; z = h.z; } }
     flash = 1; VS.bolt({ x: x + rand(-4, 4), y: 40, z: z }, { x: x, y: 0.2, z: z }, 0xe8f2ff); VS.bolt({ x: x + rand(-4, 4), y: 40, z: z }, { x: x, y: 0.2, z: z }, 0x9fc4ff); VS.ring(x, z, 3, 0xdcecff); VS.puff(x, 0.4, z, 0xffe9b0, 14, 5, 0.16); VS.sfx('thunder');
-    if (hit) { VS.hurtMob(hit, 9, x + 1, z, 1, null); VS.news('la foudre frappe un ' + hit.D.n.toLowerCase()); }
+    if (hit) { VS.hurtMob(hit, 9, x + 1, z, 1, null); VS.news('la foudre frappe ' + VS.un(hit.D)); }
   }
   VS.strikeAt = function () { flash = 1; };
 
