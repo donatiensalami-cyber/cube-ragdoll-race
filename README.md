@@ -26,3 +26,4 @@ Simulation de ville de survie, dans `ville-sim/` (ouvrir `ville-sim/index.html`,
 - Intérieurs (`interieurs.js`) : mobilier tiré au sort par maison ; cliquer une maison (ou zoomer dessus) l'ouvre.
 - Voix (`voix.js`, répliques dans `voix_data.js`) : dialogues, cris de guerre, légendes, efforts et grondements, placés dans l'espace. Voix de synthèse [Piper](https://github.com/OHF-Voice/piper1-gpl), modifiées (hauteur, débit, effets) : corpus [SIWIS](https://datashare.is.ed.ac.uk/handle/10283/2353) (CC BY 4.0), [UPMC Pierre et Jessica](https://github.com/marytts/upmc-pierre-data) (CC BY-SA 4.0).
 - Démarches (`demarches.js`) : chaque trait de caractère a sa foulée, son port de tête, ses mains, ses attitudes au repos et son rythme ; le second trait nuance le premier.
+- Tactile : un doigt déplace (le sol reste sous le doigt), deux doigts zooment et tournent, toucher pour suivre ; la résolution s'adapte si l'appareil peine.

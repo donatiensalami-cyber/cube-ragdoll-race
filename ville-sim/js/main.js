@@ -26,32 +26,51 @@
     if (e.code === 'Tab') { e.preventDefault(); var l = C.alive(); if (l.length) select(l[(l.indexOf(view.follow) + 1) % l.length]); }
   });
   addEventListener('keyup', function (e) { keys[e.code] = false; });
-  var cv = VS.renderer.domElement, drag = null, pointers = {}, pinch = 0;
-  cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  cv.addEventListener('pointerdown', function (e) { VS.audioStart(); pointers[e.pointerId] = e; drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, rot: e.button === 2, moved: false }; cv.setPointerCapture(e.pointerId); });
+  // gestes : un doigt déplace, deux doigts zooment, tournent et déplacent ; le point du sol saisi reste sous le doigt
+  var cv = VS.renderer.domElement, drag = null, pts = [], ref = null, vel = { x: 0, z: 0, t: 0 };
+  VS.stopGlide = function () { vel.x = vel.z = 0; };
+  function grab(px, py) { // décalage au sol, depuis le centre de la vue, d'un point de l'écran
+    var k = 2 * Math.tan(VS.camera.fov * Math.PI / 360) * view.dist / innerHeight, a = (px - innerWidth / 2) * k, b = (py - innerHeight / 2) * k / Math.sin(view.pitch), c = Math.cos(view.yaw), s = Math.sin(view.yaw);
+    return { x: a * c + b * s, z: -a * s + b * c };
+  }
+  function hold() { // position de référence du geste, reprise à chaque doigt posé ou levé : jamais de saut
+    var a = pts[0], b = pts[1]; if (!a) return null; if (!b) return { x: a.x, y: a.y, n: 1 };
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(30, Math.hypot(a.x - b.x, a.y - b.y)), a: Math.atan2(b.y - a.y, b.x - a.x), n: 2 };
+  }
+  function letGo() { pts = []; drag = ref = null; VS.stopGlide(); }
+  function find(id) { return pts.filter(function (p) { return p.id === id; })[0]; }
+  ['contextmenu', 'gesturestart', 'touchmove'].forEach(function (n) { cv.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
+  cv.addEventListener('pointerdown', function (e) {
+    VS.audioStart(); if (e.isPrimary) letGo(); if (find(e.pointerId)) return; VS.stopGlide();
+    pts.push({ id: e.pointerId, x: e.clientX, y: e.clientY }); if (pts.length === 1) drag = { sx: e.clientX, sy: e.clientY, t: performance.now(), slack: e.pointerType === 'touch' ? 12 : 6, rot: e.button === 2, moved: false, turn: 0 }; else if (drag) { drag.moved = true; drag.turn = 0; }
+    ref = hold(); try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+  });
   cv.addEventListener('pointermove', function (e) {
-    if (!drag || !pointers[e.pointerId]) return; pointers[e.pointerId] = e;
-    var ids = Object.keys(pointers);
-    if (ids.length === 2) { var a = pointers[ids[0]], b = pointers[ids[1]], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); if (pinch) view.dist = VS.clamp(view.dist * pinch / d, 9, 120); pinch = d; drag.moved = true; return; }
-    var dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
-    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
-    if (!drag.moved) return;
-    if (drag.rot) { view.yaw -= dx * 0.006; view.pitch = VS.clamp(view.pitch + dy * 0.004, 0.45, 1.45); }
-    else { view.follow = null; var k = view.dist / 620, c = Math.cos(view.yaw), s = Math.sin(view.yaw); view.x -= (dx * c + dy * s / Math.sin(view.pitch)) * k; view.z -= (-dx * s + dy * c / Math.sin(view.pitch)) * k; }
+    var p = find(e.pointerId); if (!p || !drag) return; p.x = e.clientX; p.y = e.clientY; if (VS.cine.on) { ref = hold(); return; }
+    if (!drag.moved) { if (Math.hypot(p.x - drag.sx, p.y - drag.sy) <= drag.slack) return; drag.moved = true; ref = hold(); return; }
+    var q = hold(), r = ref; ref = q; if (!r || r.n !== q.n) return;
+    if (drag.rot) { view.yaw -= (q.x - r.x) * 0.006; view.pitch = VS.clamp(view.pitch + (q.y - r.y) * 0.004, 0.45, 1.45); return; }
+    var g = grab(r.x, r.y);
+    if (q.n === 2) { view.dist = VS.clamp(view.dist * r.d / q.d, 9, 120); var da = Math.atan2(Math.sin(q.a - r.a), Math.cos(q.a - r.a)); drag.turn += da; if (Math.abs(drag.turn) > 0.14) view.yaw += da; if (view.follow) return; } // en suivant quelqu'un, deux doigts règlent la vue sans le quitter
+    else if (view.follow) select(null);
+    var h = grab(q.x, q.y), dx = g.x - h.x, dz = g.z - h.z, now = performance.now(), dt = Math.max(0.008, (now - vel.t) / 1000); view.x += dx; view.z += dz;
+    if (q.n === 1) { var w = dt > 0.1 ? 1 : 0.35; vel.x += (dx / dt - vel.x) * w; vel.z += (dz / dt - vel.z) * w; } vel.t = now;
   });
   function up(e) {
-    delete pointers[e.pointerId]; pinch = 0;
-    if (drag && !drag.moved && e.type === 'pointerup' && !drag.rot) click(e.clientX, e.clientY);
-    if (!Object.keys(pointers).length) drag = null;
+    if (!find(e.pointerId)) return; pts = pts.filter(function (p) { return p.id !== e.pointerId; }); ref = hold();
+    if (pts.length) { VS.stopGlide(); return; }
+    var d = drag; drag = null; if (!d) return; if (!d.moved || e.type !== 'pointerup' || e.pointerType !== 'touch' || performance.now() - vel.t > 70) VS.stopGlide();
+    if (!d.moved && e.type === 'pointerup' && !d.rot && !VS.cine.on) click(e.clientX, e.clientY);
   }
-  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture', up);
+  addEventListener('blur', function () { letGo(); keys = {}; }); document.addEventListener('visibilitychange', function () { if (document.hidden) letGo(); });
   cv.addEventListener('wheel', function (e) { e.preventDefault(); view.dist = VS.clamp(view.dist * Math.exp(e.deltaY * 0.001), 9, 120); }, { passive: false });
   var v3 = new T.Vector3();
   function screenPos(x, y, z) { v3.set(x, y, z).project(VS.camera); return { x: (v3.x + 1) / 2 * innerWidth, y: (1 - v3.y) / 2 * innerHeight, front: v3.z < 1 }; }
   function click(mx, my) {
     var best = null, bd = 46;
     C.alive().concat(S.allies, S.mobs).forEach(function (p) { if (p.dead) return; var a = screenPos(p.x, 1.1, p.z); if (!a.front) return; var d = Math.hypot(a.x - mx, a.y - my); if (d < bd) { bd = d; best = p; } });
-    if (!best) { var h = VS.houseAt(mx, my); if (h) { view.follow = null; view.x = h.x; view.z = h.z; view.dist = Math.min(view.dist, 15); view.pitch = Math.max(view.pitch, 0.85); VS.openHouse(h); drawCard(); return; } }
+    if (!best) { var h = VS.houseAt(mx, my); if (h) { view.follow = null; VS.stopGlide(); view.x = h.x; view.z = h.z; view.dist = Math.min(view.dist, 15); view.pitch = Math.max(view.pitch, 0.85); VS.openHouse(h); drawCard(); return; } }
     select(best);
   }
   function select(p) {
@@ -73,6 +92,7 @@
     if (mx || mz) { view.follow = f = null; var c = Math.cos(view.yaw), s = Math.sin(view.yaw), k = view.dist * 0.8 * dt; view.x += (mx * c + mz * s) * k; view.z += (-mx * s + mz * c) * k; }
     if (keys.KeyQ) view.yaw += dt * 1.5; if (keys.KeyE) view.yaw -= dt * 1.5;
     if (f) { var u = Math.min(1, dt * 6); view.x += (f.x - view.x) * u; view.z += (f.z - view.z) * u; }
+    if (!drag && (vel.x || vel.z)) { if (f) VS.stopGlide(); var v = Math.hypot(vel.x, vel.z), top = view.dist * 2.2, kv = v > top ? top / v : 1; vel.x *= kv; vel.z *= kv; view.x += vel.x * dt; view.z += vel.z * dt; var fr = Math.exp(-5.5 * dt); vel.x *= fr; vel.z *= fr; if (v < view.dist * 0.01) VS.stopGlide(); }
     view.x = VS.clamp(view.x, -75, 135); view.z = VS.clamp(view.z, -86, 84);
     var h = Math.cos(view.pitch) * view.dist, cam = VS.camera;
     cam.position.set(view.x + Math.sin(view.yaw) * h, Math.sin(view.pitch) * view.dist, view.z + Math.cos(view.yaw) * h);
@@ -211,9 +231,12 @@
   // ---------- boucle ----------
   C.start(); C.horde.found(true); setSpeed(1);
   var prev = performance.now(), hudT = 0;
+  // si l'appareil peine, l'image perd un peu de finesse plutôt que de saccader
+  var slowT = 0, slowN = 0, res = VS.renderer.getPixelRatio();
+  function fluid(ms) { if (ms > 250) return; slowT += ms; if (++slowN < 90) return; if (slowT / slowN > 30 && res > 0.8) { res = Math.max(0.8, res * 0.8); VS.renderer.setPixelRatio(res); } slowT = slowN = 0; }
   function frame(now) {
     requestAnimationFrame(frame);
-    var real = Math.min(0.05, (now - prev) / 1000); prev = now;
+    fluid(now - prev); var real = Math.min(0.05, (now - prev) / 1000); prev = now;
     var total = real * (VS.cine.on ? VS.cine.slow : speed), n = Math.ceil(total / 0.034);
     for (var i = 0; i < n; i++) VS.sim(total / n);
     if (!VS.cine.step(real)) stepCamera(real); else { var lk = VS.cine.look; VS.sun.target.position.set(lk.x, 0, lk.z); VS.sun.position.set(lk.x + sunDir.x * 80, sunDir.y * 80, lk.z + sunDir.z * 80); }
