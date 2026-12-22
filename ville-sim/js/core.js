@@ -180,6 +180,9 @@
     build: function () { noise(900, 'bandpass', 4, 0.12, 0.07); },
     crumble: function () { noise(500, 'lowpass', 0.7, 0.3, 0.7, 0.02, 120); },
     growl: function () { tone(95, 'sawtooth', 0.09, 0.55, 0.08, 60); noise(320, 'bandpass', 2, 0.18, 0.55, 0.08, 180); },
+    roar: function () { tone(70, 'sawtooth', 0.16, 1.5, 0.15, 42); tone(104, 'sawtooth', 0.07, 1.3, 0.2, 58); noise(260, 'bandpass', 1.2, 0.4, 1.5, 0.15, 130); },
+    drum: function () { tone(72, 'sine', 0.4, 0.5, 0.004, 40); noise(200, 'lowpass', 1, 0.2, 0.2); },
+    page: function () { noise(2600, 'bandpass', 0.8, 0.05, 0.25, 0.08, 1400); },
     screech: function () { tone(2100, 'sawtooth', 0.04, 0.5, 0.05, 900); noise(3500, 'bandpass', 5, 0.12, 0.5, 0.04, 1600); },
     siren: function () { for (var i = 0; i < 4; i++) { tone(360, 'sawtooth', 0.07, 2.3, 0.7, 640, i * 2.3); tone(362, 'triangle', 0.09, 2.3, 0.7, 645, i * 2.3); } },
     fire: function () { noise(600, 'bandpass', 0.8, 0.22, 0.6, 0.06, 1800); },
@@ -190,6 +193,13 @@
     bell: function () { tone(392, 'sine', 0.12, 2.2, 0.005); tone(940, 'sine', 0.04, 1.4, 0.005); },
     coin: function () { tone(2400, 'sine', 0.03, 0.12); tone(3100, 'sine', 0.025, 0.16, 0.004, 0, 0.04); },
     cheer: function () { noise(900, 'bandpass', 0.6, 0.14, 1.2, 0.3); }
+  };
+  // nappe continue de pluie ou de vent, volume piloté par la météo
+  var amb = null;
+  VS.ambience = function (rain, wind) {
+    if (!ac) return;
+    if (!amb) { amb = [[1800, 'highpass'], [380, 'bandpass']].map(function (q) { var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true; f.type = q[1]; f.frequency.value = q[0]; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(master); s.start(); return { f: f, g: g }; }); }
+    var k = VS.muted ? 0 : 1, t = ac.currentTime; amb[0].g.gain.setTargetAtTime(rain * 0.075 * k, t, 0.5); amb[1].g.gain.setTargetAtTime(wind * 0.16 * k * (0.7 + 0.3 * Math.sin(t * 0.7)), t, 0.6); amb[1].f.frequency.setTargetAtTime(330 + 160 * Math.sin(t * 0.43), t, 0.5);
   };
   // at = position du son ; on atténue selon la distance à ce que regarde la caméra
   VS.sfx = function (name, at) {

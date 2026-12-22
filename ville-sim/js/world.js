@@ -52,7 +52,7 @@
   paintGround();
   var groundMesh = new T.Mesh(new T.PlaneGeometry(BOUNDS.x1 - BOUNDS.x0, BOUNDS.z1 - BOUNDS.z0), new T.MeshLambertMaterial({ map: tex }));
   groundMesh.rotation.x = -Math.PI / 2; groundMesh.position.set((BOUNDS.x0 + BOUNDS.x1) / 2, 0, (BOUNDS.z0 + BOUNDS.z1) / 2); groundMesh.receiveShadow = true; VS.scene.add(groundMesh);
-  var skirt = new T.Mesh(new T.PlaneGeometry(900, 900), new T.MeshLambertMaterial({ color: 0x5f684a })); skirt.rotation.x = -Math.PI / 2; skirt.position.y = -0.05; VS.scene.add(skirt);
+  var skirt = new T.Mesh(new T.PlaneGeometry(900, 900), new T.MeshLambertMaterial({ color: 0x5f684a })); skirt.rotation.x = -Math.PI / 2; skirt.position.y = -0.05; VS.scene.add(skirt); W.groundMat = groundMesh.material; W.skirtMat = skirt.material;
 
   // trottoirs et lampadaires : arrivent avec le premier bâtiment terminé
   W.lamps = [];

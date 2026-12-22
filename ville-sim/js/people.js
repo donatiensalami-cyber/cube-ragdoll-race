@@ -11,7 +11,7 @@
     if (d <= (stopAt || 0.3)) return true;
     var gx = tx, gz = tz;
     if (!a.flying) { if (a.wpT > 0 && a.wp) { a.wpT -= dt; gx = a.wp.x; gz = a.wp.z; if (Math.hypot(gx - a.x, gz - a.z) < 0.6) a.wpT = 0; } else { var w = W.waypoint(a.x, a.z, tx, tz); if (w) { a.wp = w; a.wpT = 0.8; gx = w.x; gz = w.z; } } }
-    var dx = gx - a.x, dz = gz - a.z, l = Math.hypot(dx, dz) || 1, sp = speed * (a.slow > 0 ? 0.45 : 1) * Math.min(1, 0.35 + d);
+    var dx = gx - a.x, dz = gz - a.z, l = Math.hypot(dx, dz) || 1, sp = speed * (a.slow > 0 ? 0.45 : 1) * (a.isMob ? VS.mobPace || 1 : VS.pace || 1) * Math.min(1, 0.35 + d);
     a.x += dx / l * sp * dt; a.z += dz / l * sp * dt; a.spd = sp; a.yaw = VS.angLerp(a.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
     return false;
   };
@@ -72,7 +72,7 @@
   var RANKS = { civ: ['Habitant', 'Apprenti', 'Compagnon', 'Maître', 'Notable'], mil: ['Recrue', 'Soldat', 'Sergent', 'Capitaine', 'Commandant'] }, RANK_XP = [0, 8, 25, 60, 120];
   VS.rank = function (p) { var r = 0; for (var i = 0; i < 5; i++) if (p.xp >= RANK_XP[i]) r = i; return r; };
   VS.rankName = function (p) { return RANKS[p.kills >= 3 ? 'mil' : 'civ'][VS.rank(p)]; };
-  VS.xp = function (p, n) { var r = VS.rank(p); p.xp += n; if (VS.rank(p) > r) { p.maxHp += 2; p.hp += 2; p.loy = Math.min(1, p.loy + 0.08); VS.news(p.name + ' passe au rang : ' + VS.rankName(p).toLowerCase(), 'good'); } };
+  VS.xp = function (p, n) { var r = VS.rank(p); p.xp += n; if (VS.rank(p) > r) { p.maxHp += 2; p.hp += 2; p.loy = Math.min(1, p.loy + 0.08); VS.news(p.name + ' passe au rang : ' + VS.rankName(p).toLowerCase(), 'good'); if (VS.stage) VS.stage('rang', p); } };
   VS.aff = function (a, b, d) { var k = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id; if (S.aff[k] == null) S.aff[k] = rand(-0.1, 0.3); if (d) S.aff[k] = clamp(S.aff[k] + d, -1, 1); return S.aff[k]; };
 
   var WEAP = VS.WEAPONS = {
@@ -133,9 +133,9 @@
   VS.startForm = function (p) {
     if (p.form) return;
     var wolf = p.power === 'loupgarou';
-p.form = VS.makeCreature(p.power, 0);
+    p.form = VS.makeCreature(p.power, 0);
     p.form.setScale(wolf ? 1.22 : 1.5); p.form.root.rotation.y = p.yaw; p.form.root.position.set(p.x, 0, p.z); p.rig.removeDoll(); p.rig.root.visible = false;
-    VS.puff(p.x, 1, p.z, 0x2a2030, 22, 3, 0.3); VS.sfx('growl', p); VS.news(p.name + ' prend la forme : ' + POW[p.power].n.toLowerCase());
+    p.form.attack('rugit', 1.1, 0.5); if (VS.stage) VS.stage('forme', p); VS.puff(p.x, 1, p.z, 0x2a2030, 22, 3, 0.3); VS.sfx('growl', p); VS.news(p.name + ' prend la forme : ' + POW[p.power].n.toLowerCase());
   };
   VS.endForm = function (p) { if (!p.form) return; p.form.dispose(); p.form = null; p.rig.root.visible = true; };
 
@@ -341,6 +341,8 @@ p.form = VS.makeCreature(p.power, 0);
         if (mm) fight(p, mm, dt); else VS.move(p, R2.camp.x - 3 + (p.id % 4) * 1.6, R2.camp.z + (p.id % 3) * 1.5, R2.home ? 3 : 3.5, dt, 1.5);
         break;
       }
+      case 'scene': VS.stepScene(p, T, dt, st, spd); break;
+      case 'extinguish': { var fr0 = T.fire; if (!fr0 || fr0.out) { p.task = null; break; } if (VS.move(p, fr0.x + T.ox, fr0.z + T.oz, 4.2, dt, 0.8)) { VS.face(p, fr0.x, fr0.z, dt); st.work = true; if (p.cd <= 0) { p.cd = 1; p.rig.attack('cast', 0.8, 0.35); p.pending = { t: 0.35, f: function () { fr0.hp -= 1; VS.puff((p.x + fr0.x) / 2, 1.6, (p.z + fr0.z) / 2, 0x9fd0e8, 7, 2, 0.12); VS.sfx('ice', p); } }; } } break; }
       case 'return': if (VS.move(p, T.x, T.z, 3.4, dt, 2) || T.tm > 60) p.task = null; break;
       case 'rampage': {
         var v = null, vd = 1e9; S.people.forEach(function (q) { if (q !== p && !q.dead && !q.away) { var d = dist(p, q); if (d < vd) { vd = d; v = q; } } });
@@ -369,13 +371,14 @@ p.form = VS.makeCreature(p.power, 0);
         var k = p.task && p.task.k, m = VS.nearestMob(p, 10);
         var brave = p.weapon || p.power || has(p, 'courageux') || S.people.length <= 2 || !has(p, 'peureux') && p.hp > p.maxHp * 0.6;
         if (C.wave) { if (k !== 'defend' && k !== 'shelter') { if (brave) VS.setTask(p, 'defend', 'défend la ville'); else VS.setTask(p, 'shelter', 'se met à l\'abri', { x: W.FIRE.x + rand(-5, 5), z: W.FIRE.z + rand(-2, 7) }); } }
-        else if (m && k !== 'defend' && k !== 'raid' && k !== 'flee' && k !== 'shelter') { if (p.carry) { VS.scene.remove(p.carry); p.carry = null; } if (brave) VS.setTask(p, 'defend', 'repousse un monstre'); else VS.setTask(p, 'flee', 'fuit un monstre'); }
+        else if (m && k !== 'defend' && k !== 'raid' && k !== 'flee' && k !== 'shelter' && !(k === 'scene' && VS.cine && VS.cine.on)) { if (p.carry) { VS.scene.remove(p.carry); p.carry = null; } if (brave) VS.setTask(p, 'defend', 'repousse un monstre'); else VS.setTask(p, 'flee', 'fuit un monstre'); }
       }
       if (!p.task) VS.think(p);
       if (p.task) doTask(p, dt);
       if (!p.task || (p.task.k !== 'defend' && p.task.k !== 'raid')) { if (p.form && !VS.nearestMob(p, 14)) VS.endForm(p); }
       W.pushOut(p, 0.35);
       var body = p.body(); body.root.position.set(p.x, 0, p.z); body.root.rotation.y = p.yaw;
+      if (p.cheerT > 0) { p.cheerT -= dt; if (!p.spd && !(p.task && p.task.k === 'defend')) p.anim.cheer = true; }
       p.anim.speed = p.spd; p.anim.hurt = 1 - p.hp / p.maxHp; p.anim.sad = p.anim.sad || p.grief > 0.5; if (p.chat > 0 || (p.task && p.task.k === 'talk' && !p.spd)) p.anim.chat = true;
       body.animate(dt, p.anim);
     }

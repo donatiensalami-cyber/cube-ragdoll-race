@@ -9,7 +9,7 @@
     gobelin: { n: 'Gobelin', from: 1, hp: 8, dmg: 1.4, spd: 3.5, cd: 1.1, reach: 1.2, mass: 0.8, c: 0x6a8a38, eye: 0xff4a1a, sc: 0.78, held: 'dague', style: 'slash' },
     leopard: { n: 'Léopard', from: 2, hp: 13, dmg: 2.2, spd: 4.8, cd: 1.4, reach: 1.4, mass: 1.1, leap: true, beast: true, sc: 1.05 },
     mutant: { n: 'Mutant', from: 3, hp: 26, dmg: 2.8, spd: 2.7, cd: 1.6, reach: 1.7, mass: 2, c: 0x86975a, eye: 0xd8ff4a, sc: 1.18, style: 'slam' },
-    chauvesouris: { n: 'Chauve-souris géante', from: 3, hp: 18, dmg: 2.6, spd: 5.4, cd: 2.4, reach: 1.6, mass: 1.6, fly: true, beast: true, sc: 1.15 },
+    chauvesouris: { n: 'Chauve-souris géante', from: 3, hp: 18, dmg: 2.6, spd: 5.4, cd: 2.4, reach: 1.6, mass: 1.6, fly: true, beast: true, sc: 1.6 },
     troll: { n: 'Troll', from: 4, hp: 46, dmg: 4, spd: 2.2, cd: 2, reach: 2.2, mass: 3.2, c: 0x5f7466, eye: 0xffa03a, sc: 1.55, held: 'massue', style: 'slam', aoe: 1.8 },
     demon: { n: 'Démon', from: 4, hp: 32, dmg: 3.4, spd: 3.3, cd: 1.5, reach: 1.7, mass: 1.8, c: 0x8c201a, eye: 0xffd23f, sc: 1.25, style: 'slash', fire: true },
     cyclope: { n: 'Cyclope', from: 3, boss: true, hp: 110, dmg: 5.5, spd: 2.1, cd: 2.3, reach: 2.8, mass: 6, c: 0x9a8270, eye: 0xffffff, sc: 2.15, held: 'gourdin', style: 'slam', aoe: 2.8 },
@@ -40,7 +40,8 @@
       if (!fell) m.deadT -= 3;
       if (by) { by.kills++; VS.xp(by, m.boss ? 14 : 3); }
       var C = VS.city;
-      if (m.boss) { VS.banner(m.D.n + ' est tombé'); C.vibe(8, 'boss vaincu'); VS.news('le boss ' + m.D.n.toLowerCase() + ' est vaincu' + (by ? ' par ' + by.name : ''), 'good'); }
+      if (VS.stage) VS.stage('mort', m, by);
+      if (m.boss) { C.vibe(8, 'boss vaincu'); VS.news('le boss ' + m.D.n.toLowerCase() + ' est vaincu' + (by ? ' par ' + by.name : ''), 'good'); }
       if (m.nem) { C.killNemesis(m.nem, by); }
       if (m.mode === 'roam') { C.food += 1; C.vibe(1, 'rôdeur abattu'); }
     } else if (!m.retreat && !m.boss && m.mode !== 'camp' && m.hurtSomeone && m.hp < m.maxHp * 0.3 && Math.random() < 0.25) flee(m);
@@ -82,8 +83,9 @@
   VS.stepMob = function (m, dt) {
     var D = m.D, rig = m.rig; m.spd = 0; m.cd -= dt; m.cd2 -= dt;
     if (m.pending) { m.pending.t -= dt; if (m.pending.t <= 0) { var f = m.pending.f; m.pending = null; if (!(m.down > 0)) f(); } }
-    if (m.dead) { if (rig.fall || rig.doll) rig.animate(dt, {}); if (S.t - m.deadT > 4) { VS.puff(m.x, 0.6, m.z, 0x3a2030, 18, 2.5, 0.26); VS.removeMob(m); } return; }
+    if (m.dead) { if (rig.doll) rig.animate(dt, {}); if (S.t - m.deadT > 4) { VS.puff(m.x, 0.6, m.z, 0x3a2030, 18, 2.5, 0.26); VS.removeMob(m); } return; }
     if (VS.stepDown(m, dt)) return;
+    if (m.roar > 0) { m.roar -= dt; if (!m.roared && m.roar < 1.7) { m.roared = true; rig.attack('rugit', 1.5, 0.55); VS.sfx('roar', m); } if (m.flying) { m.alt = 3; rig.root.position.y = 3; } rig.root.position.x = m.x; rig.root.position.z = m.z; rig.root.rotation.y = m.yaw; rig.animate(dt, { speed: 0, combat: true }); return; }
     var t = null;
     if (m.retreat) {
       if (VS.move(m, m.retreat.x, m.retreat.z, D.spd * 0.85, dt, 6)) { escaped(m); return; }
@@ -122,18 +124,20 @@
     var C = VS.city; C.waveN++; var n = C.waveN, pop = S.people.filter(function (p) { return !p.dead && !p.away; }).length;
     var mul = 1 + (n - 1) * 0.1 + (n - 1) * (n - 1) * 0.006, popK = clamp(pop / 9, 0.3, 1.8), cnt = clamp(Math.round((1.6 + n * 0.8) * popK), 1, 18);
     var pool = Object.keys(MOB).filter(function (k) { return !MOB[k].boss && MOB[k].from <= n; });
+    var mod = VS.pickWaveMod(n); if (mod) { cnt = Math.max(1, Math.round(cnt * (mod.cnt || 1))); if (mod.pool) pool = mod.pool.filter(function (k) { return MOB[k].from <= n; }); if (!pool.length) pool = ['loup']; mul *= mod.hp || 1; }
     var kinds = []; for (var i = 0; i < cnt; i++) kinds.push(Math.random() < 0.55 ? pick(pool.slice(-3)) : pick(pool));
-    if (n >= 3 && kinds.indexOf('chauvesouris') < 0) kinds[kinds.length - 1] = 'chauvesouris';
+    if (n >= 3 && !(mod && mod.pool) && kinds.indexOf('chauvesouris') < 0) kinds[kinds.length - 1] = 'chauvesouris';
     var boss = n % 3 === 0 ? (n % 6 === 0 ? 'cosmique' : 'cyclope') : null;
     var sides = n >= 4 ? [1, -1] : [1], mobs = [];
     function place(sd) { return { x: sd > 0 ? rand(66, 76) : rand(-80, -70), z: rand(-28, 22) }; }
     kinds.forEach(function (k, i) { var q = place(sides[i % sides.length]); mobs.push(VS.spawnMob(k, q.x, q.z, mul)); });
     if (boss) { var q = place(1); mobs.push(VS.spawnMob(boss, q.x, q.z, mul, { hpK: clamp(pop / 12, 0.3, 1.2) })); }
     C.nemeses.filter(function (x) { return !x.out && !x.dead; }).slice(0, 1).forEach(function (x) { if (n >= 2 && Math.random() < 0.6) { x.out = true; var q = place(1); mobs.push(VS.spawnMob(x.k, q.x, q.z, mul, { nem: x })); VS.news(x.name + ' revient à la tête de la vague', 'bad'); } });
-    C.wave = { n: n, t0: S.t, deaths: 0, maxDeaths: Math.min(5, 1 + (n / 4 | 0)) };
+    VS.mobPace = mod && mod.pace || 1; if (mod && mod.dmg) mobs.forEach(function (m) { m.dmg *= mod.dmg; });
+    C.wave = { n: n, mod: mod, t0: S.t, deaths: 0, maxDeaths: Math.min(5, 1 + (n / 4 | 0)) };
     var count = {}; mobs.forEach(function (m) { count[m.D.n] = (count[m.D.n] || 0) + 1; });
     var desc = Object.keys(count).map(function (k) { return count[k] + ' ' + k.toLowerCase(); }).join(', ');
-    VS.banner('Vague ' + n); VS.news('vague ' + n + ' : ' + desc + (sides.length > 1 ? ' (des deux côtés)' : ''), 'bad'); VS.sfx(boss ? 'growl' : 'screech');
+    VS.stage('vague', n, { mobs: mobs, boss: boss, mod: mod }); VS.news('vague ' + n + (mod ? ' (' + mod.n.toLowerCase() + ')' : '') + ' : ' + desc + (sides.length > 1 ? ' (des deux côtés)' : ''), 'bad'); VS.sfx(boss ? 'growl' : 'screech');
     C.cancelRaid('la vague arrive');
   };
   VS.stepWaves = function (dt) {
@@ -146,9 +150,9 @@
     var left = S.mobs.filter(function (m) { return m.mode === 'wave' && !m.dead; });
     if (S.t - C.wave.t0 > 90) left.forEach(function (m) { if (!m.retreat) flee(m); }); // à l'aube ils se retirent
     if (!left.length) {
-      var n = C.wave.n; C.wave = null; C.warned = false; C.waveT = S.t + Math.max(95, 170 - n * 7);
+      var n = C.wave.n, loot = C.wave.mod && C.wave.mod.loot; if (loot) { C.gold += loot; C.ore += 1; } VS.mobPace = 1; C.wave = null; C.warned = false; C.waveT = S.t + Math.max(95, 170 - n * 7);
       C.gold += 14 + n * 6; C.stone += 3 + n; C.wood += 4 + n; C.ore += 1 + (n / 2 | 0); C.food += 3 + n;
-      C.vibe(10, 'victoire'); VS.sfx('cheer'); VS.banner('Vague ' + n + ' repoussée'); VS.news('la ville tient bon : butin de ' + (14 + n * 6) + ' pièces et ' + (1 + (n / 2 | 0)) + ' minerai', 'good');
+      C.vibe(10, 'victoire'); VS.sfx('cheer'); VS.stage('victoire', n); VS.news('la ville tient bon : butin de ' + (14 + n * 6) + ' pièces et ' + (1 + (n / 2 | 0)) + ' minerai', 'good');
       S.people.forEach(function (p) { if (p.task && (p.task.k === 'defend' || p.task.k === 'shelter')) p.task = null; });
       C.afterWave();
     }
@@ -172,7 +176,7 @@
     var C = VS.city, camp = W.CAMPS[ci];
     C.raid = { camp: camp, ci: ci, party: party, t0: S.t, spawned: false };
     party.forEach(function (p) { VS.setTask(p, 'raid', 'marche sur ' + camp.name); });
-    VS.banner('Expédition : ' + camp.name); VS.news(party.map(function (p) { return p.name; }).join(', ') + (party.length > 1 ? ' partent attaquer ' : ' part attaquer ') + camp.name + ' (niveau ' + camp.lvl + ')');
+    VS.stage('raid', camp, party); VS.news(party.map(function (p) { return p.name; }).join(', ') + (party.length > 1 ? ' partent attaquer ' : ' part attaquer ') + camp.name + ' (niveau ' + camp.lvl + ')');
   };
   VS.cancelRaidMobs = function () { S.mobs.filter(function (m) { return m.mode === 'camp'; }).forEach(function (m) { if (m.nem) m.nem.out = false; VS.removeMob(m); }); };
   VS.stepRaid = function (dt) {
@@ -207,7 +211,7 @@
     if (R.spawned && !S.mobs.some(function (m) { return m.mode === 'camp' && !m.dead; })) {
       camp.dead = true; camp.back = S.t + 420; W.razeCamp(camp); VS.cancelRaidMobs();
       var L2 = camp.lvl; C.gold += 40 * L2; C.ore += 3 * L2; C.wood += 15 * L2; C.stone += 10 * L2;
-      C.vibe(12, 'camp détruit'); VS.sfx('cheer'); VS.banner(camp.name + ' est détruit'); VS.news('victoire : ' + camp.name + ' est rasé, ' + 3 * L2 + ' minerai rapporté', 'good');
+      C.vibe(12, 'camp détruit'); VS.sfx('cheer'); VS.stage('camp', camp, R.party); VS.news('victoire : ' + camp.name + ' est rasé, ' + 3 * L2 + ' minerai rapporté', 'good');
       R.party.forEach(function (p) { VS.xp(p, 6 * L2); VS.setTask(p, 'return', 'rentre victorieux', { x: rand(-6, 6), z: rand(-4, 8) }); });
       C.raid = null; C.raidT = 90; return;
     }

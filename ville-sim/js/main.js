@@ -19,6 +19,7 @@
   var keys = {};
   addEventListener('keydown', function (e) {
     keys[e.code] = true;
+    if (VS.cine.on && (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); VS.cine.stop(); return; }
     if (e.code === 'Escape') select(null);
     if (e.code === 'Space') { e.preventDefault(); setSpeed(speed ? 0 : 1); }
     if (e.code === 'Tab') { e.preventDefault(); var l = C.alive(); if (l.length) select(l[(l.indexOf(view.follow) + 1) % l.length]); }
@@ -79,7 +80,7 @@
     var a = (S.t / 300 + 0.12) % 1, e = Math.sin(a * TAU), day = VS.clamp(e * 2.2 + 0.55, 0, 1), dusk = VS.clamp(1 - Math.abs(e + 0.1) * 3, 0, 1);
     var col = VS.scene.background; col.copy(NIGHT).lerp(DAY, day).lerp(DUSK, dusk * 0.6); VS.scene.fog.color.copy(col);
     VS.sun.intensity = 0.3 + day * 0.65; VS.sun.color.setHex(day > 0.6 ? 0xffe9c8 : dusk > 0.3 ? 0xffb070 : 0x9fb4e8);
-    VS.hemi.intensity = 0.42 + day * 0.34;
+    VS.hemi.intensity = 0.56 + day * 0.2;
     sunDir.set(Math.cos(a * TAU) * 0.6, 0.45 + Math.abs(e) * 0.5, 0.35).normalize();
     W.fireLight.intensity = (1.6 - day) * (0.9 + Math.sin(S.t * 13) * 0.12);
     W.flames.forEach(function (m, i) { m.scale.y = (0.7 - i * 0.1) * (0.85 + Math.sin(S.t * (9 + i * 4) + i) * 0.22); m.rotation.y = S.t * (1 + i); });
@@ -87,10 +88,10 @@
 
   // ---------- simulation (indépendante du rendu) ----------
   var speed = 1;
-  function setSpeed(v) { speed = v; Array.prototype.forEach.call(document.querySelectorAll('[data-speed]'), function (b) { b.classList.toggle('on', +b.dataset.speed === v); }); }
+  function setSpeed(v) { speed = VS.speed = v; Array.prototype.forEach.call(document.querySelectorAll('[data-speed]'), function (b) { b.classList.toggle('on', +b.dataset.speed === v); }); }
   VS.sim = function (dt) {
     S.t += dt;
-    C.step(dt); VS.stepWaves(dt); VS.stepRoam(dt); VS.stepRaid(dt);
+    C.step(dt); VS.stepWeather(dt); VS.stepEvents(dt); VS.stepStories(dt); VS.stepRank(dt); VS.stepWaves(dt); VS.stepRoam(dt); VS.stepRaid(dt);
     for (var i = S.people.length - 1; i >= 0; i--) { var p = S.people[i]; if (!p) continue; if (p.dead) { if (p.rig.doll) p.rig.animate(dt, {}); } else VS.stepPerson(p, dt); }
     for (var k = S.kids.length - 1; k >= 0; k--) VS.stepKid(S.kids[k], dt);
     for (var j = S.mobs.length - 1; j >= 0; j--) if (S.mobs[j]) VS.stepMob(S.mobs[j], dt);
@@ -115,7 +116,7 @@
     S.people.forEach(function (p) {
       var fighting = p.task && (p.task.k === 'defend' || p.task.k === 'raid' || p.task.k === 'brawl');
       var top = p.form ? 2.6 : p.down > 0 ? 1.2 : p.monster ? 2.8 : 2.2;
-      p.bar.set(p.x, top + (p.carry ? 0.7 : 0), p.z, p.hp / p.maxHp, !p.dead && !p.away && (p.hp < p.maxHp - 0.5 || fighting || p === view.follow), dt);
+      p.bar.set(p.x, top + (p.carry ? 0.7 : 0), p.z, p.hp / p.maxHp, !p.dead && !p.away && (p.hp < p.maxHp - 0.5 || fighting || p === view.follow) && !VS.cine.on, dt);
       if (p.dead || p.away) return;
       var el = tags[p.id]; if (!el) { el = tags[p.id] = document.createElement('div'); el.className = 'tag'; $('tags').appendChild(el); }
       seen[p.id] = true;
@@ -130,10 +131,20 @@
     for (var id in tags) if (!seen[id]) { tags[id].remove(); delete tags[id]; }
     S.mobs.forEach(function (m) {
       var y = VS.headHeight(m) + 0.45;
-      m.bar.set(m.x, y, m.z, m.hp / m.maxHp, !m.dead, dt);
-      if (m.tag) { m.tag.position.set(m.x, y + 0.7, m.z); m.tag.visible = !m.dead; }
+      m.bar.set(m.x, y, m.z, m.hp / m.maxHp, !m.dead && !VS.cine.on, dt);
+      if (m.tag) { m.tag.position.set(m.x, y + 0.7, m.z); m.tag.visible = !m.dead && !VS.cine.on; }
     });
   }
+
+  // ---------- paroles ----------
+  function speech(dt) {
+    var q = VS.speech(dt), b = $('bubble'), c = $('csub'), a = q && screenPos(q.p.x, 2.5, q.p.z), cin = VS.cine.on; if (cin && !VS.cine.talking()) q = null; if (a && (a.x < 90 || a.x > innerWidth - 90)) a.front = false;
+    c.innerHTML = q && cin ? '<b>' + esc(q.p.name) + '</b> ' + esc(q.txt) : '';
+    b.style.display = q && !cin && a.front && view.dist < 60 ? 'block' : 'none'; if (!q || cin) return;
+    if (b._t !== q.txt) { b._t = q.txt; b.textContent = q.txt; } b.style.transform = 'translate(-50%,-100%) translate(' + a.x.toFixed(1) + 'px,' + (a.y - 26).toFixed(1) + 'px)';
+  }
+  VS.cine.enabled = true; $('cinebtn').onclick = function () { VS.cine.enabled = !VS.cine.enabled; $('cinebtn').textContent = VS.cine.enabled ? 'Cinématiques' : 'Sans cinématiques'; $('cinebtn').classList.toggle('on', VS.cine.enabled); };
+  $('bars').addEventListener('pointerdown', function () { VS.audioStart(); VS.cine.stop(); });
 
   // ---------- tableau de bord ----------
   function row(k, v, cls) { return '<div class="row ' + (cls || '') + '"><span>' + k + '</span><b>' + v + '</b></div>'; }
@@ -144,6 +155,7 @@
     var bricks = C.houses.filter(function (h) { return h.lvl; }).length, pubs = Object.keys(C.built).filter(function (k) { return C.built[k] === true; }).length;
     var s = C.sites[0];
     var h = '<div class="wave ' + (C.wave ? 'now' : C.waveT - S.t < 12 ? 'soon' : '') + '">' + (C.wave ? 'Vague ' + C.wave.n + ' : ' + waveLeft + ' monstres' : 'Vague ' + (C.waveN + 1) + ' dans ' + Math.max(0, Math.round(C.waveT - S.t)) + ' s') + '</div>';
+    var wd = VS.weather.def; h += '<div class="sky"><b>' + C.rankName() + '</b>, jour ' + C.day() + '<br>' + wd.n + (wd.info ? ' <small>' + wd.info + '</small>' : '') + '</div>';
     h += '<div class="mood"><div class="row"><span>Moral : ' + C.moodName() + '</span><b>' + Math.round(C.mood) + '</b></div><i style="width:' + C.mood + '%;background:' + (C.mood >= 75 ? '#8fcf6a' : C.mood >= 50 ? '#d9c58a' : C.mood >= 25 ? '#d8903c' : '#c8462e') + '"></i><small>' + (C.whyT > S.t ? esc(C.why) : '&nbsp;') + '</small></div>';
     h += row('Caisse', Math.floor(C.gold) + ' pièces', 'gold') + row('Nourriture', Math.floor(C.food)) + row('Bois', Math.floor(C.wood)) + row('Pierre', Math.floor(C.stone)) + row('Minerai précieux', Math.floor(C.ore), 'ore');
     h += '<hr>' + row('Habitants', al.length + ' / ' + C.capacity()) + row('Maisons en briques', bricks + ' / ' + C.houses.length) + row('Bâtiments publics', pubs + ' / 7') + row('Quartier neuf', C.district.filter(function (d) { return d.done; }).length + ' / 18') + row('Tours de guet', C.towers.filter(function (t) { return t.done; }).length) + row('Monstres errants', roam) + row('Maire', C.mayor ? esc(C.mayor.name) : 'aucun');
@@ -159,16 +171,17 @@
     c.style.display = 'block';
     var rel = C.alive().filter(function (q) { return q !== p; }).sort(function (a, b) { return Math.abs(VS.aff(p, b)) - Math.abs(VS.aff(p, a)); }).slice(0, 3).map(function (q) { var f = VS.aff(p, q); return esc(q.name) + ' : ' + (p.spouse === q ? 'en couple' : p.bff === q ? 'meilleur ami (pacte)' : f > 0.45 ? 'proche' : f > 0.15 ? 'ami' : f < -0.25 ? 'ennemi' : 'connaissance'); });
     var knows = Object.keys(p.knows).map(function (i) { return W.CAMPS[i].name; });
+    var tale = C.stories.filter(function (s) { return s.a === p || s.b === p; }).map(function (s) { return s.arc.n + ' (avec ' + (s.a === p ? s.b : s.a).name + ', chapitre ' + (s.i + 1) + ')'; })[0];
     var foes = C.nemeses.filter(function (n) { return !n.dead && p.grudge[n.id]; }).map(function (n) { return n.name; });
     c.innerHTML = '<button id="close" aria-label="Fermer">x</button><h2>' + esc(p.name) + '</h2><p class="sub">' + esc(VS.rankName(p)) + (C.mayor === p ? ', maire' : '') + (p.job ? ', ' + p.job : '') + '<br>' + p.traits.join(' et ') + '</p><p class="act">' + esc(p.down > 0 ? 'à terre' : p.thought) + '</p>' +
       bar('Vie ' + Math.ceil(Math.max(0, p.hp)) + '/' + p.maxHp, p.hp / p.maxHp, '#74c255') + bar('Faim', p.hunger, '#d8903c') + bar('Besoin social', p.social, '#6f9fd0') + bar('Colère', p.anger, '#c8462e') + bar('Loyauté', p.loy, '#d9c58a') +
       '<p>Arme : ' + (p.weapon ? VS.WEAPONS[p.weapon].n : 'poings nus') + (p.armor ? ', armure' + (p.armor === 2 ? ' de cristal' : '') : '') + '<br>Pouvoir : ' + (p.power ? VS.POWERS[p.power].n : 'aucun') + '<br>Bourse : ' + Math.floor(p.money) + ' pièces · ' + p.kills + ' monstre(s) abattu(s)</p>' +
-      (rel.length ? '<p>' + rel.join('<br>') + '</p>' : '') + '<p>Camps connus : ' + (knows.length ? knows.join(', ') : 'aucun') + (foes.length ? '<br><em>Veut se venger de ' + foes.map(esc).join(', ') + '</em>' : '') + '</p>';
+      (rel.length ? '<p>' + rel.join('<br>') + '</p>' : '') + (tale ? '<p class="act">Histoire en cours : ' + esc(tale) + '</p>' : '') + '<p>Camps connus : ' + (knows.length ? knows.join(', ') : 'aucun') + (foes.length ? '<br><em>Veut se venger de ' + foes.map(esc).join(', ') + '</em>' : '') + '</p>';
     $('close').onclick = function () { select(null); };
   }
   function drawJournal() {
     VS.journalDirty = false;
-    $('journal').innerHTML = '<h3>Journal de la ville</h3>' + journal.slice(0, 9).map(function (j) { return '<p class="' + j.type + '">' + esc(j.t) + '</p>'; }).join('') + (C.laws.length ? '<small>Lois : ' + C.laws.map(function (l) { return l.t; }).join(', ') + '</small>' : '');
+    $('journal').innerHTML = '<h3>Journal de la ville</h3>' + journal.slice(0, 8).map(function (j) { return '<p class="' + j.type + '">' + esc(j.t) + '</p>'; }).join('') + (C.tales.length ? '<small>Dernière histoire : ' + esc(C.tales[0]) + '</small>' : '') + (C.laws.length ? '<small>Lois : ' + C.laws.map(function (l) { return l.t; }).join(', ') + '</small>' : '');
   }
   $('people').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var p = S.people.filter(function (q) { return q.id === +b.dataset.id; })[0]; if (p) select(p); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-speed]'), function (b) { b.onclick = function () { VS.audioStart(); setSpeed(+b.dataset.speed); }; });
@@ -182,9 +195,10 @@
   function frame(now) {
     requestAnimationFrame(frame);
     var real = Math.min(0.05, (now - prev) / 1000); prev = now;
-    var total = real * speed, n = Math.ceil(total / 0.034);
+    var total = real * (VS.cine.on ? VS.cine.slow : speed), n = Math.ceil(total / 0.034);
     for (var i = 0; i < n; i++) VS.sim(total / n);
-    stepCamera(real); sky();
+    if (!VS.cine.step(real)) stepCamera(real); else { var lk = VS.cine.look; VS.sun.target.position.set(lk.x, 0, lk.z); VS.sun.position.set(lk.x + sunDir.x * 80, sunDir.y * 80, lk.z + sunDir.z * 80); }
+    sky(); VS.weatherSky(real, VS.scene.background); VS.stepCards(real); if (!VS.cine.on) VS.stepChoice(real * (speed ? 1 : 0)); speech(total);
     VS.stepFx(total); VS.stepFlash(total); VS.flushBlocks(total);
     overlay(total);
     hudT -= real; if (hudT <= 0) { hudT = 0.3; drawHud(); if (view.follow) drawCard(); if (VS.journalDirty) drawJournal(); }
