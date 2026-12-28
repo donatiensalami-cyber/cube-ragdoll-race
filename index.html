@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="PLUGG RACE"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>PLUGG RACE</title><style>
+html,body{margin:0;height:100%}body{display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#2f8dff,#7a4dff 55%,#ff4a8d);font:500 16px/1.4 Inter,Arial,sans-serif;color:#2b2440}
+form{background:rgba(255,255,255,.95);border-radius:28px;box-shadow:0 24px 60px rgba(50,30,120,.35);padding:26px;width:min(380px,calc(100vw - 32px));box-sizing:border-box}h1{margin:0 0 4px;font:400 44px/1 Impact,"Arial Narrow",sans-serif;background:linear-gradient(100deg,#ff4a6a,#ff8a2f 45%,#ffc53d);-webkit-background-clip:text;background-clip:text;color:transparent}
+p{margin:0 0 14px}input{width:100%;box-sizing:border-box;font:700 19px Inter,Arial,sans-serif;letter-spacing:1px;padding:13px 14px;border:2px solid #d9d2f2;border-radius:14px;text-transform:uppercase}input:focus{outline:3px solid #ff6a13;border-color:transparent}button{width:100%;margin-top:12px;border:0;border-radius:18px;padding:14px;font:700 19px Inter,Arial,sans-serif;color:#2b2440;background:linear-gradient(145deg,#ffb52e,#ffd95a);cursor:pointer}button:disabled{opacity:.6}#m{min-height:1.4em;margin:12px 0 0;font-weight:600;color:#b3123a}#m.i{color:#4a4560}.w label,.w input,.w button{display:none}
+</style></head><body><form id="f" class="w"><h1>PLUGG RACE</h1><p><label for="c">Entre le code pour jouer.</label></p><input id="c" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="b">Entrer</button><p id="m" class="i" role="status">Chargement...</p></form><script>
+(function () {
+  var V = 'cca228204e40', SALT = 'cGx1Z2ctcmFjZS1nYXRlLTE=', IT = 600000, LS = 'plugg_pass', f = document.getElementById('f'), c = document.getElementById('c'), b = document.getElementById('b'), m = document.getElementById('m'), bin = null, S = crypto.subtle;
+  function say(t, i) { m.textContent = t; m.className = i ? 'i' : ''; }
+  function b64(s) { return Uint8Array.from(atob(s), function (x) { return x.charCodeAt(0); }); }
+  function clean(s) { return String(s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function get() { return bin || (bin = fetch('game.bin?v=' + V).then(function (r) { if (!r.ok) throw new Error('net'); return r.arrayBuffer(); }).catch(function () { bin = null; throw new Error('net'); })); }
+  function derive(code) { return S.importKey('raw', new TextEncoder().encode(clean(code)), 'PBKDF2', false, ['deriveBits']).then(function (k) { return S.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(SALT), iterations: IT }, k, 256); }).then(function (x) { return new Uint8Array(x); }); }
+  function enter(raw) { return Promise.all([S.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), get()]).then(function (r) { return S.decrypt({ name: 'AES-GCM', iv: r[1].slice(0, 12) }, r[0], r[1].slice(12)); }).then(function (d) {
+    try { localStorage.setItem(LS, btoa(String.fromCharCode.apply(null, raw))); } catch (e) { } var h = new TextDecoder().decode(d); document.open(); document.write(h); document.close(); }); }
+  function ask(t) { f.className = ''; b.disabled = false; say(t || ''); c.focus(); }
+  function fail(e) { ask(e && e.message === 'net' ? 'Le jeu ne se charge pas. Vérifie ta connexion et réessaie.' : 'Mauvais code.'); }
+  f.onsubmit = function (e) { e.preventDefault(); if (!clean(c.value)) return; b.disabled = true; say('Ouverture...', 1); derive(c.value).then(enter).catch(fail); };
+  if (!S) return say('Ouvre cette page avec un navigateur à jour.'); var k = /^#cle-([A-Za-z0-9-]+)$/.exec(location.hash), old = null; try { old = localStorage.getItem(LS); } catch (e) { }
+  if (k) { history.replaceState(null, '', location.pathname + location.search); derive(k[1]).then(enter).catch(fail); }
+  else if (old) enter(b64(old)).catch(function (e) { if (e && e.message === 'net') return fail(e); try { localStorage.removeItem(LS); } catch (x) { } ask('Le code a changé, entre le nouveau.'); });
+  else { ask(); get().catch(function () { }); }
+})();
+</script></body></html>
