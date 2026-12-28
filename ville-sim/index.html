@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Ville Sim</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;background:#222b45;color:#efe8da;font:13px/1.4 system-ui,'Segoe UI',sans-serif;user-select:none}
+#gl{position:fixed;inset:0;display:block;touch-action:none}
+.panel{position:fixed;background:rgba(24,20,18,.82);border:1px solid rgba(239,232,218,.14);border-radius:6px;z-index:5}
+#stats{left:10px;top:10px;width:212px;padding:10px 12px;max-height:calc(100% - 70px);overflow:auto}
+.wave{font:600 16px Georgia,serif;margin-bottom:8px}.wave.soon{color:#ffb45a}.wave.now{color:#ff6a50}
+.row{display:flex;justify-content:space-between;gap:8px}.row span{opacity:.72}.row b{font-weight:600;font-variant-numeric:tabular-nums}
+.gold b{color:#e8c670}.ore b{color:#c79bff}
+.mood{margin-bottom:6px}.mood i{display:block;height:5px;border-radius:3px;margin-top:2px}.mood small{display:block;opacity:.6;font-size:11px}
+hr{border:0;border-top:1px solid rgba(239,232,218,.16);margin:7px 0}
+.site{margin-top:8px;color:#d9c58a}
+#top{right:10px;top:10px;display:flex;gap:4px;padding:5px}
+button{font:inherit;color:inherit;background:rgba(239,232,218,.08);border:1px solid rgba(239,232,218,.18);border-radius:4px;padding:4px 10px;cursor:pointer}
+button:hover{background:rgba(239,232,218,.18)}button.on{background:#d9c58a;color:#1c1613;border-color:#d9c58a}
+button:focus-visible{outline:2px solid #d9c58a;outline-offset:1px}
+#journal{right:10px;bottom:52px;width:300px;padding:8px 12px;max-height:34%;overflow:hidden}
+#journal h3{margin:0 0 4px;font:600 13px Georgia,serif}#journal p{margin:3px 0;opacity:.88;font-size:12px}#journal p.good{color:#b5dc92}#journal p.bad{color:#f0a08a}#journal small{opacity:.6;display:block;margin-top:5px}
+#card{right:10px;top:54px;width:250px;padding:12px 14px;display:none;max-height:calc(100% - 110px);overflow:auto;z-index:8}
+#card h2{margin:0;font:600 20px Georgia,serif}#card p{margin:7px 0}#card .sub{opacity:.75;margin-top:2px}#card .act{color:#d9c58a}#card em{color:#f0a08a;font-style:normal}
+#close{position:absolute;right:8px;top:8px;padding:0 8px}
+.need{display:flex;align-items:center;gap:8px;margin:2px 0}.need span{width:96px;opacity:.75;font-size:12px}.need u{flex:1;height:6px;background:rgba(0,0,0,.45);border-radius:3px;overflow:hidden}.need i{display:block;height:100%}
+#people{position:fixed;left:10px;right:10px;bottom:10px;display:flex;gap:4px;overflow-x:auto;z-index:6;padding-bottom:2px}
+#people button{flex:none;background:rgba(24,20,18,.85);position:relative;padding:5px 10px 7px}#people button.on{background:#d9c58a}
+#people i{position:absolute;left:0;bottom:0;height:3px;background:#74c255;border-radius:2px}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.tag{position:absolute;left:0;top:0;white-space:nowrap;text-align:center;font:600 11px system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000,0 0 3px #000}
+.tag small{display:block;font-weight:400;opacity:.85}.tag.sel{color:#ffdf8a;font-size:13px}
+#banner{position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:7;pointer-events:none;font:600 24px Georgia,serif;letter-spacing:.5px;background:rgba(24,20,18,.88);border-top:2px solid #d9c58a;border-bottom:2px solid #d9c58a;padding:7px 26px;opacity:0;transition:opacity .4s;white-space:nowrap;max-width:96%;overflow:hidden}
+#banner.on{opacity:1}
+#stats .sky{margin:-3px 0 8px;opacity:.9}#stats .sky b{font-family:Georgia,serif}#stats .sky small{opacity:.65;font-size:11px}
+#stats .sky u{display:block;height:3px;background:#ffffff1c;margin:5px 0 2px;text-decoration:none}#stats .sky u i{display:block;height:3px;background:#d9c58a}#stats .bad b{color:#e58a72}
+body.carded #journal{display:none}
+#stage{position:fixed;left:50%;bottom:64px;z-index:7;transform:translate(-50%,24px);opacity:0;pointer-events:none;transition:opacity .35s,transform .5s cubic-bezier(.2,.9,.3,1);text-align:center;background:rgba(24,20,18,.9);border-radius:6px;padding:10px 26px 12px;min-width:240px;max-width:min(440px,90vw);--c:#d9c58a}
+#stage.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}#stage.red{--c:#e07a5e}#stage.rose{--c:#e8a0ae}#stage.blue{--c:#8fb8d8}#stage.violet{--c:#c3a0f0}#stage.grey{--c:#b8b4ac}
+#stage span,#ctitle span{display:block;color:var(--c);font-size:12px}#stage b{display:block;font:600 21px/1.25 Georgia,serif}#stage i,#ctitle i{display:block;height:1px;background:var(--c);margin:6px auto;width:0}#stage.on i{width:100%;transition:width 1s .25s}#stage small{opacity:.8;font-size:12px}#stage button{margin-left:10px;padding:1px 9px;font-size:12px}
+
+#bubble{position:absolute;left:0;top:0;display:none;z-index:4;pointer-events:none;background:#efe8da;color:#1c1613;border-radius:6px;padding:5px 10px;max-width:230px;font-size:12px;text-align:center}
+#bars{position:fixed;inset:0;z-index:20;pointer-events:none;--c:#d9c58a}#bars:before,#bars:after{content:"";position:absolute;left:0;right:0;height:11%;background:#0c0a09;transition:transform .45s}#bars:before{top:0;transform:translateY(-100%)}#bars:after{bottom:0;transform:translateY(100%)}#bars>small{position:absolute;right:18px;bottom:12px;opacity:0;font-size:11px;z-index:1}
+body.cine #bars{pointer-events:auto;cursor:pointer}body.cine #bars:before,body.cine #bars:after{transform:none}body.cine #bars>small{opacity:.5}body.cine .panel,body.cine #people,body.cine #help,body.cine #tags,body.cine #stage,body.cine #banner{opacity:0!important;pointer-events:none!important}
+#ctitle{position:absolute;left:6%;bottom:17%;opacity:0;text-shadow:0 2px 14px #000,0 0 3px #000;max-width:80%}#ctitle.on{opacity:1;transition:opacity .7s .35s}#ctitle b{display:block;font:600 clamp(28px,5vw,58px)/1.1 Georgia,serif}#ctitle span{font-size:15px}#ctitle i{margin:10px 0}#ctitle.on i{width:min(300px,60vw);transition:width 1.2s .5s}#ctitle small{font-size:15px}
+#csub{position:absolute;left:8%;right:8%;bottom:3%;text-align:center;font-size:16px;z-index:1}#csub b{color:var(--c);font-weight:600;margin-right:6px}
+#help{position:fixed;left:232px;top:14px;font-size:11px;opacity:.75;text-shadow:0 1px 3px #000;z-index:3;pointer-events:none;max-width:calc(100% - 720px)}
+#toggle{display:none}
+body.compact #stats{width:auto;max-height:44%;font-size:11px;top:52px}
+body.compact #stats{pointer-events:none}#people{touch-action:pan-x}#stage.on{pointer-events:none}#stage.on button{pointer-events:auto}
+body.compact #journal{display:none}
+body.compact #help{display:none}
+body.compact #card{width:220px}
+@media (max-width:760px){#top{left:8px;right:8px;gap:3px;justify-content:space-between}#top button{padding:7px 6px;font-size:11px;white-space:nowrap}#toggle{display:block}body:not(.compact) #stats{top:56px}body.compact #stats{top:56px}body.compact #stats .row,body.compact #stats hr,body.compact #stats .site{display:none}body.compact #stats .gold{display:flex}#banner{font-size:17px;top:110px}#card{top:auto;bottom:52px;max-height:46%}}
+#tip{position:fixed;left:0;top:0;z-index:6;pointer-events:none;opacity:0;transition:opacity .15s;background:rgba(20,18,16,.84);color:#efe8da;font:600 13px Georgia,serif;padding:4px 9px;border-radius:4px;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="tags"></div>
+<div id="stats" class="panel"></div>
+<div id="top" class="panel">
+  <button id="toggle">Infos</button>
+  <button data-speed="0">Pause</button><button data-speed="1">x1</button><button data-speed="3">x3</button><button data-speed="8">x8</button>
+  <button id="autobtn" class="on" title="La caméra suit les événements">Auto</button><button id="cinebtn" class="on" title="Cinématiques">Ciné</button><button id="sound" class="on">Son</button>
+</div>
+<div id="help">Tu regardes, sans pouvoir agir. Glisser ou zoomer : reprendre la caméra. Clic : suivre quelqu'un. Espace : pause.</div>
+<div id="journal" class="panel"></div>
+<div id="card" class="panel"></div>
+<div id="people"></div>
+<div id="banner"></div>
+<div id="stage"></div>
+<div id="bubble"></div>
+<div id="bars"><div id="ctitle"></div><div id="csub"></div><small>Cliquer pour passer</small></div>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/cannon.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/sculpt.js"></script>
+<script src="js/rig.js"></script>
+<script src="js/humans.js"></script>
+<script src="js/bestiary.js"></script>
+<script src="js/world.js"></script>
+<script src="js/nature.js"></script>
+<script src="js/demarches.js"></script>
+<script src="js/people.js"></script>
+<script src="js/arsenal.js"></script>
+<script src="js/armes_ref.js"></script>
+<script src="js/monsters.js"></script>
+<script src="js/esprit.js"></script>
+<script src="js/city.js"></script>
+<script src="js/tactique.js"></script>
+<script src="js/growth.js"></script>
+<script src="js/interieurs.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/director.js"></script>
+<script src="js/events.js"></script>
+<script src="js/corruption.js"></script>
+<script src="js/horde.js"></script>
+<script src="js/legendes.js"></script>
+<script src="js/royaumes.js"></script>
+<script src="js/religion.js"></script>
+<script src="js/regie.js"></script>
+<script src="js/voix_data.js"></script>
+<script src="js/voix.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
