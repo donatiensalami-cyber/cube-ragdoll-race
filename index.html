@@ -7,7 +7,7 @@ form{background:rgba(255,255,255,.95);border-radius:28px;box-shadow:0 24px 60px 
 p{margin:0 0 14px}input{width:100%;box-sizing:border-box;font:700 19px Inter,Arial,sans-serif;letter-spacing:1px;padding:13px 14px;border:2px solid #d9d2f2;border-radius:14px;text-transform:uppercase}input:focus{outline:3px solid #ff6a13;border-color:transparent}button{width:100%;margin-top:12px;border:0;border-radius:18px;padding:14px;font:700 19px Inter,Arial,sans-serif;color:#2b2440;background:linear-gradient(145deg,#ffb52e,#ffd95a);cursor:pointer}button:disabled{opacity:.6}#m{min-height:1.4em;margin:12px 0 0;font-weight:600;color:#b3123a}#m.i{color:#4a4560}.w label,.w input,.w button{display:none}
 </style></head><body><form id="f" class="w"><h1>PLUGG RACE</h1><p><label for="c">Entre le code pour jouer.</label></p><input id="c" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="b">Entrer</button><p id="m" class="i" role="status">Chargement...</p></form><script>
 (function () {
-  var V = '1729654e9b80', SALT = 'cGx1Z2ctcmFjZS1nYXRlLTE=', IT = 600000, LS = 'plugg_pass', f = document.getElementById('f'), c = document.getElementById('c'), b = document.getElementById('b'), m = document.getElementById('m'), bin = null, S = crypto.subtle;
+  var V = '8dcf0a0d550d', SALT = 'cGx1Z2ctcmFjZS1nYXRlLTE=', IT = 600000, LS = 'plugg_pass', f = document.getElementById('f'), c = document.getElementById('c'), b = document.getElementById('b'), m = document.getElementById('m'), bin = null, S = crypto.subtle;
   function say(t, i) { m.textContent = t; m.className = i ? 'i' : ''; }
   function b64(s) { return Uint8Array.from(atob(s), function (x) { return x.charCodeAt(0); }); }
   function clean(s) { return String(s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
