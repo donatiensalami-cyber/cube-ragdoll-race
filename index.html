@@ -6,7 +6,7 @@ html,body{margin:0;height:100%;background:#000}body{display:flex;align-items:cen
 form{width:min(420px,calc(100vw - 48px));text-align:center}input{width:100%;box-sizing:border-box;background:none;border:0;border-bottom:3px solid #ff6a13;border-radius:0;color:#fff;font:inherit;font-size:28px;letter-spacing:3px;padding:10px 4px;text-align:center;text-transform:uppercase;outline:0;caret-color:#ff6a13}input::placeholder{color:#fff;opacity:.45;text-transform:none;letter-spacing:1px}input:focus{border-color:#fff}button{position:absolute;left:-9999px}#m{min-height:1.4em;margin:16px 0 0;color:#ff5a3c}#m.i{color:#fff;opacity:.4}.w input{visibility:hidden}
 </style></head><body><form id="f" class="w"><input id="c" aria-label="Le code" placeholder="Le code" enterkeyhint="go" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="b">Entrer</button><p id="m" class="i" role="status"></p></form><script>
 (function () {
-  var V = 'fc3b65452908', SALT = 'cGx1Z2ctcmFjZS1nYXRlLTE=', IT = 600000, LS = 'plugg_pass', f = document.getElementById('f'), c = document.getElementById('c'), b = document.getElementById('b'), m = document.getElementById('m'), bin = null, S = crypto.subtle, typed = false, ac = null;
+  var V = '0bbca653330a', SALT = 'cGx1Z2ctcmFjZS1nYXRlLTE=', IT = 600000, LS = 'plugg_pass', f = document.getElementById('f'), c = document.getElementById('c'), b = document.getElementById('b'), m = document.getElementById('m'), bin = null, S = crypto.subtle, typed = false, ac = null;
   function say(t, i) { m.textContent = t; m.className = i ? 'i' : ''; }
   function b64(s) { return Uint8Array.from(atob(s), function (x) { return x.charCodeAt(0); }); }
   function clean(s) { return String(s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
